@@ -77,6 +77,16 @@ def create_enhanced_training_data():
         "Visit https://suspicious-site.xyz for limited time offer",
         "Access https://get-rich-quick.com for guaranteed profits",
         "Download from https://malware-site.com for free software"
+        'Your parcel is blocked. Pay a redelivery fee immediately using this suspicious link',
+        'Your package cannot be delivered. Enter your bank card details to release it',
+        'Your shipment is held at customs. Pay an urgent clearance fee through this link',
+        'Your delivery will be cancelled unless you pay a small fee now',
+        'Courier alert: Your parcel is on hold. Submit your credit card details to receive it',
+        'Your package is waiting. Click this fake link and enter your banking password',
+        'Your parcel delivery failed. Send your OTP to arrange another delivery',
+        'Pay the delivery charge immediately or your package will be permanently returned',
+        'Your shipment is blocked. Verify your bank account and payment details now',
+        'Customs notice: Transfer money immediately to release your parcel',
     ]
     
     # SUSPICIOUS examples - Medium confidence training
@@ -96,6 +106,14 @@ def create_enhanced_training_data():
         "Verify details to continue using service",
         "Update information to avoid account suspension",
         "Click now to secure your account access"
+        'Your parcel is delayed. Contact the sender to confirm the delivery status',
+        'Delivery failed. Please check your order status through the official shopping app',
+        'Your shipment requires additional information. Contact customer support',
+        'Your package is on hold. Please check with the courier company',
+        'Your delivery address may be incomplete. Review your order details',
+        'Your parcel could not be delivered. Check the tracking information',
+        'An unexpected delivery notification was received. Verify it with the courier',
+        'Your shipment status is unavailable. Please contact the seller',
     ]
     
     # SAFE examples - High confidence training
@@ -121,6 +139,31 @@ def create_enhanced_training_data():
         "New software update available for download from official website",
         "Company policy updated. Please review the latest guidelines",
         "Vacation request approved for dates April 15-22"
+        'Your parcel is out for delivery today. Please keep your phone available',
+        'Your order has been dispatched and will arrive within 2 to 3 business days',
+        'Your shipment has reached the local delivery hub',
+        'Delivery attempt was unsuccessful. We will try again tomorrow',
+        'Your package has been delivered successfully. Thank you for shopping with us',
+        'Your parcel is currently in transit. Track its progress using your order page',
+        'Your delivery is scheduled for tomorrow between 9 AM and 6 PM',
+        'Your order has been packed and handed over to the courier partner',
+        'The courier has picked up your package from the warehouse',
+        'Your shipment tracking status has been updated',
+        'Your order is ready for pickup at the nearest collection center',
+        'Your parcel delivery is currently on hold. Please confirm your delivery details today to avoid cancellation. Our support team may contact you for verification',
+        'Order confirmation: Your purchase has been received successfully',
+        'Your estimated delivery date is December 5. Thank you for your purchase',
+        'Your package has arrived at the destination sorting facility',
+        'Your delivery address has been saved successfully in your account',
+        'Your courier is nearby and will reach your address shortly',
+        'Your order has been shipped. Track delivery online using the official shopping app',
+        'We received your return request. Your pickup is scheduled for Monday',
+        'Your parcel is delayed due to weather conditions. We apologize for the inconvenience',
+        'Your delivery preference has been updated successfully',
+        'Your order invoice is available in your shopping account',
+        'The courier partner has confirmed your shipment pickup',
+        'Your package is ready for dispatch from our fulfillment center',
+        'Thank you for shopping with us. Your order status is now updated',
     ]
     
     # Combine with labels: 0=safe, 1=suspicious, 2=scam

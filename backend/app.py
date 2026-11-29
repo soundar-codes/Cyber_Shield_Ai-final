@@ -40,23 +40,63 @@ def extract_threats(message, probability):
     threats = []
     msg_lower = message.lower()
 
-    if any(word in msg_lower for word in ['otp', 'one time', 'verification']):
-        threats.append('OTP Request')
+    # Detect actual requests to share an OTP
+    otp_words = ["otp", "one time password", "one-time password"]
+    request_words = [
+        "share", "send", "provide", "disclose",
+        "enter", "submit", "reply with", "give"
+    ]
+    safe_otp_phrases = [
+        "never share", "do not share", "don't share",
+        "never disclose", "do not disclose"
+    ]
 
-    if any(word in msg_lower for word in ['urgent', 'immediately', 'now']):
-        threats.append('Urgency Tactic')
+    if (
+        any(word in msg_lower for word in otp_words)
+        and any(word in msg_lower for word in request_words)
+        and not any(phrase in msg_lower for phrase in safe_otp_phrases)
+    ):
+        threats.append("OTP Request")
 
-    if any(word in msg_lower for word in ['verify', 'confirm', 'authenticate']):
-        threats.append('Identity Verification')
+    # Urgency indicators
+    if any(word in msg_lower for word in [
+        "urgent", "immediately", "act now",
+        "expires today", "right away", "within 24 hours"
+    ]):
+        threats.append("Urgency Tactic")
 
-    if any(word in msg_lower for word in ['bit.ly', 'tinyurl', 'goo.gl', 'ow.ly']):
-        threats.append('Suspicious URL')
+    # Identity verification: avoid ordinary delivery confirmations
+    identity_phrases = [
+        "verify your identity",
+        "confirm your identity",
+        "verify account ownership",
+        "authenticate your account",
+        "verify your personal details",
+        "confirm your personal information"
+    ]
+    if any(phrase in msg_lower for phrase in identity_phrases):
+        threats.append("Identity Verification")
 
-    if any(word in msg_lower for word in ['congratulations', 'won', 'prize']):
-        threats.append('Prize Scam')
+    # Suspicious URLs
+    if any(url in msg_lower for url in [
+        "bit.ly", "tinyurl", "goo.gl", "ow.ly"
+    ]):
+        threats.append("Suspicious URL")
 
-    if any(word in msg_lower for word in ['bank', 'payment', 'credit card']):
-        threats.append('Financial Request')
+    # Prize scam indicators
+    if any(phrase in msg_lower for phrase in [
+        "congratulations", "won a prize",
+        "claim your prize", "lottery winner"
+    ]):
+        threats.append("Prize Scam")
+
+    # Financial request indicators
+    if any(phrase in msg_lower for phrase in [
+        "bank account", "credit card",
+        "payment details", "send money",
+        "share your card details"
+    ]):
+        threats.append("Financial Request")
 
     return threats[:3]
 
