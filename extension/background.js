@@ -33,7 +33,7 @@ chrome.declarativeNetRequest.onRuleMatchedDebug.addListener((info) => {
     logThreat(blockedUrl, "Malicious Redirect/Phishing");
 });
 
-const API_ENDPOINT = 'http://localhost:5000/detect';
+const API_ENDPOINT = 'https://cybershield-backend-6kxz.onrender.com/detect';
 let detectionEnabled = true;
 let backendStatus = 'offline';
 
@@ -69,7 +69,7 @@ function updateBadge() {
 
 // Check if backend is online (runs continuously)
 function checkBackendHealth() {
-    fetch('http://localhost:5000/health')
+    fetch('https://cybershield-backend-6kxz.onrender.com/health')
         .then(response => {
             if (response.ok) {
                 backendStatus = 'online';
