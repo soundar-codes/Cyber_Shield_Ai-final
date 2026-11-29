@@ -1,41 +1,32 @@
-"""
-CYBER SHIELD BACKEND API
-Flask server that uses ML model to detect scams in real-time
-"""
-
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 import pickle
-import numpy as np
 from datetime import datetime
 import logging
 
-# Initialize Flask app
 app = Flask(__name__)
 CORS(app)
 
-# Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Load trained model and vectorizer
+# Load model and vectorizer
 try:
     with open('model.pkl', 'rb') as f:
         model = pickle.load(f)
-    logger.info("✓ Model loaded successfully")
-except FileNotFoundError:
-    logger.error("❌ model.pkl not found. Run train_model.py first!")
-    model = None
 
-try:
     with open('vectorizer.pkl', 'rb') as f:
         vectorizer = pickle.load(f)
-    logger.info("✓ Vectorizer loaded successfully")
-except FileNotFoundError:
-    logger.error("❌ vectorizer.pkl not found. Run train_model.py first!")
+
+    logger.info("Model and vectorizer loaded successfully")
+
+except Exception as e:
+    logger.error("Model loading failed: %s", e)
+    model = None
     vectorizer = None
 
-# Statistics
+
+# Detection statistics
 stats = {
     'total_checks': 0,
     'scams_detected': 0,
@@ -43,35 +34,60 @@ stats = {
     'last_check': None
 }
 
-# ============ HELPER FUNCTIONS ============
 
+# Extract threat indicators
 def extract_threats(message, probability):
-    """Extract threat types from message"""
     threats = []
     msg_lower = message.lower()
-    
+
     if any(word in msg_lower for word in ['otp', 'one time', 'verification']):
         threats.append('OTP Request')
+
     if any(word in msg_lower for word in ['urgent', 'immediately', 'now']):
         threats.append('Urgency Tactic')
+
     if any(word in msg_lower for word in ['verify', 'confirm', 'authenticate']):
         threats.append('Identity Verification')
+
     if any(word in msg_lower for word in ['bit.ly', 'tinyurl', 'goo.gl', 'ow.ly']):
         threats.append('Suspicious URL')
+
     if any(word in msg_lower for word in ['congratulations', 'won', 'prize']):
         threats.append('Prize Scam')
+
     if any(word in msg_lower for word in ['bank', 'payment', 'credit card']):
         threats.append('Financial Request')
-    if any(word in msg_lower for word in ['update', 'change', 'confirm']):
-        threats.append('Action Required')
-    
-    return threats[:3]  # Return top 3 threats
 
-# ============ API ENDPOINTS ============
+    return threats[:3]
 
+
+# Get prediction probabilities
+def get_threat_probabilities(message):
+    msg_vec = vectorizer.transform([message])
+
+    prediction = model.predict(msg_vec)[0]
+    probabilities = model.predict_proba(msg_vec)[0]
+
+    class_probabilities = dict(zip(model.classes_, probabilities))
+
+    safe_probability = float(class_probabilities.get(0, 0.0))
+    suspicious_probability = float(class_probabilities.get(1, 0.0))
+    scam_probability = float(class_probabilities.get(2, 0.0))
+
+    threat_probability = suspicious_probability + scam_probability
+
+    return (
+        int(prediction),
+        safe_probability,
+        suspicious_probability,
+        scam_probability,
+        threat_probability
+    )
+
+
+# Health endpoint
 @app.route('/health', methods=['GET'])
 def health():
-    """Health check endpoint"""
     return jsonify({
         'status': 'online',
         'model_loaded': model is not None,
@@ -79,82 +95,76 @@ def health():
         'timestamp': datetime.now().isoformat()
     }), 200
 
+
+# Main detection endpoint
 @app.route('/detect', methods=['POST'])
 def detect():
-    """
-    Main endpoint for scam detection
-    
-    Request: {"message": "text to check"}
-    Response: {"risk_level": "safe/suspicious/scam", "confidence": 0-1, ...}
-    """
-    
+
     if model is None or vectorizer is None:
-        return jsonify({
-            'error': 'Model not loaded. Run train_model.py first!',
-            'status': 'error'
-        }), 500
-    
+        return jsonify({'error': 'Model or vectorizer not loaded'}), 500
+
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True)
+
         if not data or 'message' not in data:
             return jsonify({'error': 'Missing "message" field'}), 400
-        
-        message = data.get('message', '').strip()
-        
+
+        message = str(data.get('message', '')).strip()
+
         if len(message) < 3:
             return jsonify({'error': 'Message too short'}), 400
-        
+
         if len(message) > 1000:
             return jsonify({'error': 'Message too long'}), 400
-        
-        # Vectorize and predict
-        msg_vec = vectorizer.transform([message])
-        prediction = model.predict(msg_vec)[0]
-        probability = model.predict_proba(msg_vec)[0]
-        
-        scam_probability = probability[1]
-        
-        # Check if message matches training data patterns (high confidence match)
-        matches_training_patterns = scam_probability >= 0.6
-        
-        # Determine risk level (stricter for real-world deployment)
-        if scam_probability >= 0.75:
+
+        (
+            prediction,
+            safe_probability,
+            suspicious_probability,
+            scam_probability,
+            threat_probability
+        ) = get_threat_probabilities(message)
+
+        matches_training_patterns = threat_probability >= 0.6
+
+        if prediction == 2:
             risk_level = 'scam'
-        elif scam_probability >= 0.5:
+        elif prediction == 1:
             risk_level = 'suspicious'
         else:
             risk_level = 'safe'
-        
-        # Extract threats
-        threats = extract_threats(message, scam_probability)
-        
-        # Update statistics
+
+        threats = extract_threats(message, threat_probability)
+
         stats['total_checks'] += 1
+
         if risk_level != 'safe':
             stats['scams_detected'] += 1
         else:
             stats['safe_messages'] += 1
+
         stats['last_check'] = datetime.now().isoformat()
-        
+
         result = {
-            'prediction': int(prediction),
-            'confidence': float(scam_probability),
+            'prediction': prediction,
+            'confidence': float(threat_probability),
             'risk_level': risk_level,
             'threats': threats,
             'matches_training_patterns': bool(matches_training_patterns),
             'check_id': f"CHK_{stats['total_checks']:06d}",
             'timestamp': datetime.now().isoformat()
         }
-        
+
         return jsonify(result), 200
-    
+
     except Exception as e:
-        logger.error(f"Error in /detect: {str(e)}")
+        logger.exception("Error in detection")
         return jsonify({'error': f'Server error: {str(e)}'}), 500
 
+
+# Statistics endpoint
 @app.route('/stats', methods=['GET'])
 def get_stats():
-    """Get detection statistics"""
     return jsonify({
         'total_checks': stats['total_checks'],
         'scams_detected': stats['scams_detected'],
@@ -162,10 +172,14 @@ def get_stats():
         'last_check': stats['last_check']
     }), 200
 
+
+# Model testing endpoint
 @app.route('/test', methods=['POST'])
 def test_model():
-    """Test the model with predefined examples"""
-    
+
+    if model is None or vectorizer is None:
+        return jsonify({'error': 'Model or vectorizer not loaded'}), 500
+
     test_cases = {
         'scams': [
             'Your OTP is 123456. Never share this',
@@ -178,73 +192,67 @@ def test_model():
             'Your order has been shipped'
         ]
     }
-    
-    results = {'scams_correct': 0, 'safe_correct': 0}
-    
+
+    results = {
+        'scams_correct': 0,
+        'safe_correct': 0
+    }
+
     for msg in test_cases['scams']:
-        msg_vec = vectorizer.transform([msg])
-        prob = model.predict_proba(msg_vec)[0]
-        if prob[1] >= 0.4:  # If detected as scam/suspicious
+        (
+            prediction,
+            safe_probability,
+            suspicious_probability,
+            scam_probability,
+            threat_probability
+        ) = get_threat_probabilities(msg)
+
+        if threat_probability >= 0.4:
             results['scams_correct'] += 1
-    
+
     for msg in test_cases['safe']:
-        msg_vec = vectorizer.transform([msg])
-        prob = model.predict_proba(msg_vec)[0]
-        if prob[1] < 0.4:  # If detected as safe
+        (
+            prediction,
+            safe_probability,
+            suspicious_probability,
+            scam_probability,
+            threat_probability
+        ) = get_threat_probabilities(msg)
+
+        if threat_probability < 0.4:
             results['safe_correct'] += 1
-    
-    accuracy = (results['scams_correct'] + results['safe_correct']) / 6
-    
+
+    total_correct = results['scams_correct'] + results['safe_correct']
+
     return jsonify({
         'test_results': results,
-        'accuracy': accuracy,
-        'total_correct': results['scams_correct'] + results['safe_correct'],
+        'accuracy': total_correct / 6,
+        'total_correct': total_correct,
         'timestamp': datetime.now().isoformat()
     }), 200
 
+
+# API information
 @app.route('/', methods=['GET'])
 def info():
-    """API information"""
     return jsonify({
         'service': 'Cyber Shield ML Backend',
         'version': '3.0',
         'endpoints': {
             '/health': 'Server health',
             '/detect': 'Detect scam (POST)',
-            '/stats': 'Statistics',
-            '/test': 'Test model'
+            '/stats': 'Detection statistics',
+            '/test': 'Test model (POST)'
         }
     }), 200
 
-# ============ ERROR HANDLERS ============
-
-@app.errorhandler(404)
-def not_found(error):
-    return jsonify({'error': 'Endpoint not found'}), 404
-
-@app.errorhandler(500)
-def server_error(error):
-    return jsonify({'error': 'Server error'}), 500
-
-# ============ START SERVER ============
 
 if __name__ == '__main__':
-    print("\n" + "=" * 80)
-    print("CYBER SHIELD BACKEND API - STARTING SERVER")
-    print("=" * 80)
-    print(f"\n✓ Model Status: {'Loaded' if model else 'NOT LOADED'}")
-    print(f"✓ Vectorizer Status: {'Loaded' if vectorizer else 'NOT LOADED'}")
-    print("\nServer running on: http://localhost:5000")
-    print("\nAPI Endpoints:")
-    print("  GET  /health      - Health check")
-    print("  POST /detect      - Detect scam in message")
-    print("  GET  /stats       - Get statistics")
-    print("  POST /test        - Test model")
-    print("  GET  /            - API information")
-    print("\n" + "=" * 80)
-    
-    if model and vectorizer:
-        app.run(debug=True, host='0.0.0.0', port=5000)
+    print("CYBER SHIELD BACKEND API")
+    print("Model:", "Loaded" if model is not None else "NOT LOADED")
+    print("Vectorizer:", "Loaded" if vectorizer is not None else "NOT LOADED")
+
+    if model is not None and vectorizer is not None:
+        app.run(host='0.0.0.0', port=5000, debug=False)
     else:
-        print("\n❌ ERROR: Model or vectorizer not loaded!")
-        print("Run: python train_model.py")
+        print("Generate model.pkl and vectorizer.pkl before starting.")

@@ -59,3 +59,4 @@ threat_logs_backup.json
 test_*.js
 content_original.js
 .vercel
+.venv/
