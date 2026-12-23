@@ -64,3 +64,4 @@ content_original.js
 .gradle/
 apps/android/**/build/
 apps/android/local.properties
+.kotlin/

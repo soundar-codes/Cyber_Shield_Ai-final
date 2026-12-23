@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="CyberShield" android:allowBackup="false" android:usesCleartextTraffic="false"
+    <application android:icon="@drawable/shield" android:dataExtractionRules="@xml/no_transfer" android:label="CyberShield" android:allowBackup="false" android:fullBackupContent="false" android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".Home" android:exported="true">
             <intent-filter>

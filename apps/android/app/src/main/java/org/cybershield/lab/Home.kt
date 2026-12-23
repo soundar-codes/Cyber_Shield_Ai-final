@@ -30,6 +30,12 @@ class Home : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
+        NumberSignal.visible = held
+    }
+    override fun onPause() {
+        NumberSignal.visible = false
+        NumberSignal.clear()
+        super.onPause()
     }
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -59,6 +65,12 @@ class Home : ComponentActivity() {
                                 }) { Text("Review system role request") }
                                 Text("To change this choice, open system settings and choose your default caller ID and spam app.")
                             }
+                        }
+                        Text("Caller ID check", style = MaterialTheme.typography.titleLarge)
+                        Text("On Android 11 or later, a carrier check may appear for 15 seconds while this screen is active. It cannot establish whether a call is safe.")
+                        if (NumberSignal.message.value.isNotEmpty()) {
+                            Text(NumberSignal.message.value)
+                            Button(onClick = { NumberSignal.clear() }) { Text("Dismiss") }
                         }
                         Text("Privacy", style = MaterialTheme.typography.titleLarge)
                         Text("No number history, microphone, contacts, telemetry or network access requested. The service cannot hear cellular calls. Audio analysis is unavailable.")

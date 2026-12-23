@@ -22,3 +22,4 @@ M3 re-audit • All 2464 previous URL misses reproduced via original trees. 2443
 M3 comparison • 6 candidates. External evaluation failed. No classifier promoted. See comparison.json and MODEL_EVALUATION.md.
 
 M4 follow-up • 0.3.0 adds 11 named services (two Outlook origins) and a generic article reader. tests/adapters.py passed 13 distinct host/selector fixtures, with no external navigation. Gmail fixture nesting corrected before pass. No live site claim. UI integration, activeTab and real panel permission tests pending.
+M7 • Corrected previous SDK blocker. A debug APK was compiled and signature checked. No installation/device evidence. See ANDROID_FEASIBILITY.md.
