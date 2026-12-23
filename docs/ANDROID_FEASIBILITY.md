@@ -12,3 +12,24 @@
 References https://developer.android.com/reference/android/telecom/CallScreeningService and https://developer.android.com/media/platform/sharing-audio-input
 
 Build candidate on Ubuntu with JDK 17, Gradle 8.11.1, Android SDK 35 and reviewed dependency access. Set ANDROID_HOME, then from apps/android run gradle --no-daemon :app:assembleDebug :app:lintDebug :app:bundleRelease . Configured min 29, target 35. Confirm store target policy before distribution. Release signing absent. This runner has no Gradle, Android SDK or emulator. No builds verified. Inspect merged manifests, test denial, revocation, reboot, unknown and emergency fixtures on emulator, inspect storage and measure cold start against five seconds before widening access. Never exercise real emergency calls.
+
+Follow-up • sdkmanager could not retrieve repository manifests or install platforms;android-35. No accepted SDK licenses supplied. Java 21 runtime only, no Gradle or emulator here. Host Java test via ECJ 3.40.0 targeting Java 17. AudioWindow is an isolated, unwired PCM energy counter, not voice identification, ASR or fraud detection. Requires a trusted consent predicate and a bounded local stream closed by caller on cancel. Never route a live call or arbitrary external provider into it. No input picker enabled.
+
+Ubuntu shell with JDK 17, Gradle 8.11.1 and Android command-line tools installed, from repository root, review licenses interactively:
+
+    export ANDROID_HOME="$HOME/Android/Sdk"
+    export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+    sdkmanager --licenses
+    sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+    out=$(mktemp -d)
+    javac --release 17 -d "$out" apps/android/app/src/main/java/org/cybershield/lab/AudioWindow.java tests/AudioTest.java
+    java -cp "$out" AudioTest
+    cd apps/android
+    gradle --no-daemon :app:assembleDebug :app:lintDebug :app:testDebugUnitTest
+    apk=app/build/outputs/apk/debug/app-debug.apk
+    "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$apk"
+    apkanalyzer manifest permissions "$apk"
+    adb -e install -r "$apk"
+    adb -e shell am start -n org.cybershield.lab/.Home
+
+Use a disposable API 35 emulator only. Test role denial, granting and revocation. Verify normal incoming synthetic calls ring with and without the role. No automated device tests yet. Gradle test task alone is not evidence of device coverage.

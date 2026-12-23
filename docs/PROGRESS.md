@@ -15,3 +15,4 @@ M3 follow-up • tests/locales.mjs and local.mjs passed. Original English-only t
 M4/M9 • Popup, shared panel and dashboard. sidePanel permission enables opening the local UI only. No additional host rights. Generic selection passed visible, form exclusion and opacity checks across 11 fixture origins with identical structure. Named app adapters and actual Chrome grants remain unverified. Dashboard settings volatile.
 M5 • In-memory single-process channel passed signed higher-version restoration of previous content, replay, invalid target, expiry and clock checks. Volatile state. Production persistence, key custody, distribution and approval pending.
 M6 • Offline report updated. Synthetic one-use consent batch tested, isolated from API. Provider and auth still blocked.
+M7–8 • No APK. sdkmanager manifest download failed. Isolated PCM component passed synthetic host JVM tests. No user recordings, speech inference or caller risk classification.
