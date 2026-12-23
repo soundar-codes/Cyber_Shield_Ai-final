@@ -10,7 +10,7 @@ assets=[]
 def route(r):
  q=r.request
  name=q.url.removeprefix(origin)
- if q.method!='GET' or q.post_data_buffer or not q.url.startswith(origin) or name not in ['popup.html','ui.css','popup.js','selection.js','model.js','detect.js'] or any(x in str(q.all_headers()) for x in probe.split()):
+ if q.method!='GET' or q.post_data_buffer or not q.url.startswith(origin) or name not in ['popup.html','ui.css','popup.js','selection.js','model.js','context.js','detect.js'] or any(x in str(q.all_headers()) for x in probe.split()):
     events.append('request')
     return r.abort()
  assets.append(name)
@@ -45,7 +45,7 @@ with sync_playwright() as pw:
         p.click('#reset')
         assert p.inner_text('#status')=='Ready'
  p.wait_for_timeout(500)
- assert not events and len(seen)==len(assets)==6 and len(set(assets))==6
+ assert not events and len(seen)==len(assets)==7 and len(set(assets))==7
  assert not any(x in json.dumps(seen)+json.dumps(c.storage_state(indexed_db=True))+p.content() for x in probe.split())
  print(json.dumps(dict(browser=b.version,assets=assets,unexpected=events,cycles=4,scope='renderer only, mocked Chrome APIs')))
  b.close()

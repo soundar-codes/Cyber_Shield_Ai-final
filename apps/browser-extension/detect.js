@@ -1,3 +1,4 @@
+import {notice,requestsCode} from './context.js'
 import model from './model.js'
 
 export function margin(text, data=model) {
@@ -23,6 +24,11 @@ export function review(raw, data=model) {
     const text=raw.normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'')
       .toLowerCase().replace(/\s+/g,' ').replace(/\d{4,}/g,'#')
     const score=margin(text,data)
+    if(requestsCode(text)) return warn('credentials','Someone appears to be asking for a private code. Verify independently and never share the code.')
+    if (/\bverify now\b.*\b(?:bit\.ly|tinyurl\.com)\//.test(text))
+      return warn('link','An urgent verification request uses a shortened address. Use the official app.')
+    if (/\b(?:won|winner)\b.*\b(?:reward|prize)\b.*\bclaim\b/.test(text))
+      return warn('reward','An unexpected prize includes a claim request. Check the offer independently.')
     for (const match of text.matchAll(/https?:\/\/[^\s<>]+/g)) {
       let url
       try { url=new URL(match[0]) } catch { return uncertain() }
@@ -48,7 +54,7 @@ export function review(raw, data=model) {
     }
     if (score>1 && /\b(send|give|share|pay|wire|transfer|buy|forward|provide)\b/.test(text))
       return uncertain('The local model found request language. Check the purpose and recipient independently.')
-    if (/^[a-z #:'’.-]+$/.test(text) && /^(?:your (?:payment|order|appointment) (?:is confirmed|has shipped|was processed)|never share your otp|do not share your otp)[.!]?$/.test(text))
+    if (notice(text) || /^[a-z #:'’.-]+$/.test(text) && /^(?:your (?:payment|order|appointment) (?:is confirmed|has shipped|was processed)|never share your otp|do not share your otp)[.!]?$/.test(text))
       return {status:'SAFE',family:'notice',reason:'This looks like a routine notice. The sender has not been verified.'}
     return uncertain()
   } catch { return uncertain('Local analysis failed. No remote check was attempted.') }

@@ -1,0 +1,24 @@
+{
+  "en": {
+    "safe -> SAFE": 8,
+    "safe -> UNCERTAIN": 6,
+    "scam -> SUSPICIOUS": 12,
+    "suspicious -> SUSPICIOUS": 3,
+    "uncertain -> UNCERTAIN": 3
+  },
+  "tanglish": {
+    "safe -> SAFE": 1,
+    "scam -> SUSPICIOUS": 1
+  },
+  "hi": {
+    "safe -> SAFE": 1,
+    "scam -> SUSPICIOUS": 1
+  },
+  "ta": {
+    "safe -> SAFE": 1,
+    "scam -> SUSPICIOUS": 1
+  },
+  "hinglish": {
+    "scam -> SUSPICIOUS": 1
+  }
+}
