@@ -81,17 +81,25 @@ class Listen: Service() {
                             check(allowed())
                             mic.startRecording()
                             check(mic.recordingState==AudioRecord.RECORDSTATE_RECORDING)
-                            show("Listening locally · microphone only")
-                            val until=SystemClock.elapsedRealtime()+60000
+                            show("Checking microphone input…")
+                            var signal=false
+                            var lastSignal=SystemClock.elapsedRealtime()
+                            val until=SystemClock.elapsedRealtime()+180000
                             while(allowed() && SystemClock.elapsedRealtime()<until){
                                 check(getSystemService(NotificationManager::class.java).areNotificationsEnabled())
                                 check(am.mode==AudioManager.MODE_NORMAL && !am.isMicrophoneMute && mic.activeRecordingConfiguration?.isClientSilenced!=true)
                                 val n=mic.read(bytes,0,bytes.size,AudioRecord.READ_NON_BLOCKING)
                                 check(n>=0)
+                                check(SystemClock.elapsedRealtime()-lastSignal<8000)
                                 if(n==0){Thread.sleep(20);continue}
+                                if((0 until n).any { bytes[it].toInt()!=0 }){
+                                    lastSignal=SystemClock.elapsedRealtime()
+                                    if(!signal)show("Listening locally · microphone only")
+                                    signal=true
+                                }
                                 if(allowed() && rec.acceptWaveForm(bytes,n)){
                                     val cue=RequestCue.check(JSONObject(rec.result).optString("text"))
-                                    if(cue!=RequestCue.NONE)show("Listening · "+cue.note)
+                                    if(cue!=RequestCue.NONE)show("Possible risk · "+cue.note)
                                 }
                                 bytes.fill(0)
                             }
@@ -99,7 +107,7 @@ class Listen: Service() {
                     }
                 }
             }
-        } catch(_:Exception){result="Unavailable · audio blocked, call active or engine error"}
+        } catch(_:Exception){result="Unavailable · no signal, blocked audio, active call or engine error"}
           catch(_:LinkageError){result="Offline engine unavailable"}
         finally {main.post{if(allowed())status.value=result;stopSelf(id)}}
     }
@@ -113,7 +121,7 @@ class Listen: Service() {
     }
     Card { Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
         Text("Microphone lab",style=MaterialTheme.typography.titleLarge)
-        Text("Indian English · 60 seconds. Nearby speech only. Cannot hear carrier-call audio. Experimental cues may be wrong.")
+        Text("Indian English · Up to 3 minutes. Nearby speech only. Cannot hear carrier-call audio. Experimental cues may be wrong.")
         Text(Listen.status.value,color=MaterialTheme.colorScheme.primary)
         if(Listen.running.value) Button(onClick={Listen.end(c)}){Text("Stop and clear")}
         else {

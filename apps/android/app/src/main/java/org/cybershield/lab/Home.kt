@@ -76,6 +76,8 @@ class Home : ComponentActivity() {
                             Button(onClick = { NumberSignal.clear() }) { Text("Dismiss") }
                         }
                         if (!Listen.running.value) VoiceCard()
+                        Text("India · Financial cyber fraud", style=MaterialTheme.typography.titleLarge)
+                        Text("Contact 1930 promptly or visit cybercrime.gov.in. Never share an OTP with a caller.")
                         Text("Privacy", style = MaterialTheme.typography.titleLarge)
                         Text("No number history, contacts, telemetry or network access requested. The service cannot hear cellular calls. Microphone mode stops when you leave this screen. Use only synthetic audio.")
                     }
