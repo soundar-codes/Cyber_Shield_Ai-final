@@ -24,6 +24,7 @@ export function review(raw, data=model) {
     const text=raw.normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'')
       .toLowerCase().replace(/\s+/g,' ').replace(/\d{4,}/g,'#')
     const score=margin(text,data)
+    if(/^(?:example|scam awareness|phishing example|training example|this is an example of a phishing message)[: ]+[“"].+[”"][.!]?$/.test(text))return uncertain()
     if(requestsCode(text)) return warn('credentials','Someone appears to be asking for a private code. Verify independently and never share the code.')
     if (/\bverify now\b.*\b(?:bit\.ly|tinyurl\.com)\//.test(text))
       return warn('link','An urgent verification request uses a shortened address. Use the official app.')
@@ -42,6 +43,11 @@ export function review(raw, data=model) {
     if (/https?:\/\//.test(text) && /\bverify (?:your )?account\b/.test(text) && /\b(?:suspend\w*|block\w*|lock\w*)\b/.test(text))
       return warn('link','A link is paired with an account threat. Check your account from the official app.')
     for (const part of text.split(/[.!?;,\n]|\b(?:but|instead|then|however)\b/)) {
+      if(/\b(?:never|do not|don't|avoid) (?:install|download|scan|pay|send|transfer|invest)\b/.test(part)&&! /\band\b/.test(part))continue
+      if(/\b(?:pay|transfer|send|deposit)\b/.test(part)&&/\b(?:registration fee|interview fee|job offer|appointment letter)\b/.test(part)&&/\b(?:fee|before|secure|receive)\b/.test(part))return warn('recruitment','Payment is requested for employment. Verify the employer before paying.')
+      if(/\b(?:send money|invest|deposit|transfer)\b/.test(part)&&/guaranteed.{0,28}(?:returns|profit)/.test(part))return warn('investment','A payment is tied to guaranteed returns. Pause and check the investment independently.')
+      if(/scan.{0,30}qr.{0,42}(?:refund|receive money|claim)/.test(part))return warn('payment','A QR scan is requested to receive money. Check the transaction before authorizing anything.')
+      if(/\b(?:install|download)\b.{0,35}remote-access/.test(part))return warn('remote','Remote access software is requested. Do not grant control of your device.')
       const request=/\b(?:send|share|give|tell|read|forward|reply with|provide|enter|disclose)\b.{0,48}\b(?:otp|o t p|pin|password|cvv|verification code|one.time code|access code)\b/.exec(part)
       if (request && !/\b(?:never|do not|don't|won't|cannot|must not|not to)\s+(?:ever\s+)?(?:ask you to\s+)?$/.test(part.slice(0,request.index)))
         return warn('credentials','This looks like a request for a private code or password. Do not share it. Open the official app independently.')

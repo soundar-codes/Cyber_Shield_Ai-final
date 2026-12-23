@@ -18,7 +18,7 @@ cases=[
 ('www.reddit.com','Reddit','shreddit-post','div slot="text-body"','p'),
 ('fixture.invalid','Generic article','article','p')]
 with sync_playwright() as pw:
- b=pw.chromium.launch(executable_path=os.getenv('SHELL_CHROME'))
+ b=pw.chromium.launch(chromium_sandbox=True,executable_path=os.getenv('SHELL_CHROME'))
  p=b.new_page(viewport={'width':900,'height':640})
  p.route('**/*',lambda r:r.fulfill(content_type='text/html',body=html) if r.request.url==url else r.abort())
  def call(action):

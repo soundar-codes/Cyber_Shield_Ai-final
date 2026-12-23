@@ -50,3 +50,7 @@ select{min-height:48px}
 header{padding-bottom:14px;border-bottom:1px solid var(--line)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:4px}
 @media(prefers-reduced-motion:no-preference){button{transition:filter .15s,transform .15s}button:hover{filter:brightness(1.09)}}
+#site,#hosts button{overflow-wrap:anywhere}
+#mode{display:block;margin:8px 0;color:var(--warn)}
+details{margin:14px 0}summary{cursor:pointer;color:var(--accent);padding:8px 0}
+#numbers{font-variant-numeric:tabular-nums}

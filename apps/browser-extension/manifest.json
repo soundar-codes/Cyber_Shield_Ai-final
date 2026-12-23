@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "CyberShield AI \u2022 Research preview",
-  "version": "0.5.0",
-  "description": "Review selected text or start a local, tab-scoped session from the side panel.",
+  "version": "0.6.0",
+  "description": "Opt in on each supported site for on-device checks and in-page warnings. Experimental.",
   "permissions": [
     "activeTab",
     "scripting",
@@ -10,7 +10,7 @@
   ],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Review selected text"
+    "default_title": "Manage site protection"
   },
   "content_security_policy": {
     "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'"
@@ -21,5 +21,18 @@
   "options_ui": {
     "page": "dashboard.html",
     "open_in_tab": true
+  },
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "icons": {
+    "16": "shield16.png",
+    "32": "shield32.png",
+    "48": "shield48.png",
+    "128": "shield128.png"
   }
 }

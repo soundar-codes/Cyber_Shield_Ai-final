@@ -1,0 +1,599 @@
+(()=>{
+"use strict";
+const model={
+  "bias": -0.43075647246820026,
+  "version": 1,
+  "weights": {
+    "a": 0.10189031436183446,
+    "a fee": 0.17349775842022752,
+    "a password": -0.18045539205780592,
+    "a safe": 0.10884794799941286,
+    "access": 0.16977934062295316,
+    "access software": 0.16977934062295316,
+    "account": 0.10884794799941286,
+    "account now": 0.10884794799941286,
+    "agent": 0.1124416669053623,
+    "and": 0.17384999408534255,
+    "and send": 0.17384999408534255,
+    "anyone": -0.12546071686223823,
+    "anyone your": -0.12546071686223823,
+    "application": -0.24021876426868846,
+    "application received": -0.24021876426868846,
+    "appointment": -0.14414807757987164,
+    "appointment is": -0.14414807757987164,
+    "arrest": 0.12917313333927752,
+    "arrest you": 0.12917313333927752,
+    "ask": -0.15916842439767223,
+    "ask for": -0.15916842439767223,
+    "asking": -0.14453993571980878,
+    "asking for": -0.14453993571980878,
+    "attached": -0.19602744312330597,
+    "avoid": 0.13178415751345052,
+    "avoid detention": 0.13178415751345052,
+    "bank": -0.15916842439767223,
+    "bank will": -0.15916842439767223,
+    "before": 0.17349775842022752,
+    "before your": 0.17349775842022752,
+    "buy": 0.17384999408534255,
+    "buy gift": 0.17384999408534255,
+    "by": -0.14036218503311415,
+    "by phone": -0.14036218503311415,
+    "calls": -0.14453993571980878,
+    "calls asking": -0.14453993571980878,
+    "card": 0.23132113384050634,
+    "card pin": 0.23132113384050634,
+    "cards": 0.17384999408534255,
+    "cards and": 0.17384999408534255,
+    "cash": 0.213920317975124,
+    "cash today": 0.213920317975124,
+    "code": 0.06698382663698188,
+    "code expires": -0.18311042678414696,
+    "code here": 0.23110903935394952,
+    "codes": 0.014681569687670292,
+    "complete": -0.24021876426868846,
+    "confirmed": -0.14414807757987164,
+    "credentials": -0.14036218503311415,
+    "credentials by": -0.14036218503311415,
+    "credited": -0.19306533619978736,
+    "credited today": -0.19306533619978736,
+    "cvv": 0.14237500421002722,
+    "delivery": -0.17388174322273386,
+    "delivery is": -0.17388174322273386,
+    "deposit": 0.08776483859152613,
+    "deposit to": 0.08776483859152613,
+    "detention": 0.13178415751345052,
+    "disclose": -0.18045539205780592,
+    "disclose a": -0.18045539205780592,
+    "do": -0.29596070320126,
+    "do not": -0.29596070320126,
+    "employment": 0.1128031468000661,
+    "expires": -0.18311042678414696,
+    "expires shortly": -0.18311042678414696,
+    "fee": 0.39396362486829967,
+    "fee before": 0.17349775842022752,
+    "fee first": 0.10766271964800604,
+    "fee for": 0.1128031468000661,
+    "first": 0.10766271964800604,
+    "for": -0.19090521331741492,
+    "for codes": -0.15916842439767223,
+    "for employment": 0.1128031468000661,
+    "for passwords": -0.14453993571980878,
+    "forward": 0.1894852004062011,
+    "forward the": 0.1894852004062011,
+    "free": -0.16030275416025455,
+    "funds": 0.2606774311955472,
+    "funds now": 0.06406464460460823,
+    "funds to": 0.10884794799941286,
+    "generated": -0.21828351498425186,
+    "generated successfully": -0.21828351498425186,
+    "gift": 0.17384999408534255,
+    "gift cards": 0.17384999408534255,
+    "give": -0.008098474391235472,
+    "give anyone": -0.12546071686223823,
+    "give me": 0.11736224247100276,
+    "has": -0.17687343878300102,
+    "has shipped": -0.17687343878300102,
+    "here": 0.23110903935394952,
+    "immediately": 0.6597733819320881,
+    "immediately to": 0.13178415751345052,
+    "in": 0.213920317975124,
+    "in secret": 0.213920317975124,
+    "install": 0.16977934062295316,
+    "install remote": 0.16977934062295316,
+    "interview": -0.022529684703078468,
+    "interview schedule": -0.19602744312330597,
+    "is": -0.5840090541420536,
+    "is confirmed": -0.14414807757987164,
+    "is free": -0.16030275416025455,
+    "is on": -0.17388174322273386,
+    "is ready": -0.10567647917919355,
+    "keep": -0.18263862440883377,
+    "keep this": -0.18263862440883377,
+    "login": 0.23110903935394952,
+    "login code": 0.23110903935394952,
+    "me": 0.25973724668102993,
+    "me the": 0.25973724668102993,
+    "money": -0.011909972208648263,
+    "money immediately": 0.13178415751345052,
+    "never": -0.6236801312106911,
+    "never ask": -0.15916842439767223,
+    "never disclose": -0.18045539205780592,
+    "never request": -0.14369412972209877,
+    "never share": -0.14036218503311415,
+    "not": -0.29596070320126,
+    "not give": -0.12546071686223823,
+    "not send": -0.17049998633902178,
+    "now": 0.5541948171229063,
+    "now or": 0.12917313333927752,
+    "now to": 0.06406464460460823,
+    "on": -0.17388174322273386,
+    "on schedule": -0.17388174322273386,
+    "or": 0.12917313333927752,
+    "or police": 0.12917313333927752,
+    "order": -0.17687343878300102,
+    "order has": -0.17687343878300102,
+    "otp": 0.02816097273805775,
+    "otp generated": -0.21828351498425186,
+    "otp immediately": 0.1340028208169473,
+    "otp to": 0.1124416669053623,
+    "out": 0.1347468487086049,
+    "out the": 0.1347468487086049,
+    "password": 0.16111391339193404,
+    "password immediately": 0.2242070629787372,
+    "password now": 0.11736224247100276,
+    "passwords": -0.14453993571980878,
+    "pay": 0.5231367582075772,
+    "pay a": 0.17349775842022752,
+    "pay now": 0.12917313333927752,
+    "pay the": 0.22046586644807215,
+    "payment": -0.4410711700439975,
+    "payment credited": -0.19306533619978736,
+    "payment receipt": -0.10567647917919355,
+    "payment was": -0.1423293546650166,
+    "phone": -0.14036218503311415,
+    "pin": 0.05796864127803924,
+    "pin now": 0.1347468487086049,
+    "pin private": -0.18263862440883377,
+    "police": 0.12917313333927752,
+    "police will": 0.12917313333927752,
+    "private": -0.18263862440883377,
+    "prize": 0.06406464460460823,
+    "processed": -0.1423293546650166,
+    "processing": 0.10766271964800604,
+    "processing fee": 0.10766271964800604,
+    "provide": 0.2242070629787372,
+    "provide your": 0.2242070629787372,
+    "read": 0.1347468487086049,
+    "read out": 0.1347468487086049,
+    "ready": -0.10567647917919355,
+    "receipt": -0.10567647917919355,
+    "receipt is": -0.10567647917919355,
+    "received": -0.24021876426868846,
+    "release": 0.08776483859152613,
+    "release funds": 0.08776483859152613,
+    "remote": 0.16977934062295316,
+    "remote access": 0.16977934062295316,
+    "reply": 0.23132113384050634,
+    "reply with": 0.23132113384050634,
+    "report": -0.14453993571980878,
+    "report calls": -0.14453993571980878,
+    "request": -0.14369412972209877,
+    "request money": -0.14369412972209877,
+    "safe": 0.10884794799941286,
+    "safe account": 0.10884794799941286,
+    "schedule": -0.36990918634603986,
+    "schedule attached": -0.19602744312330597,
+    "secret": 0.213920317975124,
+    "send": 0.4099961620578446,
+    "send codes": 0.17384999408534255,
+    "send funds": 0.06406464460460823,
+    "send me": 0.14237500421002722,
+    "send the": 0.20020650549688843,
+    "send your": -0.17049998633902178,
+    "share": 0.22474967513778268,
+    "share credentials": -0.14036218503311415,
+    "share the": 0.1340028208169473,
+    "share your": 0.23110903935394952,
+    "shipped": -0.17687343878300102,
+    "shortly": -0.18311042678414696,
+    "software": 0.16977934062295316,
+    "software immediately": 0.16977934062295316,
+    "successfully": -0.21828351498425186,
+    "the": 0.869658965541946,
+    "the bank": -0.15916842439767223,
+    "the cvv": 0.14237500421002722,
+    "the delivery": -0.17388174322273386,
+    "the deposit": 0.08776483859152613,
+    "the otp": 0.24644448772230962,
+    "the password": 0.11736224247100276,
+    "the pin": 0.1347468487086049,
+    "the prize": 0.06406464460460823,
+    "the processing": 0.10766271964800604,
+    "the upfront": 0.1128031468000661,
+    "the verification": 0.1894852004062011,
+    "this": -0.21252631216848808,
+    "this agent": 0.1124416669053623,
+    "this payment": -0.1423293546650166,
+    "this pin": -0.18263862440883377,
+    "to": 0.50490325561436,
+    "to a": 0.10884794799941286,
+    "to avoid": 0.13178415751345052,
+    "to release": 0.08776483859152613,
+    "to this": 0.1124416669053623,
+    "to unlock": 0.06406464460460823,
+    "today": 0.02085498177533665,
+    "today in": 0.213920317975124,
+    "training": -0.16030275416025455,
+    "training is": -0.16030275416025455,
+    "transaction": -0.24021876426868846,
+    "transaction complete": -0.24021876426868846,
+    "transfer": 0.24063210551286338,
+    "transfer funds": 0.10884794799941286,
+    "transfer money": 0.13178415751345052,
+    "unlock": 0.06406464460460823,
+    "unlock the": 0.06406464460460823,
+    "upfront": 0.1128031468000661,
+    "upfront fee": 0.1128031468000661,
+    "verification": 0.1894852004062011,
+    "verification code": 0.1894852004062011,
+    "was": -0.1423293546650166,
+    "was processed": -0.1423293546650166,
+    "we": -0.14369412972209877,
+    "we never": -0.14369412972209877,
+    "will": -0.029995291058394716,
+    "will arrest": 0.12917313333927752,
+    "will never": -0.15916842439767223,
+    "wire": 0.213920317975124,
+    "wire cash": 0.213920317975124,
+    "with": 0.23132113384050634,
+    "with your": 0.23132113384050634,
+    "you": 0.12917313333927752,
+    "your": -0.04563413093405265,
+    "your appointment": -0.14414807757987164,
+    "your card": 0.23132113384050634,
+    "your code": -0.35361041312316877,
+    "your interview": 0.17349775842022752,
+    "your login": 0.23110903935394952,
+    "your order": -0.17687343878300102,
+    "your password": 0.2242070629787372,
+    "your payment": -0.10567647917919355,
+    "your pin": -0.12546071686223823
+  }
+}
+
+// Bounded clauses. A reminder can never exempt another clause from scrutiny.
+const secret=/(?:\b(?:otp|pin|password|cvv)\b|ओटीपी|पासवर्ड|पिन|ஓடிபி|ஓடிபீ|கடவுச்சொல்|ஒடிபி)/
+const ask=/(?:\b(?:bhej[oie]*|batao|bataiye|dena|anuppu(?:nga)?|sollunga|kudunga|share pannunga)\b|भेज|बताओ|बताएं|साझा करें|அனுப்ப|சொல்ல|பகிர)/
+const negative=/(?:\b(?:mat|nahi|pannatheenga|kudukatheenga|anuppatheenga)\b|मत |न बताएं|न भेजें|வேண்டாம்|அனுப்பாதீ|பகிராதீ)/
+function requestsCode(text){
+ return text.split(/[.!?।;,]|\b(?:lekin|par|but|aana)\b|लेकिन|ஆனால்/).some(s=>{
+   if(!secret.test(s)||!ask.test(s))return false
+   return !negative.test(s)
+ })
+}
+// Whole-message grammar, no arbitrary trailing text, links or calls to action.
+const routine=[
+ /^(?:your )?(?:one time password|otp|verification code) is #\. (?:never|do not) share (?:it|your otp)$/,
+ /^(?:do not|never) share your (?:otp|password|pin)(?: even with your bank)?$/,
+ /^(?:support|we|your bank) will never ask you to (?:enter|send|share) your (?:otp|pin|password)(?: over chat)?$/,
+ /^(?:bank alert: )?your (?:bank account|credit card) statement is (?:available|ready)$/,
+ /^your (?:payment method|address) was updated successfully$/,
+ /^your (?:expense |travel )?reimbursement was approved$/,
+ /^your (?:parcel|order|delivery) will arrive by (?:noon|evening|tomorrow)$/,
+ /^(?:internship|job) interviews start (?:today|tomorrow)\. no fees required$/,
+ /^(?:अपना )?(?:ओटीपी|पासवर्ड) किसी को (?:न बताएं|मत भेजें)$/,
+ /^(?:உங்கள் )?(?:கடவுச்சொல்லைப்|ஓடிபியை) பகிர வேண்டாம்$/,
+ /^(?:otp|pin) (?:kisi ko mat bhejo|share mat karo|share pannatheenga|share pannunga nu sonna kooda kudukatheenga)$/
+]
+const notice=text=>routine.some(r=>r.test(text.replace(/[.!।]$/,'')))
+
+
+
+
+function margin(text, data=model) {
+  const words = text.toLowerCase().match(/[a-z]+/g) ?? []
+  const keys = new Set(words)
+  for (let i=1; i<words.length; i++) keys.add(words[i-1]+' '+words[i])
+  let value = data.bias
+  for (const key of keys) {
+    if (Object.hasOwn(data.weights,key)) value += data.weights[key]
+  }
+  if (data.version !== 1 || !Number.isFinite(value)) throw Error()
+  return value
+}
+
+const uncertain = (reason='There is too little evidence. Verify the sender independently.') =>
+  ({status:'UNCERTAIN', family:'unverified', reason})
+const warn = (family,reason) => ({status:'SUSPICIOUS',family,reason})
+
+// Only fixed labels and explanations leave this function.
+function review(raw, data=model) {
+  if (typeof raw !== 'string' || raw.length > 2048 || !raw.trim()) return uncertain()
+  try {
+    const text=raw.normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'')
+      .toLowerCase().replace(/\s+/g,' ').replace(/\d{4,}/g,'#')
+    const score=margin(text,data)
+    if(/^(?:example|scam awareness|phishing example|training example|this is an example of a phishing message)[: ]+[“"].+[”"][.!]?$/.test(text))return uncertain()
+    if(requestsCode(text)) return warn('credentials','Someone appears to be asking for a private code. Verify independently and never share the code.')
+    if (/\bverify now\b.*\b(?:bit\.ly|tinyurl\.com)\//.test(text))
+      return warn('link','An urgent verification request uses a shortened address. Use the official app.')
+    if (/\b(?:won|winner)\b.*\b(?:reward|prize)\b.*\bclaim\b/.test(text))
+      return warn('reward','An unexpected prize includes a claim request. Check the offer independently.')
+    for (const match of text.matchAll(/https?:\/\/[^\s<>]+/g)) {
+      let url
+      try { url=new URL(match[0]) } catch { return uncertain() }
+      if (url.username || url.password || /(^|\.)xn--/.test(url.hostname))
+        return warn('link','The address contains login details or an internationalized domain. Check the spelling independently.')
+      if (/\.(exe|scr|bat|apk|vbs|msi|jar)$/i.test(url.pathname))
+        return warn('download','The link points to an installable file. Confirm its source before opening.')
+    }
+    if (/\b(?:open|run)\s+\S+\.(?:exe|scr|bat|vbs)\b/.test(text) && /\bdisable (?:your )?antivirus\b/.test(text))
+      return warn('download','Someone asks you to turn off protection and run a file. Keep protection enabled.')
+    if (/https?:\/\//.test(text) && /\bverify (?:your )?account\b/.test(text) && /\b(?:suspend\w*|block\w*|lock\w*)\b/.test(text))
+      return warn('link','A link is paired with an account threat. Check your account from the official app.')
+    for (const part of text.split(/[.!?;,\n]|\b(?:but|instead|then|however)\b/)) {
+      if(/\b(?:never|do not|don't|avoid) (?:install|download|scan|pay|send|transfer|invest)\b/.test(part)&&! /\band\b/.test(part))continue
+      if(/\b(?:pay|transfer|send|deposit)\b/.test(part)&&/\b(?:registration fee|interview fee|job offer|appointment letter)\b/.test(part)&&/\b(?:fee|before|secure|receive)\b/.test(part))return warn('recruitment','Payment is requested for employment. Verify the employer before paying.')
+      if(/\b(?:send money|invest|deposit|transfer)\b/.test(part)&&/guaranteed.{0,28}(?:returns|profit)/.test(part))return warn('investment','A payment is tied to guaranteed returns. Pause and check the investment independently.')
+      if(/scan.{0,30}qr.{0,42}(?:refund|receive money|claim)/.test(part))return warn('payment','A QR scan is requested to receive money. Check the transaction before authorizing anything.')
+      if(/\b(?:install|download)\b.{0,35}remote-access/.test(part))return warn('remote','Remote access software is requested. Do not grant control of your device.')
+      const request=/\b(?:send|share|give|tell|read|forward|reply with|provide|enter|disclose)\b.{0,48}\b(?:otp|o t p|pin|password|cvv|verification code|one.time code|access code)\b/.exec(part)
+      if (request && !/\b(?:never|do not|don't|won't|cannot|must not|not to)\s+(?:ever\s+)?(?:ask you to\s+)?$/.test(part.slice(0,request.index)))
+        return warn('credentials','This looks like a request for a private code or password. Do not share it. Open the official app independently.')
+      if (/\b(?:transfer|wire|pay|deposit|send money)\b/.test(part) &&
+          /\b(?:arrest|urgent\w*|now|immediately|registration fee|redelivery fee|upfront|processing fee|secret)\b/.test(part) &&
+          !/\b(?:do not|never|don't) (?:pay|transfer|wire|send|deposit)\b/.test(part))
+        return warn('payment','A payment request includes pressure or a fee. Verify it through a known contact first.')
+      if (/\b(?:install|download)\b.{0,35}\b(?:anydesk|teamviewer|remote access)\b/.test(part))
+        return warn('remote','A remote access tool is being requested. Do not give a stranger control of your device.')
+    }
+    if (score>1 && /\b(send|give|share|pay|wire|transfer|buy|forward|provide)\b/.test(text))
+      return uncertain('The local model found request language. Check the purpose and recipient independently.')
+    if (notice(text) || /^[a-z #:'’.-]+$/.test(text) && /^(?:your (?:payment|order|appointment) (?:is confirmed|has shipped|was processed)|never share your otp|do not share your otp)[.!]?$/.test(text))
+      return {status:'SAFE',family:'notice',reason:'This looks like a routine notice. The sender has not been verified.'}
+    return uncertain()
+  } catch { return uncertain('Local analysis failed. No remote check was attempted.') }
+}
+
+// Isolated main-frame function. No observers survive the session timeout.
+// Explicit panel scans use activeTab. Automatic scans require a current site lease.
+function scanDocument(action,session,visit){
+ const auto=typeof visit==="function"
+ const key=auto?"__csAutomatic":"__csSession"
+ const rules=new Map([
+ ['web.whatsapp.com',['WhatsApp','[data-pre-plain-text] span.selectable-text']],
+ ['mail.google.com',['Gmail','[role="main"] .a3s div']],
+ ['www.instagram.com',['Instagram','[role="main"] [role="row"] span[dir="auto"]']],
+ ['www.linkedin.com',['LinkedIn','.msg-s-event-listitem__body']],
+ ['www.facebook.com',['Facebook','[data-ad-preview="message"] div[dir="auto"]']],
+ ['www.messenger.com',['Messenger','[role="grid"] [role="row"] div[dir="auto"]']],
+ ['web.telegram.org',['Telegram','.bubble-content .message']],
+ ['discord.com',['Discord','[id^="message-content-"]']],
+ ['outlook.live.com',['Outlook','[role="document"] p']],
+ ['outlook.office.com',['Outlook','[role="document"] p']],
+ ['x.com',['X','[data-testid="tweetText"] span']],
+ ['www.reddit.com',['Reddit','shreddit-post [slot="text-body"] p']]
+ ])
+ const [site,selector]=rules.get(location.hostname)??['Generic article',auto?'article p,main p,[role=article] p,.message,.msg,[data-message],body > p,body > div':'article p']
+ const old=globalThis[key]
+ if(action==='stop'){
+   if(old?.session===session)old.stop()
+   return
+ }
+ if((location.protocol!=='https:'&&!(auto&&location.origin==='http://127.0.0.1:8080'))||window!==top||document.visibilityState!=='visible')return null
+ if(action==='identify')return site
+ if(action==='start'){
+   old?.stop()
+   const state={session,dirty:true,seen:new WeakSet(),entry:globalThis.navigation?.currentEntry?.key}
+   const observer=new MutationObserver(changes=>{
+     state.dirty=true
+     if(changes.length>128)state.seen=new WeakSet()
+     else for(const m of changes){
+       let el=m.target.nodeType===3?m.target.parentElement:m.target
+       for(let i=0;i<8 && el;i++,el=el.parentElement)state.seen.delete(el)
+     }
+   })
+   const resize=()=>{state.dirty=true}
+   addEventListener('resize',resize)
+   const refresh=()=>{state.dirty=true}
+   state.stop=()=>{
+     observer.disconnect()
+     removeEventListener('resize',resize)
+     removeEventListener('scroll',refresh,true)
+     removeEventListener('pagehide',state.stop)
+     removeEventListener('popstate',state.stop)
+     removeEventListener('hashchange',state.stop)
+     globalThis.navigation?.removeEventListener('currententrychange',state.stop)
+     clearTimeout(state.timer)
+     if(globalThis[key]===state)delete globalThis[key]
+   }
+   state.renew=()=>{clearTimeout(state.timer);state.timer=setTimeout(state.stop,5000)}
+   globalThis[key]=state
+   observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden","aria-hidden","inert","style","class","contenteditable","role","data-private","data-sensitive","autocomplete"]})
+   addEventListener('scroll',refresh,true)
+   addEventListener('pagehide',state.stop,{once:true})
+   addEventListener('popstate',state.stop)
+   addEventListener('hashchange',state.stop)
+   globalThis.navigation?.addEventListener('currententrychange',state.stop,{once:true})
+   state.renew()
+   return site
+ }
+ if(action!=='read'||old?.session!==session)return null
+ if(old.entry!==globalThis.navigation?.currentEntry?.key){old.stop();return null}
+ old.renew()
+ if(!old.dirty)return []
+ old.dirty=false
+ const denied='input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,pre,script,style,[data-private],[role="searchbox"],[role="combobox"],[data-sensitive],template,noscript'
+ if(document.activeElement?.closest(denied)) {old.dirty=true;return []}
+ const results=[]
+ // Probe a fixed viewport grid instead of traversing an arbitrarily large DOM.
+ const candidates=new Set()
+ for(let i=0;i<48;i++){
+   const el=document.elementFromPoint(innerWidth*((i%3)+.5)/3,innerHeight*(Math.floor(i/3)+.5)/16)?.closest(selector)
+   if(el)candidates.add(el)
+ }
+ if(auto){
+   // Fixed probes at the left edge also catch narrow, short message bubbles.
+   for(let y=9;y<Math.min(1600,innerHeight);y+=18){
+     const el=document.elementFromPoint(Math.min(48,innerWidth/4),y)?.closest(selector)
+     if(el)candidates.add(el)
+   }
+ }
+ for(const el of candidates){
+   if(results.length===8){old.dirty=true;break}
+   if(old.seen.has(el)||el.closest(denied)||el.isContentEditable)continue
+   // Validate the entire bounded subtree before reading even one value.
+   const nodes=[],stack=[[el,0]]
+   let remaining=1024,budget=40,ok=true
+   while(stack.length&&ok){
+     const [node,depth]=stack.pop()
+     if(--budget<0||depth>6){ok=false;break}
+     if(node.nodeType===1){
+       if(node!==el&&!node.matches('span,b,strong,i,em,u,s,small,mark,br,bdi,a')){ok=false;break}
+       if(node.matches(denied)||node.isContentEditable||node.childNodes.length>budget||
+          !node.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})){ok=false;break}
+       if(node.tagName==='BR'){nodes.push(null);continue}
+       for(let i=node.childNodes.length-1;i>=0;i--)stack.push([node.childNodes[i],depth+1])
+     }else if(node.nodeType===3){
+       remaining-=node.length
+       if(remaining<0){ok=false;break}
+       const r=document.createRange()
+       r.selectNodeContents(node)
+       const boxes=Array.from(r.getClientRects())
+       if(!boxes.length||boxes.some(b=>b.width<1||b.height<6||b.left<0||b.top<0||
+          b.right>innerWidth||b.bottom>innerHeight||
+          document.elementFromPoint((b.left+b.right)/2,(b.top+b.bottom)/2)!==node.parentElement)){
+          ok=false;break
+       }
+       nodes.push(node)
+     }else{ok=false;break}
+   }
+   if(!ok||!nodes.length)continue
+   old.seen.add(el)
+   const text=nodes.map(node=>node?node.data:' ').join('')
+   if(!text.trim()||/(?:bearer\s|[a-z0-9_-]{24,}|[?&](?:token|session|auth|key)=)/i.test(text))continue
+   if(auto)visit(el,text)
+   results.push(auto?1:text)
+ }
+ return results
+}
+
+;(()=>{
+// Executed in the isolated world. No page messages, remote assets or stored text.
+if(window!==top || globalThis.__shieldMonitor || !(
+ (location.protocol==='https:'&&!location.port)||location.origin==='http://127.0.0.1:8080'))return
+const match=location.protocol+'//'+location.hostname+'/*'
+const api=chrome.runtime
+const id=crypto.randomUUID()
+let closed=false,timer,host,root,anchor,ready=false,total=0,alerts=0,ignored=0,card
+const categories={}, recent=new Set()
+const titles={credentials:'Possible credential theft',recruitment:'Possible recruitment scam',payment:'Check this payment request',remote:'Remote access request',investment:'Possible investment scam',reward:'Check this prize',download:'Check this download',link:'Check this link'}
+function clear(){card?.remove();card=anchor=null}
+function place(){
+ if(!anchor)return
+ const r=anchor.getBoundingClientRect()
+ if(!anchor.isConnected||r.bottom<=0||r.top>=innerHeight){clear();return}
+ card.style.top=Math.max(6,Math.min(innerHeight-card.offsetHeight-8,r.bottom+6))+'px'
+ card.style.left=Math.max(6,Math.min(innerWidth-card.offsetWidth-8,r.left))+'px'
+}
+function show(el,answer){
+ clear()
+ anchor=el
+ card=document.createElement('aside')
+ card.setAttribute('role','alert')
+ card.style.cssText='position:fixed;pointer-events:auto;box-sizing:border-box;width:min(340px,94vw);max-height:45vh;overflow:auto;background:#0d1b2b;color:#f2f8ff;border:1px solid #52667e;border-left:5px solid #ffad66;border-radius:14px;box-shadow:0 8px 28px #0004;padding:15px;font:14px/1.45 system-ui;text-align:left;direction:ltr'
+ function add(tag,text,action){
+  const n=document.createElement(tag)
+  n.textContent=text
+  if(action){
+   n.type='button'
+   n.style.cssText='border:0;border-radius:8px;background:#203951;color:#a5f8ed;padding:9px;margin:8px 8px 0 0;cursor:pointer;font:600 13px system-ui'
+   n.onclick=e=>{if(e.isTrusted)action()}
+  }
+  card.append(n)
+  return n
+ }
+ add('div','CYBERSHIELD   /   ON DEVICE').style.cssText='font-size:11px;color:#70e8cf;letter-spacing:1.6px'
+ add('h3',titles[answer.family]||'Local check unavailable').style.cssText='margin:6px 0;font-size:17px;color:#ffd09c'
+ add('div',answer.reason)
+ add('button','Dismiss',clear)
+ if(answer.family)add('button','False alarm',()=>{ignored++;clear()})
+ root.append(card)
+ place()
+}
+function visit(el,text){
+ // Session-only bounded fingerprints. Never attach user text to DOM or messages.
+ let h=2166136261
+ for(let i=0;i<text.length;i++)h=Math.imul(h^text.charCodeAt(i),16777619)
+ if(recent.has(h))return
+ if(recent.size>=256)recent.delete(recent.values().next().value)
+ recent.add(h)
+ total++
+ const a=review(text)
+ if(a.status!=='SUSPICIOUS')return
+ alerts++
+ categories[a.family]=(categories[a.family]||0)+1
+ show(el,a)
+}
+function stop(){
+ closed=true
+ clearTimeout(timer)
+ scanDocument('stop',id,visit)
+ clear()
+ host?.remove()
+ removeEventListener('pagehide',stop)
+ removeEventListener('scroll',place,true)
+ removeEventListener('resize',place)
+ document.removeEventListener('visibilitychange',hide)
+ try{api.onMessage.removeListener(message)}catch{}
+ delete globalThis.__shieldMonitor
+}
+function message(m,s,reply){
+ if(s.id!==api.id)return
+ if(m?.stop===match){stop();return}
+ if(s.tab && s.url!==api.getURL('dashboard.html'))return
+ if(m==='reset'){total=alerts=ignored=0;for(const k in categories)delete categories[k]}
+ if(m==='status'||m==='reset')reply({ready,total,alerts,ignored,categories})
+}
+function hide(){if(document.hidden)clear()}
+async function tick(){
+ try{
+  if(closed)return
+  if(!await api.sendMessage('lease')){stop();return}
+  if(closed)return
+  if(!document.hidden && document.body){
+   if(!host){
+    host=document.createElement('div')
+    host.style.cssText='all:initial!important;position:fixed!important;inset:0!important;pointer-events:none!important;z-index:2147483647!important'
+    root=host.attachShadow({mode:'closed'})
+    document.documentElement.append(host)
+   }
+   if(!host.isConnected)throw Error()
+   try{margin('health check')}catch{
+    ready=false
+    show(document.body,{reason:'Automatic checks paused. Reload or reinstall the local package.'})
+    return
+   }
+   ready=true
+   if(anchor && !anchor.isConnected)clear()
+   if(!globalThis.__csAutomatic){
+    clear()
+    scanDocument('start',id,visit)
+   }
+   scanDocument('read',id,visit)
+  }
+  timer=setTimeout(tick,document.hidden?2000:750)
+ }catch{
+  stop()
+ }
+}
+globalThis.__shieldMonitor=true
+api.onMessage.addListener(message)
+addEventListener('pagehide',stop,{once:true})
+addEventListener('scroll',place,true)
+addEventListener('resize',place)
+document.addEventListener('visibilitychange',hide)
+tick()
+})()
+
+})();

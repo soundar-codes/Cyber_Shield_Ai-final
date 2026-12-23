@@ -19,3 +19,15 @@ document.querySelector('#clear').addEventListener('click',()=>{
  theme.value='auto'
  theme.onchange()
 })
+async function hosts(){
+ const box=document.querySelector('#hosts')
+ box.replaceChildren()
+ for(const match of (await chrome.permissions.getAll()).origins){
+  const button=document.createElement('button')
+  button.textContent='Revoke '+match
+  button.onclick=async()=>{await chrome.permissions.remove({origins:[match]});await hosts()}
+  box.append(button)
+ }
+ if(!box.childElementCount)box.textContent='No hosts approved'
+}
+if(globalThis.chrome?.permissions){hosts();chrome.permissions.onRemoved.addListener(hosts);chrome.permissions.onAdded.addListener(hosts)}

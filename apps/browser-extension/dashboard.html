@@ -1,13 +1,13 @@
 <!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CyberShield AI · Local controls</title><link rel="stylesheet" href="ui.css">
-<main class="dash"><header>CyberShield AI <small>LOCAL LAB / 05</small></header>
+<main class="dash"><header>CyberShield AI <small>LOCAL LAB / 06</small></header>
 <div class="overview"><div><small>ACCESS</small><strong>By request</strong></div><div><small>INFERENCE</small><strong>On device</strong></div><div><small>TELEMETRY</small><strong>Off</strong></div></div>
 <h1>Review a message privately</h1>
-<p>Manual by default. Optional watch sessions run in the side panel. No saved history, account or online detection.</p>
+<p>Enable site checks once in the toolbar. Warnings appear on the page even with the popup closed. No saved history, account or online detection.</p>
 <div class="grid">
-<section><small>01 / GET STARTED</small><h2>Choose one passage</h2>
-<p>Select visible text outside a form on an HTTPS page. Open the extension from the toolbar, then choose Scan selection. Repeat after switching sites. The side panel cannot grant access by itself.</p>
+<section><small>01 / GET STARTED</small><h2>Approve a website</h2>
+<p>On a test page, open CyberShield and choose Enable on this site. Check the host before granting access. Chrome remembers the permission across restarts.</p>
 <p>Skip passwords and financial details. Clear the result when finished.</p></section>
 <section><small>02 / TRY A SAMPLE</small><h2>Compare the wording</h2>
 <label for="sample">Built-in examples only</label>
@@ -19,11 +19,11 @@
 <section><small>04 / LIMITS</small><h2>Read results cautiously</h2>
 <p>Routine wording cannot verify a sender. A warning points to a pattern. If uncertain, contact the organization independently.</p>
 <p>The experimental watch samples visible text and may miss messages. Split text, frames, editors and hidden passages may be unavailable. No file or QR analysis.</p></section>
-<section><small>05 / PLATFORM ACCESS</small><h2>One document at a time</h2>
-<p>Open the toolbar popup on a test page. Choose Side panel, check the current tab and start. Stop and clear ends sampling. The panel holds up to five explanations. No persistent site grants. Restart after changing conversations or navigating.</p>
-<details><summary>Experimental selectors</summary><p>WhatsApp Web, Gmail, Instagram, LinkedIn, Facebook, Messenger, Telegram Web, Discord, Outlook, X and Reddit. Other HTTPS pages use article paragraphs. Fixture tests only.</p></details></section>
+<section><small>05 / PLATFORM ACCESS</small><h2>Approved hosts</h2>
+<p>Revoke access here or in the toolbar. Manual side panel sessions are separate.</p>
+<div id="hosts"></div><details><summary>Experimental selectors</summary><p>WhatsApp Web, Gmail, Instagram, LinkedIn, Facebook, Messenger, Telegram Web, Discord, Outlook, X and Reddit. Other HTTPS pages use article paragraphs. Fixture tests only.</p></details></section>
 <section><small>06 / MODEL &amp; PRIVACY</small><h2>Bundled pilot</h2>
-<p>Version 0.5 · No online update checks. Local English word model and experimental contextual rules. No independent message accuracy estimate.</p>
+<p>Version 0.6 · No online update checks. Local English word model and experimental contextual rules. No independent message accuracy estimate.</p>
 <p>Telemetry off · No report uploads · No stored message history.</p>
 <label for="theme">Appearance</label><select id="theme"><option value="auto">System</option><option value="dark">Dark</option><option value="light">Light</option></select></section>
 </div></main><script type="module" src="dashboard.js"></script></html>

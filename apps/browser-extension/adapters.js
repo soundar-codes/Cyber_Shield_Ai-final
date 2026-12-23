@@ -1,6 +1,8 @@
 // Isolated main-frame function. No observers survive the session timeout.
-// Each invocation must still be authorized by activeTab and the open panel.
-export function scanDocument(action,session){
+// Explicit panel scans use activeTab. Automatic scans require a current site lease.
+export function scanDocument(action,session,visit){
+ const auto=typeof visit==="function"
+ const key=auto?"__csAutomatic":"__csSession"
  const rules=new Map([
  ['web.whatsapp.com',['WhatsApp','[data-pre-plain-text] span.selectable-text']],
  ['mail.google.com',['Gmail','[role="main"] .a3s div']],
@@ -15,13 +17,13 @@ export function scanDocument(action,session){
  ['x.com',['X','[data-testid="tweetText"] span']],
  ['www.reddit.com',['Reddit','shreddit-post [slot="text-body"] p']]
  ])
- const [site,selector]=rules.get(location.hostname)??['Generic article','article p']
- const old=globalThis.__csSession
+ const [site,selector]=rules.get(location.hostname)??['Generic article',auto?'article p,main p,[role=article] p,.message,.msg,[data-message],body > p,body > div':'article p']
+ const old=globalThis[key]
  if(action==='stop'){
    if(old?.session===session)old.stop()
    return
  }
- if(location.protocol!=='https:'||window!==top||document.visibilityState!=='visible')return null
+ if((location.protocol!=='https:'&&!(auto&&location.origin==='http://127.0.0.1:8080'))||window!==top||document.visibilityState!=='visible')return null
  if(action==='identify')return site
  if(action==='start'){
    old?.stop()
@@ -46,10 +48,10 @@ export function scanDocument(action,session){
      removeEventListener('hashchange',state.stop)
      globalThis.navigation?.removeEventListener('currententrychange',state.stop)
      clearTimeout(state.timer)
-     if(globalThis.__csSession===state)delete globalThis.__csSession
+     if(globalThis[key]===state)delete globalThis[key]
    }
    state.renew=()=>{clearTimeout(state.timer);state.timer=setTimeout(state.stop,5000)}
-   globalThis.__csSession=state
+   globalThis[key]=state
    observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden","aria-hidden","inert","style","class","contenteditable","role","data-private","data-sensitive","autocomplete"]})
    addEventListener('scroll',refresh,true)
    addEventListener('pagehide',state.stop,{once:true})
@@ -72,6 +74,13 @@ export function scanDocument(action,session){
  for(let i=0;i<48;i++){
    const el=document.elementFromPoint(innerWidth*((i%3)+.5)/3,innerHeight*(Math.floor(i/3)+.5)/16)?.closest(selector)
    if(el)candidates.add(el)
+ }
+ if(auto){
+   // Fixed probes at the left edge also catch narrow, short message bubbles.
+   for(let y=9;y<Math.min(1600,innerHeight);y+=18){
+     const el=document.elementFromPoint(Math.min(48,innerWidth/4),y)?.closest(selector)
+     if(el)candidates.add(el)
+   }
  }
  for(const el of candidates){
    if(results.length===8){old.dirty=true;break}
@@ -106,7 +115,8 @@ export function scanDocument(action,session){
    old.seen.add(el)
    const text=nodes.map(node=>node?node.data:' ').join('')
    if(!text.trim()||/(?:bearer\s|[a-z0-9_-]{24,}|[?&](?:token|session|auth|key)=)/i.test(text))continue
-   results.push(text)
+   if(auto)visit(el,text)
+   results.push(auto?1:text)
  }
  return results
 }
