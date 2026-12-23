@@ -13,3 +13,9 @@ document.querySelector('#clear').onclick=()=>{
  sample.onchange()
 }
 sample.onchange()
+const theme=document.querySelector('#theme')
+theme.onchange=()=>document.documentElement.dataset.theme=theme.value
+document.querySelector('#clear').addEventListener('click',()=>{
+ theme.value='auto'
+ theme.onchange()
+})
