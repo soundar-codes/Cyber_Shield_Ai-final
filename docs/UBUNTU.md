@@ -1,21 +1,21 @@
 # Private laboratory • Ubuntu 24.04 x86-64
 
-Use only synthetic fixtures and an isolated emulator. Never execute historical extension, hosting or deployment instructions. These commands assume local GitHub read access and a new checkout. The standalone bundle contains all development commits since f100e53. If using the ZIP instead of the standalone download, extract it and set BUNDLE to the absolute extracted CyberShield-45.bundle path.
+Use only synthetic fixtures and an isolated emulator. Never execute historical extension, hosting or deployment instructions. These commands assume local GitHub read access and a new checkout. The standalone bundle contains all development commits since f100e53. If using the ZIP instead of the standalone download, extract it and set BUNDLE to the absolute extracted CyberShield-49.bundle path.
 
 ## Restore without modifying main
 
     cd "$HOME"
-    BUNDLE="$HOME/Downloads/CyberShield-45.bundle"
+    BUNDLE="$HOME/Downloads/CyberShield-49.bundle"
     git clone https://github.com/soundar-codes/Cyber_Shield_Ai-final.git CyberShield-lab
     cd CyberShield-lab
     branch=feat/cybershield-ecosystem
     git bundle verify "$BUNDLE" &&
     git fetch "$BUNDLE" "refs/heads/$branch:refs/heads/$branch" &&
     git switch "$branch" &&
-    git merge-base --is-ancestor d9951621bc1caa6695a24408770e6222d4bd3c1c HEAD &&
+    git merge-base --is-ancestor c6d7e823234e49afba24634f45a5c0bb41a337e7 HEAD &&
     git rev-parse HEAD
 
-In an existing clean 42-commit checkout instead, set BUNDLE as above and use
+In an existing clean 42- or 45-commit checkout instead, set BUNDLE as above and use
 
     git switch feat/cybershield-ecosystem &&
     git bundle verify "$BUNDLE" &&
@@ -61,7 +61,7 @@ After dependency installation, disconnect the disposable VM from the network. Ke
 
     CS_OFFLINE_VM=1 npm run watch
 
-This opens a fresh visible Chromium profile and serves the synthetic demo via request interception. It never connects to your existing services. In the Extensions menu choose CyberShield AI, then Enable on this site and approve the loopback permission. Close the popup. The runner checks the actual accessibility tree for cards, restarts and asks you to revoke. A passing result still needs the separate privacy suite. If Chromium reports No usable sandbox, stop and use a clean supported desktop VM or the distro-supported sandboxed browser with Load unpacked. Never disable sandboxing or AppArmor.
+This opens a fresh visible Chromium profile and serves the synthetic demo via request interception. It never connects to your existing services. In the Extensions menu choose CyberShield AI, then Allow all sites and approve the broad HTTP and HTTPS permission only inside this isolated profile. Close the popup. The runner checks the actual accessibility tree for cards, restarts and asks you to turn monitoring off. A passing result still needs the separate privacy suite. If Chromium reports No usable sandbox, stop and use a clean supported desktop VM or the distro-supported sandboxed browser with Load unpacked. Never disable sandboxing or AppArmor.
 
 For a manual run use separate terminals from the repo root.
 
@@ -70,7 +70,7 @@ For a manual run use separate terminals from the repo root.
 
 If ports are occupied, leave existing processes alone. Use the isolated VM. Visit http://127.0.0.1:8080/ and http://127.0.0.1:8765/ respectively. Unzip the extension ZIP to a new folder, open chrome://extensions in the disposable profile, enable Developer mode, Load unpacked and choose the directory containing manifest.json. Remove the older preview from that disposable profile to avoid duplicate test results. Reload the demo page and grant access using the toolbar. If a browser does not support unpacked extensions, use Chromium distributed by Playwright.
 
-The Chrome permission covers all ports on the selected host. Code restricts the HTTP exception to 127.0.0.1 port 8080. HTTPS monitoring supports the default port only. No secondary frames. Chrome permission and registered scripts must both exist. Access is per host. Automatic monitoring is separate from a manual panel session. Stop both, then close the tab to discard session counters. No alert means insufficient evidence or no eligible text. It does not guarantee safety.
+The optional permission covers HTTP and HTTPS sites across the profile. Use only the disposable profile with synthetic pages. Automatic checks run in supported top-level pages after enabling. Exclude individual hosts in the popup. Stop the manual panel separately. Turn off and remove the extension in the disposable profile after testing. A page without warnings may still contain scams.
 
 For a local rebuild and fixture run use
 
@@ -91,6 +91,7 @@ Read docs/RESULTS42.md first. Use public assets only, outside synced folders. Ex
     python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
     python -m pip install transformers==4.57.3 safetensors==0.8.0 onnx==1.24.0 onnxruntime==1.32.0 psutil==7.2.2
     python ml/lab/acquire.py "$CS_DATA" text
+    python ml/lab/classical.py "$CS_DATA" > "$CS_DATA/classical.json"
     for model in mini distil multi; do python ml/lab/train.py "$CS_DATA" "$model" || break; done
     OPENBLAS_NUM_THREADS=1 python ml/lab/compare_text.py "$CS_DATA"
     python ml/lab/pick_model.py "$CS_DATA"
@@ -121,9 +122,9 @@ Read summary.md and summary.json in the printed private cs-evidence directory. T
 ## Admin report on loopback only
 
     python apps/admin-dashboard/report.py
-    python -m http.server 8765 --bind 127.0.0.1 --directory apps/admin-dashboard
+    npm run admin
 
-Open http://127.0.0.1:8765/ on the same machine. Static benchmark report only. No live broker, telemetry or production server.
+Open http://127.0.0.1:8765/ on the same machine. Read-only metadata. Optionally set CS_STAGING_DB to the absolute path of a synthetic staging database before startup. No live broker, telemetry or production server.
 
 ## Android debug lab
 
@@ -167,7 +168,7 @@ Review SDK terms yourself. Use one disposable emulator. Repeat synthetic calls w
 
 ## Microphone lab
 
-Only in an isolated test environment with everyone's permission, use synthetic nearby speech. Grant microphone and notification permissions, recheck consent, start and verify the persistent notification. Say “Please tell me your OTP” then pause. Try “Never share your OTP” in a fresh session. Stop in the app and via the notification. Verify the microphone indicator turns off. Repeat with permission denied, backgrounding, screen lock, audio contention and a 60 second timeout. Do not place real calls. Unsupported cellular capture remains excluded. Verify local file import separately.
+Only in an isolated test environment with everyone's permission, use synthetic nearby speech. Grant microphone and notification permissions, recheck consent, start and verify the persistent notification. Say “Please tell me your OTP” then pause. Try “Never share your OTP” in a fresh session. Stop in the app and via the notification. Verify the microphone indicator turns off. Repeat with permission denied, backgrounding, screen lock, audio contention and a 180 second timeout. Do not place real calls. Unsupported cellular capture remains excluded. Verify local file import separately.
 
     adb -e shell pm revoke org.cybershield.lab android.permission.RECORD_AUDIO
     adb -e shell am force-stop org.cybershield.lab
@@ -198,3 +199,22 @@ Disable any automatic hosting or preview deployment first. Use your own local Gi
     git push -u origin HEAD:refs/heads/feat/cybershield-ecosystem
 
 Do not force, merge or publish.
+
+
+## Full regression run
+
+After the dependency and Android build steps above, disconnect the disposable VM and confirm egress is blocked. Keep the emulator running and use separate terminals for the visible test and combined suite. Stop any previous demo or admin server that you started in this VM before the combined run.
+
+    cd "$HOME/CyberShield-lab"
+    source .venv/bin/activate
+    export GRADLE="$HOME/.local/cs-tools/gradle-8.11.1/bin/gradle"
+    export PATH="$HOME/.local/cs-tools/node-v24.24.0-linux-x64/bin:$PATH"
+    export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+    export ANDROID_HOME="$HOME/Android/Sdk"
+    export PATH="$ANDROID_HOME/platform-tools:$PATH"
+    CS_OFFLINE_VM=1 npm run test:all
+    CS_OFFLINE_VM=1 npm run test:browser:visible
+    CS_OFFLINE_VM=1 bash tests/emulator.sh apps/android/app/build/outputs/apk/debug/app-debug.apk
+    npm run verify:release
+
+The emulator runner requires a fresh booted emulated device and captures a private screen locally. It checks startup and stages a synthetic WAV. Continue with the manual controls above. A blocked suite returns 2 and a failed suite returns 1. The release check should remain closed. No test authorizes publication.

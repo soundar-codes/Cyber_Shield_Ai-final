@@ -20,3 +20,11 @@ td:nth-child(2) progress{accent-color:var(--w)}
 details{margin-bottom:10px}
 summary{cursor:pointer;font-weight:600}
 :focus-visible{outline:3px solid var(--a)}
+aside{position:fixed;left:0;top:0;bottom:0;width:215px;background:var(--panel);padding:26px 14px;overflow:auto;border-right:1px solid var(--edge)}
+button{background:var(--a);color:var(--bg);font:600 15px system-ui;cursor:pointer;border:0;border-radius:9px;padding:11px 16px}
+nav{margin-top:22px}nav a{display:block;padding:11px 16px;color:var(--soft);text-decoration:none;font-weight:550;border-radius:9px}
+nav a:hover,nav a:focus{color:var(--a);background:var(--bg)}
+#connection{font:600 13px system-ui;color:var(--a);margin-bottom:20px}
+.large :is(article,p,table,summary,nav a){font-size:19px}
+@media(min-width:901px){body{padding-left:244px}}
+@media(max-width:900px){aside{position:static;width:auto;padding:14px}nav a{display:inline-block;padding:6px 10px;font-size:14px}}

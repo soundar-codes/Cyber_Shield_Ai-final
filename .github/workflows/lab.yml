@@ -18,3 +18,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r ml/requirements.txt
       - run: npm test
+      - run: npm run test:datasets && npm run test:security && npm run test:ai
+      - run: python -m pip install playwright==1.62.0 && python -m playwright install --with-deps chromium
+      - run: npm run test:browser && npm run test:warnings && npm run test:feedback && npm run test:admin
+      - run: npm audit --omit=dev

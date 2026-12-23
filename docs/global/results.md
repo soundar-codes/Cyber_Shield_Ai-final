@@ -1,0 +1,31 @@
+# Local suite commands
+
+- PASS · bash tests/check.sh
+- PASS · python tests/inventory_check.py
+- PASS · python tests/intake.py
+- PASS · python tests/data_gate.py
+- PASS · python tests/renderer.py
+- PASS · python tests/dashboard.py
+- PASS · python tests/sites.py
+- PASS · python tests/panel.py
+- PASS · python tests/adapters.py
+- PASS · python tests/grid.py
+- PASS · python tests/popup_flow.py
+- PASS · python tests/screens.py OUT
+- PASS · python tests/automatic.py OUT
+- PASS · python tests/alerts.py OUT
+- PASS · python tests/feedback.py OUT
+- PASS · python tests/admin_ui.py OUT
+- PASS · node tests/admin.mjs
+- PASS · node tests/identity.mjs
+- PASS · python tests/approval.py
+- PASS · node tests/worker.mjs
+- PASS · node tests/updates.mjs
+- PASS · node tests/legacy.mjs
+- PASS · node tests/local.mjs
+- PASS · python tests/android.py
+- PASS · gradle --offline --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+- PASS · node tests/english.mjs
+- PASS · node tests/hard-negatives.mjs
+- PASS · node tests/url.mjs
+- BLOCKED · bash tests/ubuntu-browser.sh

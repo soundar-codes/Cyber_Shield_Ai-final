@@ -1,7 +1,9 @@
-# Draft disclosures for development builds only
-CyberShield AI reviews one passage selected by the tester on demand. It uses temporary active-tab access and scripting to read eligible text. It processes the selection locally in memory for a warning, with no intended retention or uploads. Clear the result or close the popup. No telemetry, feedback submission, tracking, scan history or updates from our servers. This does not delete data kept by older versions. Browser diagnostics and managed memory are outside our full control. Use synthetic data only.
+# Development disclosures for isolated synthetic tests
 
-CyberShield for Android requests the optional screening role. It allows all calls, does not use caller numbers or record conversations, and has no user reporting feature. Revoke in system settings. Store declarations require final package and network verification. No release approval.
-In 0.3 the optional panel samples visible blocks after a separate start action. Fixed explanations remain in memory during this session. Stop and clear to discard them. No saved history.
+Extension 0.7.0 starts with automatic checks off. Approving all sites grants broad HTTP and HTTPS access. Automatic checks sample visible message blocks on supported top-level pages, including pages you open later. You can pause, exclude a hostname or turn checks off. Remove site access in Chrome to revoke permission. Stop any manual panel session separately.
 
-The 0.2 Android lab can display a temporary number verification result without the caller number on supported versions. This clears on pause or after 15 seconds. No caller blocking or microphone access.
+Settings, including excluded hostnames, and optional feedback category and rating flags persist locally. The feedback page has an erase control. Feedback does not reach the administrator. The detector uses local processing. Session counts can reflect multiple edits. A page may notice inserted warnings. Report Crime opens an external government site only on request. No message is attached. The destination receives a normal browser visit. Telemetry is disabled.
+
+Android 0.6-lab allows all calls. Screening needs the optional system role. Local file checks use a recording selected by the tester. A separate microphone mode requires consent, permissions and a visible service notification. It can hear nearby people. Use only synthetic speech with everyone’s permission. Stop from the app or notification. The session is limited to three minutes. No cellular-call interception. The APK lacks Internet permission.
+
+These are design disclosures. Installed network, crash, storage and device verification remain incomplete. Removing this preview does not delete legacy server records. Do not use personal data.

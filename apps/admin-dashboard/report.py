@@ -43,4 +43,12 @@ html="""<!doctype html><html lang="en"><meta charset="utf-8">
 <details><summary>Security and distribution · Hold</summary><p>Identity services, device tests, store review, license clearance and network traces are outstanding. No release action is available.</p></details>
 <details><summary>Adoption, taxonomy and feedback · Disabled</summary><p>No events, identifiers or feedback collected. Active devices, version distribution and production error rates are unknown.</p></details>
 </main></html>"""
+html=html.replace("style-src 'self'", "style-src 'self'; script-src 'self'; connect-src 'self'")
+html=html.replace('<main>', '''<aside><button id="menu" aria-expanded="true">☰   Workspace</button>
+<nav><a href="#summary">Overview</a><a href="#quality">AI models</a><a href="#data">Dataset review</a><a href="#issues">Feedback</a><a href="#review">Threat intelligence</a><a href="#review">Updates &amp; releases</a><a href="#health">Security &amp; privacy</a><a href="#health">Audit &amp; roles</a><a href="#settings">Settings</a></nav></aside>
+<main id="summary"><div id="connection" role="status">Loading local evidence…</div>''')
+html=html.replace('<h2>Detection quality', '''<section id="health"><article>Local audit events<b id="audit">Unavailable</b>Staging only</article><article>Active administrators<b id="roles">Unavailable</b>No identities exposed</article><article>Latest approval<b id="approvedVersion">Unavailable</b>Publication disabled</article></section>
+<h2 id="data">Dataset review</h2><p id="counts">Waiting for inventory</p>
+<h2 id="issues">Feedback</h2><details><summary>Remote intake disabled</summary><p>No submitted records available. On-device feedback cannot be accessed here. No automatic training.</p></details>
+<h2 id="quality">Detection quality''').replace('<h2>Review queue','<h2 id="review">Review queue').replace('<b>0.6 lab</b>','<b id="extension">Unavailable</b>').replace('</main>','''<h2 id="settings">Settings</h2><button id="refresh">Refresh evidence</button> <button id="contrast">Increase text size</button></main><script src="nav.js"></script>''')
 Path(__file__).with_name('index.html').write_text(html+'\n')

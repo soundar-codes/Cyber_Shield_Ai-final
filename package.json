@@ -2,13 +2,27 @@
   "name": "cyber_shield_ai-final",
   "version": "1.0.0",
   "type": "module",
-  "description": "**Copyright © 2026 Soundar M & Team. All Rights Reserved.**",
+  "description": "**Copyright \u00a9 2026 Soundar M & Team. All Rights Reserved.**",
   "main": "index.js",
   "scripts": {
     "test": "bash tests/check.sh",
     "demo": "python3 -m http.server 8080 --bind 127.0.0.1 --directory demo",
-    "admin": "python3 -m http.server 8765 --bind 127.0.0.1 --directory apps/admin-dashboard",
-    "watch": "python3 tests/watch.py"
+    "admin": "python3 apps/admin-dashboard/server.py",
+    "watch": "python3 tests/watch.py",
+    "test:unit": "python3 tests/suites.py unit",
+    "test:datasets": "python3 tests/suites.py datasets",
+    "test:browser": "python3 tests/suites.py browser",
+    "test:warnings": "python3 tests/suites.py warnings",
+    "test:feedback": "python3 tests/suites.py feedback",
+    "test:admin": "python3 tests/suites.py admin",
+    "test:security": "python3 tests/suites.py security",
+    "test:performance": "python3 tests/suites.py performance",
+    "test:android": "python3 tests/suites.py android",
+    "test:ai": "python3 tests/suites.py ai",
+    "test:privacy": "python3 tests/suites.py privacy",
+    "test:all": "python3 tests/suites.py all",
+    "test:browser:visible": "python3 tests/watch.py",
+    "verify:release": "python3 security/release.py"
   },
   "repository": {
     "type": "git",
@@ -17,9 +31,6 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "dependencies": {
-    "firebase-admin": "^14.2.0"
-  },
   "bugs": {
     "url": "https://github.com/soundar-codes/Cyber_Shield_Ai-final/issues"
   },

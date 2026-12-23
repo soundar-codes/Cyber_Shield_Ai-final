@@ -54,7 +54,7 @@ try:
             wait('CyberShield · Recruitment fee')
             results[stage]='PASS';save()
             if cycle==2:
-                stage='revocation'
+                stage='global disable'
                 print('Open CyberShield → Turn off. Close popup.',flush=True)
                 for i in range(600):
                     if not visible('CyberShield · Recruitment fee'):break
@@ -70,4 +70,4 @@ except Exception:
  save()
  raise SystemExit('Stopped at '+stage+'. Check browser setup, permission and site access. No raw logs saved.')
 save()
-print('Observed page warnings, restart and revocation. Separate privacy checks are required.')
+print('Observed page warnings, restart and global disable. Separate privacy checks are required.')
