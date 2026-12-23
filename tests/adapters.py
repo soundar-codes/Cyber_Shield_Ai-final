@@ -35,6 +35,22 @@ with sync_playwright() as pw:
     assert call('read')==[]
     p.evaluate("document.querySelector('#allowed').querySelectorAll('*')[%d].firstChild.data='edited'"%(len(tags)-1))
     assert call('read')==['edited']
+    p.evaluate('''n=>{
+      const node=document.querySelector('#allowed').querySelectorAll('*')[n]
+      const span=document.createElement('span'),b=document.createElement('b')
+      span.style.display=b.style.display='inline'
+      span.textContent='Send your '
+      b.textContent='OTP'
+      node.replaceChildren(span,b)
+    }''',len(tags)-1)
+    assert call('read')==['Send your OTP'],label
+    p.evaluate("document.querySelector('#allowed b').firstChild.data='PIN'")
+    assert call('read')==['Send your PIN']
+    p.evaluate("document.querySelector('#allowed b').hidden=true")
+    assert call('read')==[]
+    p.evaluate("history.pushState({},'', '/new-chat')")
+    assert call('read') is None
+    assert call('start')==label
     call('stop')
     assert call('read') is None
     print(label,'fixture passed')

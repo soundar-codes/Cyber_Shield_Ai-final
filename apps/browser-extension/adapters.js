@@ -25,33 +25,43 @@ export function scanDocument(action,session){
  if(action==='identify')return site
  if(action==='start'){
    old?.stop()
-   const state={session,dirty:true,seen:new WeakSet(),cursor:0}
+   const state={session,dirty:true,seen:new WeakSet(),entry:globalThis.navigation?.currentEntry?.key}
    const observer=new MutationObserver(changes=>{
      state.dirty=true
      if(changes.length>128)state.seen=new WeakSet()
-     else for(const m of changes) state.seen.delete(m.target.nodeType===3?m.target.parentElement:m.target)
+     else for(const m of changes){
+       let el=m.target.nodeType===3?m.target.parentElement:m.target
+       for(let i=0;i<8 && el;i++,el=el.parentElement)state.seen.delete(el)
+     }
    })
    const refresh=()=>{state.dirty=true}
    state.stop=()=>{
      observer.disconnect()
      removeEventListener('scroll',refresh,true)
      removeEventListener('pagehide',state.stop)
+     removeEventListener('popstate',state.stop)
+     removeEventListener('hashchange',state.stop)
+     globalThis.navigation?.removeEventListener('currententrychange',state.stop)
      clearTimeout(state.timer)
      if(globalThis.__csSession===state)delete globalThis.__csSession
    }
    state.renew=()=>{clearTimeout(state.timer);state.timer=setTimeout(state.stop,5000)}
    globalThis.__csSession=state
-   observer.observe(document.body,{subtree:true,childList:true,characterData:true})
+   observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden","aria-hidden","inert","style","class","contenteditable"]})
    addEventListener('scroll',refresh,true)
    addEventListener('pagehide',state.stop,{once:true})
+   addEventListener('popstate',state.stop)
+   addEventListener('hashchange',state.stop)
+   globalThis.navigation?.addEventListener('currententrychange',state.stop,{once:true})
    state.renew()
    return site
  }
  if(action!=='read'||old?.session!==session)return null
+ if(old.entry!==globalThis.navigation?.currentEntry?.key){old.stop();return null}
  old.renew()
  if(!old.dirty)return []
  old.dirty=false
- const denied='input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,pre,script,style,[data-private]'
+ const denied='input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,pre,script,style,[data-private],[role="searchbox"],[role="combobox"],[data-sensitive],template,noscript'
  if(document.activeElement?.closest(denied)) {old.dirty=true;return []}
  const results=[]
  // Probe a fixed viewport grid instead of traversing an arbitrarily large DOM.
@@ -62,16 +72,36 @@ export function scanDocument(action,session){
  }
  for(const el of candidates){
    if(results.length===8){old.dirty=true;break}
-   if(old.seen.has(el)||el.closest(denied)||el.isContentEditable||el.childNodes.length!==1||
-      el.firstChild.nodeType!==3||el.firstChild.length>1024||
-      !el.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true}))continue
-   const r=document.createRange()
-   r.selectNodeContents(el.firstChild)
-   const boxes=Array.from(r.getClientRects())
-   if(!boxes.length||boxes.some(b=>b.width<2||b.height<6||b.left<0||b.top<0||
-      b.right>innerWidth||b.bottom>innerHeight||document.elementFromPoint((b.left+b.right)/2,(b.top+b.bottom)/2)!==el))continue
+   if(old.seen.has(el)||el.closest(denied)||el.isContentEditable)continue
+   // Validate the entire bounded subtree before reading even one value.
+   const nodes=[],stack=[[el,0]]
+   let remaining=1024,budget=40,ok=true
+   while(stack.length&&ok){
+     const [node,depth]=stack.pop()
+     if(--budget<0||depth>6){ok=false;break}
+     if(node.nodeType===1){
+       if(node!==el&&!node.matches('span,b,strong,i,em,u,s,small,mark,br,bdi,a')){ok=false;break}
+       if(node.matches(denied)||node.isContentEditable||node.childNodes.length>budget||
+          !node.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})){ok=false;break}
+       if(node.tagName==='BR'){nodes.push(null);continue}
+       for(let i=node.childNodes.length-1;i>=0;i--)stack.push([node.childNodes[i],depth+1])
+     }else if(node.nodeType===3){
+       remaining-=node.length
+       if(remaining<0){ok=false;break}
+       const r=document.createRange()
+       r.selectNodeContents(node)
+       const boxes=Array.from(r.getClientRects())
+       if(!boxes.length||boxes.some(b=>b.width<1||b.height<6||b.left<0||b.top<0||
+          b.right>innerWidth||b.bottom>innerHeight||
+          document.elementFromPoint((b.left+b.right)/2,(b.top+b.bottom)/2)!==node.parentElement)){
+          ok=false;break
+       }
+       nodes.push(node)
+     }else{ok=false;break}
+   }
+   if(!ok||!nodes.length)continue
    old.seen.add(el)
-   const text=el.firstChild.data
+   const text=nodes.map(node=>node?node.data:' ').join('')
    if(!text.trim()||/(?:bearer\s|[a-z0-9_-]{24,}|[?&](?:token|session|auth|key)=)/i.test(text))continue
    results.push(text)
  }
