@@ -1,0 +1,4 @@
+# Security disposition
+See audits/BASELINE_AUDIT.md and audits/THREAT_MODEL.md. Do not enable existing credentials, mutate live services or automate publishing. Root legacy npm project is not a runtime dependency. Offline npm audit has no reliable current advisory evidence. Verify dependency hashes, SBOM, licenses, secret scanning, signed provenance, merged manifests and clean-room reproducibility before packaging. Validate Firestore rules in an emulator, confirm both actual project configurations and previous backups with the owner. Deny rules do not constrain Admin SDK credentials. No incident scope inferred from code.
+
+If a leak is suspected, freeze distribution, preserve restricted evidence without copying communications, involve the owner and appropriate privacy counsel, rotate affected secrets under authorization and document notification decisions. Use a private security channel confirmed by the owner. Never put user records in public issues.

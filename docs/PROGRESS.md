@@ -4,3 +4,5 @@ M2 Node pilot only. Next require real browser canary trace, controlled adapter t
 M5 isolated verifier only. node tests/updates.mjs verified one staging fixture and rejected 13 invalid updates. No real trust anchor or delivery. Next require key custody and policy review.
 M6 development only. node tests/admin.mjs returned Read-only API contract passed with mock bindings. python apps/admin-dashboard/report.py rendered the local report. No provider auth or UI screenshot verification. Next implement and independently validate private bindings.
 M7 allow-only Kotlin source. python tests/android.py passed static guards only. Next compile, inspect merged permissions and exercise role changes. M8 blocked on source consent and local ASR evaluation.
+
+Legacy quarantine and hard release stop applied locally. No deployment. M3/M4 and M8–10 still incomplete. See KNOWN_LIMITATIONS.md. GitHub create-reference returned 403, so DRAFT_PR.md is local review text only.

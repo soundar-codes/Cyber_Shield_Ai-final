@@ -3,3 +3,5 @@ M1 reproduces only the 122 authored examples embedded in train_enhanced_model.py
 
 Before scale-up record source, acquisition time, license, de-identification, annotator disagreement, campaign IDs and hashes. Quarantine malformed and contradictory records. Group by source/template and campaign before time split, manually inspect nearest neighbors across partitions, lock future test separately. No donation.
 M2 pilot source is authored here, December 2026. 20 routine and 20 request examples labeled by construction in separate lists. No real identities. No external redistribution rights asserted. Golden vectors test arithmetic only.
+
+UCI SMS Spam Collection (https://archive.ics.uci.edu/dataset/228/sms+spam+collection) lists CC BY 4.0. This does not resolve PII, participant rights, Indian language coverage or the mismatch between spam and fraud. No import. Require documented rights and minimization review before considering this or third-party feeds.
