@@ -8,3 +8,4 @@ M7 allow-only Kotlin source. python tests/android.py passed static guards only. 
 Legacy quarantine and hard release stop applied locally. No deployment. M3/M4 and M8–10 still incomplete. See KNOWN_LIMITATIONS.md. GitHub create-reference returned 403, so DRAFT_PR.md is local review text only.
 
 M2 follow-up • Chromium 131 headless shell, Playwright 1.62, tests/renderer.py. See renderer.json. Routed HTTPS fixtures and CDP capture, four success/error cycles including offline, reset, console and web storage check. No unexpected requests observed. Chrome APIs simulated. No claims about browser-wide traffic, OS logs, crashes, sync, restart or installed toolbar. Full Debian Chromium 156 exited before launch (process_singleton_posix socket EPERM). Still HOLD.
+M3 URL research only. 64 numerical parity checks passed. See url.json. No runtime integration.
