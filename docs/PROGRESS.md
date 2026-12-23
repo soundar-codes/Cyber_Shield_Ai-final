@@ -18,3 +18,4 @@ M6 • Offline report updated. Synthetic one-use consent batch tested, isolated 
 M7–8 • No APK. sdkmanager manifest download failed. Isolated PCM component passed synthetic host JVM tests. No user recordings, speech inference or caller risk classification.
 
 M9/10 • Dashboard renderer checked in dark and light modes. See TEST_REPORT.md. Private review archives only. All release gates remain closed. Next required evidence includes an installed-browser network trace and independently curated language and campaign holdouts.
+M3 re-audit • All 2464 previous URL misses reproduced via original trees. 2443 have the same structural vector as at least one training legitimate. See misses.json. Old test is diagnostic only.

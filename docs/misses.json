@@ -1,0 +1,15 @@
+{
+  "missed": 2464,
+  "identical_features_to_training_benign": 2443,
+  "partitions": {
+    "http_www_root": 2410,
+    "https_www_root": 17,
+    "http_other_root": 19,
+    "https_other_root": 18
+  },
+  "uncalibrated_score_bands": {
+    "10_to_30pct": 1927,
+    "30_to_50pct": 405,
+    "below_10pct": 132
+  }
+}

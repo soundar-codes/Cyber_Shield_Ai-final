@@ -60,3 +60,7 @@ test_*.js
 content_original.js
 .vercel
 .venv/
+
+.gradle/
+apps/android/**/build/
+apps/android/local.properties
