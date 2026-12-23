@@ -1,0 +1,2 @@
+# Evidence
+M0 git write-tree matched ae42b69d0ea5ecfa9d787924d2319f88568c7c0a. M1 python ml/baseline.py exited successfully. Full output data in baseline.json. Node vm extracts reviewed functions from pinned Git source, stubs fetch and console, confirms one attempted JSON post containing a synthetic marker, logged excerpt and .com false indicator. No live traffic sampled. This is an intercepted function call, not a packet capture. Do not run the legacy extension against accounts.
