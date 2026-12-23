@@ -1,3 +1,4 @@
 M0 snapshot verified. Release blocked. Next reproduce scoring and attempted egress using isolated fixtures.
 M1 diagnostic complete. Next isolate a manual browser client. Independent test, representative licensed data and runtime parity still required.
 M2 Node pilot only. Next require real browser canary trace, controlled adapter tests, and representative independent data. No expansion to automatic monitoring yet.
+M5 isolated verifier only. node tests/updates.mjs verified one staging fixture and rejected 13 invalid updates. No real trust anchor or delivery. Next require key custody and policy review.
