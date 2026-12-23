@@ -39,3 +39,8 @@ header:has(svg):before{display:none}
 summary{cursor:pointer;color:var(--accent)}
 select{min-height:48px}
 @media(prefers-reduced-motion:no-preference){button{transition:filter .15s}button:hover{filter:brightness(1.08)}}
+.mode{display:flex;align-items:center;gap:8px;color:var(--accent);font-weight:650;font-size:11px;letter-spacing:1.5px;margin-top:22px}
+.mode:before{content:"";width:7px;height:7px;background:currentColor;border-radius:50%}
+.mode span{margin-left:auto;letter-spacing:0;color:var(--muted);font-size:13px}
+.mode+h1{margin-top:8px}
+@media(prefers-reduced-motion:no-preference){button:active{transform:translateY(1px)}}
