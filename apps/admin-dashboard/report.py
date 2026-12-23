@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 root=Path(__file__).resolve().parents[2]
 legacy=json.loads((root/'docs/baseline.json').read_text())
-pilot=json.loads((root/'docs/local.json').read_text())
+pilot=json.loads((root/'docs/local-v2.json').read_text())
 rows=[]
 for key,label in [('instant','Instant rules'),('fallback','Fallback'),('forest_alert','Rebuilt forest')]:
     d=legacy[key]
@@ -28,8 +28,8 @@ html="""<!doctype html><html lang="en"><meta charset="utf-8">
 <div tabindex="0" role="region" aria-label="Scrollable comparison"><table>
 <thead><tr><th>Detector</th><th>Benign warnings ↓</th><th>Scams warned ↑</th><th>p95 compute</th></tr></thead>
 <tbody>"""+table+"""</tbody></table></div>
-<p>Warnings include suspicious results. The pilot abstained on every benign fixture. Timing excludes browser operations. This comparison uses development data seen during tuning.</p>
-<h2>Review queue</h2>
+<p>Warnings include suspicious results. 11 routine notices, 6 benign abstentions. Zero confirmed scam labels. Timing excludes browser operations. This comparison uses development data seen during tuning.</p>
+<h2>URL research</h2><p>PhiUSIIL · held-out domains. 3,732 of 6,196 phishing cases detected. 185 false alerts on 13,064 legitimate cases. Research only.</p><h2>Review queue</h2>
 <details open><summary>Model registry · Pilot 1</summary><p>40 synthetic training examples. Seven margin checks. Calibration and independent review pending. No approved model.</p></details>
 <details><summary>Threat intelligence · No active feeds</summary><p>Only ephemeral test keys have been used. No deployed indicators or rollback service.</p></details>
 <details><summary>Security and distribution · Hold</summary><p>Identity services, device tests, store review, license clearance and network traces are outstanding. No release action is available.</p></details>

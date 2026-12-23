@@ -27,3 +27,23 @@ assert.deepEqual(await (await run()).json(),{release:'blocked',telemetry:false,c
 assert.equal((await run()).status,403)
 assert.deepEqual(events,[{action:'status.read',role:'analyst'}])
 console.log('Read-only API contract passed with mock bindings')
+import {cohort} from '../infra/serverless/cohort.js'
+const batch=cohort()
+const ticket=()=>batch.consent(true)
+const ok='{"scans":4,"warnings":1}'
+assert.throws(()=>batch.consent(false))
+const k=ticket()
+batch.revoke(k)
+assert.throws(()=>batch.submit(k,ok))
+for(const bad of ['null','{}','{"scans":1,"warnings":2}',ok.replace('}',',"text":"X"}'),'a'.repeat(200)]){
+ assert.throws(()=>batch.submit(ticket(),bad))
+}
+for(let i=0;i<50;i++){
+ const t=ticket()
+ batch.submit(t,ok)
+ assert.throws(()=>batch.submit(t,ok))
+}
+assert.deepEqual(batch.seal(),{reports:50,scans:200,warnings:50})
+assert.throws(ticket)
+assert.equal(cohort().seal(),null)
+console.log('Synthetic aggregate consent, rejection, replay and suppression checks passed')
