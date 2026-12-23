@@ -12,6 +12,7 @@ node tests/admin.mjs
 node tests/identity.mjs
 python tests/data_gate.py
 python tests/intake.py
+python tests/approval.py
 python tests/android.py
 python ml/pilot.py
 git diff --exit-code -- apps/browser-extension/model.js tests/golden.json
