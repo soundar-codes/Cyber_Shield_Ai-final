@@ -19,3 +19,4 @@ M7–8 • No APK. sdkmanager manifest download failed. Isolated PCM component p
 
 M9/10 • Dashboard renderer checked in dark and light modes. See TEST_REPORT.md. Private review archives only. All release gates remain closed. Next required evidence includes an installed-browser network trace and independently curated language and campaign holdouts.
 M3 re-audit • All 2464 previous URL misses reproduced via original trees. 2443 have the same structural vector as at least one training legitimate. See misses.json. Old test is diagnostic only.
+M3 comparison • 6 candidates. External evaluation failed. No classifier promoted. See comparison.json and MODEL_EVALUATION.md.
