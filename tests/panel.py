@@ -11,7 +11,7 @@ def route(r):
     return r.abort()
  r.fulfill(path=root/name)
 with sync_playwright() as pw:
- b=pw.chromium.launch(executable_path=os.getenv('SHELL_CHROME'))
+ b=pw.chromium.launch(chromium_sandbox=True,executable_path=os.getenv('SHELL_CHROME'))
  p=b.new_page()
  p.route('**/*',route)
  p.goto('https://lab.invalid/panel.html')

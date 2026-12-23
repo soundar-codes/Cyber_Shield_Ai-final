@@ -5,7 +5,7 @@ from pathlib import Path
 root=Path('apps/browser-extension')
 reader='()=>{'+(root/'selection.js').read_text().replace('export function','function')+';return selection()}'
 with sync_playwright() as pw:
- b=pw.chromium.launch(executable_path=os.getenv('SHELL_CHROME'))
+ b=pw.chromium.launch(chromium_sandbox=True,executable_path=os.getenv('SHELL_CHROME'))
  p=b.new_page()
  def mock(r):
     r.fulfill(content_type='text/html',body='<article><span>visible sample</span><form><span>excluded</span></form><span style="opacity:0">hidden</span></article>')

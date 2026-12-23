@@ -16,7 +16,7 @@ def route(r):
  assets.append(name)
  r.fulfill(path=root/name,headers={'Content-Security-Policy':json.loads((root/'manifest.json').read_text())['content_security_policy']['extension_pages'],'Cache-Control':'no-store'})
 with sync_playwright() as pw:
- b=pw.chromium.launch(executable_path=os.getenv('SHELL_CHROME'),args=['--disable-background-networking','--disable-sync','--disable-component-update'])
+ b=pw.chromium.launch(chromium_sandbox=True,executable_path=os.getenv('SHELL_CHROME'),args=['--disable-background-networking','--disable-sync','--disable-component-update'])
  c=b.new_context(service_workers='block')
  c.route('**/*',route)
  c.on('console',lambda m:events.append('console'))
@@ -28,6 +28,7 @@ with sync_playwright() as pw:
  seen=[]
  session.on('Network.requestWillBeSent',lambda e:seen.append(e['request']))
  p.goto(origin+'popup.html')
+ p.click('summary')
  p.evaluate("""probe=>{
  window.chrome=window.chrome||{}
  chrome.tabs={query:async()=>[{id:1}]}

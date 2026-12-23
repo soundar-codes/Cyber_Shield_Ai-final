@@ -3,7 +3,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 root=Path('apps/browser-extension')
 with sync_playwright() as pw:
- b=pw.chromium.launch(executable_path=os.getenv('SHELL_CHROME'))
+ b=pw.chromium.launch(chromium_sandbox=True,executable_path=os.getenv('SHELL_CHROME'))
  p=b.new_page()
  traffic=[]
  def route(r):

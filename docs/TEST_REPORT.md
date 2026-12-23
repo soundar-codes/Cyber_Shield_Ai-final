@@ -37,3 +37,7 @@ Final 0.3 extension ZIP extracted and byte-compared, tests from those files in b
 ## Checkpoint 42
 
 See [development results and open gates](RESULTS42.md), [acquisition decisions](INTAKE.md) and [local commands](UBUNTU.md). Release remains blocked.
+
+## Development 45
+
+[Current functionality and open gates](automatic/ACCEPTANCE.md) supersede historical descriptions. Production remains blocked.

@@ -27,18 +27,20 @@ def run(name,cmd,limit=90):
     record(name,'BLOCKED dependency or timeout')
     return False
 py=sys.executable
-record('service worker','ABSENT' if 'background' not in json.loads((ext/'manifest.json').read_text()) else 'FAIL')
+record('worker declaration','PASS' if json.loads((ext/'manifest.json').read_text()).get('background')=={'service_worker':'worker.js'} else 'FAIL')
 if '--preflight' not in sys.argv and os.getenv('CS_OFFLINE_VM')!='1':
  record('environment','BLOCKED confirm isolated offline VM')
  sys.exit(1)
 run('manifest',[py,'-c',"""import json
 m=json.load(open('apps/browser-extension/manifest.json'))
+assert m['optional_host_permissions']==['https://*/*','http://127.0.0.1/*']
 assert set(m['permissions'])=={'activeTab','scripting','sidePanel'}
-assert not set(m)&{'background','host_permissions','externally_connectable','content_scripts','optional_permissions','optional_host_permissions'}
+assert not set(m)&{'host_permissions','externally_connectable','content_scripts','optional_permissions'}
 assert "connect-src 'none'" in m['content_security_policy']['extension_pages']"""])
 run('node',['node','-e','if(+process.versions.node.split(".")[0]<24)process.exit(1)'])
 for t in ('updates','admin','identity'):run(t,['node','tests/'+t+'.mjs'])
-for t in ('renderer','dashboard','panel','sites','adapters'):run(t,[py,'tests/'+t+'.py'])
+for t in ('renderer','dashboard','panel','sites','adapters','popup_flow'):run(t,[py,'tests/'+t+'.py'])
+run('automatic renderer',[py,'tests/automatic.py',str(out)])
 if '--preflight' in sys.argv:
  record('installed','NOT RUN')
 else:

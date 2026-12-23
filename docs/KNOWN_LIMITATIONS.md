@@ -15,3 +15,7 @@ Update 0.2 • four known multilingual regression cases now warn, independent co
 ## Checkpoint 42
 
 See [development results and open gates](RESULTS42.md), [acquisition decisions](INTAKE.md) and [local commands](UBUNTU.md). Release remains blocked.
+
+## Development 45
+
+[Current functionality and open gates](automatic/ACCEPTANCE.md) supersede historical descriptions. Production remains blocked.

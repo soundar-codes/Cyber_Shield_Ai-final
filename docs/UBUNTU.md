@@ -1,21 +1,21 @@
 # Private laboratory • Ubuntu 24.04 x86-64
 
-Use only synthetic fixtures and an isolated emulator. Never execute historical extension, hosting or deployment instructions. These commands assume local GitHub read access and a new checkout. The standalone bundle contains all development commits since f100e53. If using the ZIP instead of the standalone download, extract it and set BUNDLE to the absolute extracted CyberShield-42.bundle path.
+Use only synthetic fixtures and an isolated emulator. Never execute historical extension, hosting or deployment instructions. These commands assume local GitHub read access and a new checkout. The standalone bundle contains all development commits since f100e53. If using the ZIP instead of the standalone download, extract it and set BUNDLE to the absolute extracted CyberShield-45.bundle path.
 
 ## Restore without modifying main
 
     cd "$HOME"
-    BUNDLE="$HOME/Downloads/CyberShield-42.bundle"
+    BUNDLE="$HOME/Downloads/CyberShield-45.bundle"
     git clone https://github.com/soundar-codes/Cyber_Shield_Ai-final.git CyberShield-lab
     cd CyberShield-lab
     branch=feat/cybershield-ecosystem
     git bundle verify "$BUNDLE" &&
     git fetch "$BUNDLE" "refs/heads/$branch:refs/heads/$branch" &&
     git switch "$branch" &&
-    git merge-base --is-ancestor dea682e3b54444e62bdddc9bcafb228009ef9a04 HEAD &&
+    git merge-base --is-ancestor d9951621bc1caa6695a24408770e6222d4bd3c1c HEAD &&
     git rev-parse HEAD
 
-In an existing clean 36-commit checkout instead, set BUNDLE as above and use
+In an existing clean 42-commit checkout instead, set BUNDLE as above and use
 
     git switch feat/cybershield-ecosystem &&
     git bundle verify "$BUNDLE" &&
@@ -55,6 +55,32 @@ For a manual toolbar test launch a fresh Chromium profile. Copy only the extensi
 
 Only use synthetic data in this disposable profile. Inspect netlog locally, never upload it. Test popup grant, panel check, start, stop, navigation, extension reload and restart. Check bodies in DevTools as well as headers, profile databases and crash artifacts. See TEST_REPORT.md. No production permission to browse real chats.
 
+## Observe automatic protection
+
+After dependency installation, disconnect the disposable VM from the network. Keep browser sandboxing on. Run this command from the restored project with the venv active.
+
+    CS_OFFLINE_VM=1 npm run watch
+
+This opens a fresh visible Chromium profile and serves the synthetic demo via request interception. It never connects to your existing services. In the Extensions menu choose CyberShield AI, then Enable on this site and approve the loopback permission. Close the popup. The runner checks the actual accessibility tree for cards, restarts and asks you to revoke. A passing result still needs the separate privacy suite. If Chromium reports No usable sandbox, stop and use a clean supported desktop VM or the distro-supported sandboxed browser with Load unpacked. Never disable sandboxing or AppArmor.
+
+For a manual run use separate terminals from the repo root.
+
+    npm run demo
+    npm run admin
+
+If ports are occupied, leave existing processes alone. Use the isolated VM. Visit http://127.0.0.1:8080/ and http://127.0.0.1:8765/ respectively. Unzip the extension ZIP to a new folder, open chrome://extensions in the disposable profile, enable Developer mode, Load unpacked and choose the directory containing manifest.json. Remove the older preview from that disposable profile to avoid duplicate test results. Reload the demo page and grant access using the toolbar. If a browser does not support unpacked extensions, use Chromium distributed by Playwright.
+
+The Chrome permission covers all ports on the selected host. Code restricts the HTTP exception to 127.0.0.1 port 8080. HTTPS monitoring supports the default port only. No secondary frames. Chrome permission and registered scripts must both exist. Access is per host. Automatic monitoring is separate from a manual panel session. Stop both, then close the tab to discard session counters. No alert means insufficient evidence or no eligible text. It does not guarantee safety.
+
+For a local rebuild and fixture run use
+
+    python tests/build_auto.py
+    npm test
+    python tests/automatic.py "$(mktemp -d)"
+    git archive -o "$HOME/CyberShield-local.zip" HEAD:apps/browser-extension
+
+The archive uses committed sources only. The automatic renderer test uses mocked extension permissions. Never run the consent runner against real messages.
+
 ## Private research only
 
 Read docs/RESULTS42.md first. Use public assets only, outside synced folders. Execute from the project root in the activated venv. Budget several GB for downloads. On memory-constrained machines run one model at a time. Repeat the training command after interruption to resume at the last saved epoch.
@@ -90,7 +116,7 @@ After installing dependencies, detach the network adapter in a disposable Ubuntu
     cd "$HOME/CyberShield-lab"
     CS_OFFLINE_VM=1 bash tests/ubuntu-browser.sh
 
-Read summary.md and summary.json in the printed private cs-evidence directory. The flag is an operator acknowledgment, not a firewall. Preflight only uses bash tests/ubuntu-browser.sh --preflight and deliberately exits nonzero for missing coverage. A full successful automated run should report PASS except an ABSENT service worker. An unrelated Chromium background destination can fail the strict test. Investigate locally. Never suppress it or share raw logs. If Chromium is missing, install Playwright Chromium in the setup VM before disconnecting. For socket denial use a normal Ubuntu VM with working local IPC. Do not disable sandboxing. Extension pages and permission-instrumented injection cannot attest a real toolbar action. Repeat the manual checks above. The release flag remains blocked even if all automated checks pass.
+Read summary.md and summary.json in the printed private cs-evidence directory. The flag is an operator acknowledgment, not a firewall. Preflight only uses bash tests/ubuntu-browser.sh --preflight and deliberately exits nonzero for missing coverage. A full successful automated run should report PASS including the declared service worker. An unrelated Chromium background destination can fail the strict test. Investigate locally. Never suppress it or share raw logs. If Chromium is missing, install Playwright Chromium in the setup VM before disconnecting. For socket denial use a normal Ubuntu VM with working local IPC. Do not disable sandboxing. Extension pages and permission-instrumented injection cannot attest a real toolbar action. Repeat the manual checks above. The release flag remains blocked even if all automated checks pass.
 
 ## Admin report on loopback only
 
@@ -137,7 +163,17 @@ Open http://127.0.0.1:8765/ on the same machine. Static benchmark report only. N
 
 Use the local Downloads picker with consent. Check cancellation, switching apps and denial. Verify no transcript persists. Keep networking disabled.
 
-Review SDK terms yourself. Use one disposable emulator. Repeat synthetic calls with screening role declined, selected, then revoked. No emergency calls. To test downloaded APK instead, set apk="$HOME/Downloads/CyberShield-Voice-42.apk" on a fresh emulator. Different debug signing keys may prevent replacement. Never replace a production caller-screening app.
+Review SDK terms yourself. Use one disposable emulator. Repeat synthetic calls with screening role declined, selected, then revoked. No emergency calls. To test downloaded APK instead, set apk="$HOME/Downloads/CyberShield-Android-debug.apk" on a fresh emulator. Different debug signing keys may prevent replacement. Never replace a production caller-screening app.
+
+## Microphone lab
+
+Only in an isolated test environment with everyone's permission, use synthetic nearby speech. Grant microphone and notification permissions, recheck consent, start and verify the persistent notification. Say “Please tell me your OTP” then pause. Try “Never share your OTP” in a fresh session. Stop in the app and via the notification. Verify the microphone indicator turns off. Repeat with permission denied, backgrounding, screen lock, audio contention and a 60 second timeout. Do not place real calls. Unsupported cellular capture remains excluded. Verify local file import separately.
+
+    adb -e shell pm revoke org.cybershield.lab android.permission.RECORD_AUDIO
+    adb -e shell am force-stop org.cybershield.lab
+    adb -e shell am start -W -n org.cybershield.lab/.Home
+
+No instrumentation results exist. Check device behavior manually. Never upload app logs, voice clips or profiles.
 
 ## Physical device • isolated spare only
 

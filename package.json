@@ -5,7 +5,10 @@
   "description": "**Copyright © 2026 Soundar M & Team. All Rights Reserved.**",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "bash tests/check.sh",
+    "demo": "python3 -m http.server 8080 --bind 127.0.0.1 --directory demo",
+    "admin": "python3 -m http.server 8765 --bind 127.0.0.1 --directory apps/admin-dashboard",
+    "watch": "python3 tests/watch.py"
   },
   "repository": {
     "type": "git",

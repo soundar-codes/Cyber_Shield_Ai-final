@@ -16,7 +16,7 @@ def route(r):
         events.append('unexpected request')
         r.abort()
 with tempfile.TemporaryDirectory() as profile, sync_playwright() as pw:
-    ctx=pw.chromium.launch_persistent_context(profile,executable_path=os.getenv('CHROMIUM'),channel='chromium',headless=True,
+    ctx=pw.chromium.launch_persistent_context(profile,chromium_sandbox=True,executable_path=os.getenv('CHROMIUM'),channel='chromium',headless=True,
         args=[f'--disable-extensions-except={extension}',f'--load-extension={extension}',
               '--disable-background-networking','--disable-sync','--disable-component-update'])
     try:
@@ -37,6 +37,7 @@ with tempfile.TemporaryDirectory() as profile, sync_playwright() as pw:
         popup=ctx.new_page()
         popup.goto(f'chrome-extension://{ident}/popup.html')
         popup.evaluate("async s => {const {review}=await import('./detect.js'); if(review(s).status!=='SUSPICIOUS')throw Error('incorrect result')}",'Send me your password '+probe)
+        popup.click('summary')
         popup.get_by_text('Clear result').click()
         assert popup.locator('#reason').inner_text()=='Result cleared.'
         assert not events

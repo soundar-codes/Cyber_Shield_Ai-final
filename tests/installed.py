@@ -23,7 +23,7 @@ def run(pw,root,profile,granted,offline,broken):
         r.abort()
     profile.mkdir(exist_ok=True)
     log=profile/'network.json'
-    ctx=pw.chromium.launch_persistent_context(profile,executable_path=os.getenv('CHROMIUM'),channel='chromium',
+    ctx=pw.chromium.launch_persistent_context(profile,chromium_sandbox=True,executable_path=os.getenv('CHROMIUM'),channel='chromium',
         headless=True,args=[f'--disable-extensions-except={root}',f'--load-extension={root}',
         '--disable-background-networking','--disable-sync','--disable-component-update','--disable-breakpad',f'--log-net-log={log}','--net-log-capture-mode=Everything'])
     try:
@@ -34,7 +34,7 @@ def run(pw,root,profile,granted,offline,broken):
         ctx.route('**/*',route)
         ctx.on('console',lambda msg:check(msg.text))
         ctx.on('request',lambda req:check(req.url+str(req.headers)+(req.post_data or '')))
-        ctx.on('serviceworker',lambda w:events.append('unexpected worker'))
+        ctx.on('serviceworker',lambda w:events.append('unexpected worker') if not w.url.endswith('/worker.js') else None)
         manage=ctx.new_page()
         manage.goto('chrome://extensions/')
         ident=manage.evaluate("""async () => (await chrome.developerPrivate.getExtensionsInfo()).find(x=>x.name.startsWith('CyberShield AI')).id""")
@@ -51,7 +51,23 @@ def run(pw,root,profile,granted,offline,broken):
         popup=page('popup')
         panel=page('panel')
         web=ctx.new_page()
+        # Instrumented copy only. Use the actual worker and automatic content script.
+        if granted and not broken:
+            popup.evaluate("()=>chrome.runtime.sendMessage('wake').catch(()=>false)")
+            worker=next((w for w in ctx.service_workers if w.url==prefix+"worker.js"),None)
+            if not worker:worker=ctx.wait_for_event('serviceworker',timeout=8000)
+            if not offline:
+                worker.evaluate("()=>reconcile('https://fixture.invalid/*')")
+            else:
+                assert worker.evaluate("()=>allowed('https://fixture.invalid/*')")
         web.goto(origin)
+        if granted and not broken:
+            ax=ctx.new_cdp_session(web)
+            for _ in range(25):
+                if any(n.get('name',{}).get('value')=='Possible credential theft' for n in ax.send('Accessibility.getFullAXTree')['nodes']):break
+                web.wait_for_timeout(200)
+            else:raise AssertionError('Automatic card missing')
+            assert popup.evaluate("""async()=>{const [t]=await chrome.tabs.query({active:true,currentWindow:true});return (await chrome.tabs.sendMessage(t.id,'status')).alerts}""")==1
         web.evaluate("()=>{const r=document.createRange(); r.selectNodeContents(document.querySelector('p').firstChild);getSelection().addRange(r)}")
         ctx.set_offline(offline)
         popup.evaluate("async()=>await document.querySelector('#scan').onclick()")
@@ -72,7 +88,7 @@ def run(pw,root,profile,granted,offline,broken):
             check(p.content())
             check(p.evaluate("JSON.stringify([localStorage,sessionStorage])"))
         check(json.dumps(ctx.storage_state(indexed_db=True)))
-        assert not ctx.service_workers and not events
+        assert all(w.url==prefix+"worker.js" for w in ctx.service_workers) and not events
         ctx.set_offline(False)
         if granted and not offline and not broken:
             # Controlled renderer failure in the disposable test build only.

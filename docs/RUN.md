@@ -1,1 +1,1 @@
-See [Ubuntu commands](UBUNTU.md) for checkpoint 42.
+See [Ubuntu guide](UBUNTU.md) and [acceptance matrix](automatic/ACCEPTANCE.md) for checkpoint 45.
