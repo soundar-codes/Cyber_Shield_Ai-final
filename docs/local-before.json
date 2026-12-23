@@ -1,0 +1,20 @@
+{
+  "vectors": 7,
+  "deniedBeforeRead": 7,
+  "observedSinkAccess": [],
+  "counts": {
+    "safe -> UNCERTAIN": 16,
+    "safe -> SUSPICIOUS": 1,
+    "scam -> SUSPICIOUS": 10,
+    "scam -> UNCERTAIN": 6,
+    "suspicious -> UNCERTAIN": 2,
+    "suspicious -> SUSPICIOUS": 1,
+    "uncertain -> UNCERTAIN": 3
+  },
+  "p50_95_99_ms": [
+    0.005268000000000939,
+    0.02583900000000483,
+    0.07326999999999373
+  ],
+  "nodePeakKiB": 43328
+}

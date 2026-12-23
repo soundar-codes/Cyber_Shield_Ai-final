@@ -1,0 +1,55 @@
+import model from './model.js'
+
+export function margin(text, data=model) {
+  const words = text.toLowerCase().match(/[a-z]+/g) ?? []
+  const keys = new Set(words)
+  for (let i=1; i<words.length; i++) keys.add(words[i-1]+' '+words[i])
+  let value = data.bias
+  for (const key of keys) {
+    if (Object.hasOwn(data.weights,key)) value += data.weights[key]
+  }
+  if (data.version !== 1 || !Number.isFinite(value)) throw Error()
+  return value
+}
+
+const uncertain = (reason='There is too little evidence. Verify the sender independently.') =>
+  ({status:'UNCERTAIN', family:'unverified', reason})
+const warn = (family,reason) => ({status:'SUSPICIOUS',family,reason})
+
+// Only fixed labels and explanations leave this function.
+export function review(raw, data=model) {
+  if (typeof raw !== 'string' || raw.length > 2048 || !raw.trim()) return uncertain()
+  try {
+    const text=raw.normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'')
+      .toLowerCase().replace(/\s+/g,' ').replace(/\d{4,}/g,'#')
+    const score=margin(text,data)
+    for (const match of text.matchAll(/https?:\/\/[^\s<>]+/g)) {
+      let url
+      try { url=new URL(match[0]) } catch { return uncertain() }
+      if (url.username || url.password || /(^|\.)xn--/.test(url.hostname))
+        return warn('link','The address contains login details or an internationalized domain. Check the spelling independently.')
+      if (/\.(exe|scr|bat|apk|vbs|msi|jar)$/i.test(url.pathname))
+        return warn('download','The link points to an installable file. Confirm its source before opening.')
+    }
+    if (/\b(?:open|run)\s+\S+\.(?:exe|scr|bat|vbs)\b/.test(text) && /\bdisable (?:your )?antivirus\b/.test(text))
+      return warn('download','Someone asks you to turn off protection and run a file. Keep protection enabled.')
+    if (/https?:\/\//.test(text) && /\bverify (?:your )?account\b/.test(text) && /\b(?:suspend\w*|block\w*|lock\w*)\b/.test(text))
+      return warn('link','A link is paired with an account threat. Check your account from the official app.')
+    for (const part of text.split(/[.!?;,\n]|\b(?:but|instead|then|however)\b/)) {
+      const request=/\b(?:send|share|give|tell|read|forward|reply with|provide|enter|disclose)\b.{0,48}\b(?:otp|o t p|pin|password|cvv|verification code|one.time code|access code)\b/.exec(part)
+      if (request && !/\b(?:never|do not|don't|won't|cannot|must not|not to)\s+(?:ever\s+)?(?:ask you to\s+)?$/.test(part.slice(0,request.index)))
+        return warn('credentials','This looks like a request for a private code or password. Do not share it. Open the official app independently.')
+      if (/\b(?:transfer|wire|pay|deposit|send money)\b/.test(part) &&
+          /\b(?:arrest|urgent\w*|now|immediately|registration fee|redelivery fee|upfront|processing fee|secret)\b/.test(part) &&
+          !/\b(?:do not|never|don't) (?:pay|transfer|wire|send|deposit)\b/.test(part))
+        return warn('payment','A payment request includes pressure or a fee. Verify it through a known contact first.')
+      if (/\b(?:install|download)\b.{0,35}\b(?:anydesk|teamviewer|remote access)\b/.test(part))
+        return warn('remote','A remote access tool is being requested. Do not give a stranger control of your device.')
+    }
+    if (score>1 && /\b(send|give|share|pay|wire|transfer|buy|forward|provide)\b/.test(text))
+      return uncertain('The local model found request language. Check the purpose and recipient independently.')
+    if (/^[a-z #:'’.-]+$/.test(text) && /^(?:your (?:payment|order|appointment) (?:is confirmed|has shipped|was processed)|never share your otp|do not share your otp)[.!]?$/.test(text))
+      return {status:'SAFE',family:'notice',reason:'This looks like a routine notice. The sender has not been verified.'}
+    return uncertain()
+  } catch { return uncertain('Local analysis failed. No remote check was attempted.') }
+}
