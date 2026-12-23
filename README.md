@@ -1,5 +1,7 @@
 # CyberShield AI • development only
 
+Current checkpoint 26 • Start with docs/UBUNTU.md. The optional watch panel supports a temporary, permission-scoped document session on synthetic fixtures. No continuous protection after closing. See docs/KNOWN_LIMITATIONS.md.
+
 **Release blocked.** Do not deploy any root services, run legacy code, or use real private communications. Historical setup guides refer to v3.2 only. Read docs/PROGRESS.md and docs/audits/BASELINE_AUDIT.md first.
 
 Use a clean checkout with Git history including f100e53. Node 24 and a Python virtual environment with ml/requirements.txt are needed. No external inference or credentials.

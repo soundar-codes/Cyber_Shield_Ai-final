@@ -1,0 +1,17 @@
+{"browser": "131.0.6778.0", "assets": ["popup.html", "ui.css", "popup.js", "selection.js", "detect.js", "context.js", "model.js"], "unexpected": [], "cycles": 4, "scope": "renderer only, mocked Chrome APIs"}
+Dashboard sample, resize, reset and overflow tests passed
+Generic reader passed 11 synthetic origins, same layout. No live platform verification.
+WhatsApp fixture passed
+Gmail fixture passed
+Instagram fixture passed
+LinkedIn fixture passed
+Facebook fixture passed
+Messenger fixture passed
+Telegram fixture passed
+Discord fixture passed
+Outlook fixture passed
+Outlook fixture passed
+X fixture passed
+Reddit fixture passed
+Generic article fixture passed
+Panel opt-in, document targeting, history cap and tab-change stop passed with mocks

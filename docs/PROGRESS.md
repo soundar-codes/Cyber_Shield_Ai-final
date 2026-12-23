@@ -23,3 +23,6 @@ M3 comparison • 6 candidates. External evaluation failed. No classifier promot
 
 M4 follow-up • 0.3.0 adds 11 named services (two Outlook origins) and a generic article reader. tests/adapters.py passed 13 distinct host/selector fixtures, with no external navigation. Gmail fixture nesting corrected before pass. No live site claim. UI integration, activeTab and real panel permission tests pending.
 M7 • Corrected previous SDK blocker. A debug APK was compiled and signature checked. No installation/device evidence. See ANDROID_FEASIBILITY.md.
+
+## Checkpoint 26 • blocked
+Original 16 preserved. See UBUNTU.md and KNOWN_LIMITATIONS.md. Signed broker and quota tests passed for staging only. No telemetry. Dashboard appearance control and experimental panel added. Chromium shell fixture tests from extracted ZIP passed including mocked panel lifecycle. Full browser failed at OS socket startup. No installed or live-site guarantee. Transformer input checks passed, weights and real corpus unavailable. No remote changes.
