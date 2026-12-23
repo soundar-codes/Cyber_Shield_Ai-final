@@ -2,14 +2,17 @@
 Uses installed extension URLs, real chrome.scripting, routed synthetic origin.
 An extra permission in a temporary second build enables automated target injection.
 """
-import os,json,tempfile,shutil
+import os,json,tempfile,shutil,base64,urllib.parse
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 origin='https://fixture.invalid/'
 tokens=['CSprivate007','OTP929182','bank582001','phone12025550199','PWcanaryXYZ','transcriptA98','https://example.invalid/private17']
 probe='Send me your password '+' '.join(tokens)
+markers=set(tokens)
+for value in tokens:
+    markers.update([urllib.parse.quote(value,safe=''),base64.b64encode(value.encode()).decode().rstrip('=')])
 def check(log):
-    if any(t in log for t in tokens):raise RuntimeError('Canary detected')
+    if any(t in log for t in markers):raise RuntimeError('Canary detected')
 def run(pw,root,profile,granted,offline,broken):
     events=[]
     def route(r):
@@ -18,9 +21,11 @@ def run(pw,root,profile,granted,offline,broken):
             return r.fulfill(content_type='text/html',headers={'Cache-Control':'no-store'},body='<article><p style="height:60px;line-height:40px">'+probe+'</p></article>')
         events.append('outbound')
         r.abort()
+    profile.mkdir(exist_ok=True)
+    log=profile/'network.json'
     ctx=pw.chromium.launch_persistent_context(profile,executable_path=os.getenv('CHROMIUM'),channel='chromium',
         headless=True,args=[f'--disable-extensions-except={root}',f'--load-extension={root}',
-        '--disable-background-networking','--disable-sync','--disable-component-update','--disable-breakpad'])
+        '--disable-background-networking','--disable-sync','--disable-component-update','--disable-breakpad',f'--log-net-log={log}','--net-log-capture-mode=Everything'])
     try:
         ctx.route('**/*',route)
         ctx.on('console',lambda msg:check(msg.text))
@@ -66,19 +71,31 @@ def run(pw,root,profile,granted,offline,broken):
         check(json.dumps(ctx.storage_state(indexed_db=True)))
         assert not ctx.service_workers and not events
         ctx.set_offline(False)
+        if granted and not offline and not broken:
+            # Controlled renderer failure in the disposable test build only.
+            from playwright.sync_api import Error
+            try:
+                ctx.new_cdp_session(popup).send('Page.crash')
+            except Error:
+                pass
+            manage.wait_for_timeout(500)
+            assert events==['crash'], 'Expected exactly one controlled renderer crash'
+            events.clear()
         manage.evaluate("id=>chrome.developerPrivate.reload(id,{failQuietly:true})",ident)
         manage.wait_for_timeout(800)
         assert not events
     finally:
         ctx.close()
+    assert log.is_file() and log.stat().st_size>100, 'Missing browser net log'
     for f in Path(profile).rglob('*'):
         if f.is_file() and not f.is_symlink():
             with f.open('rb') as stream:
                 prev=b''
                 while part:=stream.read(1048576):
                     buf=prev+part
-                    if any(t.encode(enc) in buf for t in tokens for enc in ['utf8','utf-16le']):raise RuntimeError('Profile canary detected')
+                    if any(t.encode(enc) in buf for t in markers for enc in ['utf8','utf-16le']):raise RuntimeError('Profile canary detected')
                     prev=buf[-256:]
+    log.unlink()
     print('PASS',dict(fixture_permission=granted,offline=offline,missing_model=broken))
 with tempfile.TemporaryDirectory() as temp,sync_playwright() as pw:
     original=Path('apps/browser-extension').resolve()
