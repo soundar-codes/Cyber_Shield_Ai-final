@@ -32,3 +32,9 @@ button.onclick=async()=>{
     if (id===generation) button.disabled=false
   }
 }
+document.querySelector('#panel').onclick=async()=>{
+ try {
+   const w=await chrome.windows.getCurrent()
+   await chrome.sidePanel.open({windowId:w.id})
+ } catch { show('Panel unavailable','Use the toolbar popup to grant access to the current tab.') }
+}

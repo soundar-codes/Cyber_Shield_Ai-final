@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CyberShield AI · Local controls</title><link rel="stylesheet" href="ui.css">
+<main class="dash"><header>CyberShield AI <small>LOCAL LAB / 02</small></header>
+<h1>Review a message privately</h1>
+<p>Only the passage you choose is checked. No history, account or online detection.</p>
+<div class="grid">
+<section><small>01 / GET STARTED</small><h2>Choose one passage</h2>
+<p>Select visible text outside a form on an HTTPS page. Open the extension from the toolbar, then choose Scan selection. Repeat after switching sites. The side panel cannot grant access by itself.</p>
+<p>Skip passwords and financial details. Clear the result when finished.</p></section>
+<section><small>02 / TRY A SAMPLE</small><h2>Compare the wording</h2>
+<label for="sample">Built-in examples only</label>
+<select id="sample"><option>Never share your OTP.</option><option>Refund ke liye abhi OTP bhejo.</option><option>OTP share pannatheenga.</option><option>पासवर्ड किसी को मत भेजें।</option><option>ஓடிபியை அனுப்புங்கள்.</option><option>Please do it</option></select>
+<p id="example" role="status"></p></section>
+<section><small>03 / PRIVACY</small><h2>Settings</h2><label><input type="checkbox" id="size"> Larger dashboard text</label>
+<p>Applies until you close this page. Telemetry, background monitoring and online updates are disabled.</p>
+<button id="clear">Reset this view</button></section>
+<section><small>04 / LIMITS</small><h2>Read results cautiously</h2>
+<p>Routine wording cannot verify a sender. A warning points to a pattern. If uncertain, contact the organization independently.</p>
+<p>Manual selection only. Split text, frames, editors and hidden passages may be unavailable. No file or QR analysis.</p></section>
+</div></main><script type="module" src="dashboard.js"></script></html>

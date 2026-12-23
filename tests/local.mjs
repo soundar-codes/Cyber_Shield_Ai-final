@@ -5,7 +5,7 @@ import {selection} from '../apps/browser-extension/selection.js'
 const dir='apps/browser-extension/'
 const read=p=>fs.readFileSync(p,'utf8')
 const manifest=JSON.parse(read(dir+'manifest.json'))
-assert.deepEqual(manifest.permissions,['activeTab','scripting'])
+assert.deepEqual(manifest.permissions,['activeTab','scripting','sidePanel'])
 for (const k of ['host_permissions','optional_host_permissions','content_scripts','background','externally_connectable']) assert(!Object.hasOwn(manifest,k))
 assert.match(manifest.content_security_policy.extension_pages,/connect-src 'none'/)
 for(const f of fs.readdirSync(dir)) assert.doesNotMatch(read(dir+f),/\b(fetch|WebSocket|XMLHttpRequest|eval|sendBeacon|console|innerHTML|localStorage|indexedDB|clipboard|cookie|storage)\b/)

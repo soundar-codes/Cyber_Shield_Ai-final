@@ -11,3 +11,5 @@ M2 follow-up • Chromium 131 headless shell, Playwright 1.62, tests/renderer.py
 M3 URL research only. 64 numerical parity checks passed. See url.json. No runtime integration.
 
 M3 follow-up • tests/locales.mjs and local.mjs passed. Original English-only tokenizer and request-before-secret logic missed postposed requests and Indic scripts. Bounded rules now warn on all four observed misses. Whole-message routine patterns recognize 11/17 benign fixtures. Six abstentions. No safe inference for shortened URLs. See local-v2.json and locales.json. Additional paired synthetic checks include Hinglish benign. Rules tuned on these cases, no independent or semantic multilingual validation. Indic negation and transliteration remain fragile.
+
+M4/M9 • Popup, shared panel and dashboard. sidePanel permission enables opening the local UI only. No additional host rights. Generic selection passed visible, form exclusion and opacity checks across 11 fixture origins with identical structure. Named app adapters and actual Chrome grants remain unverified. Dashboard settings volatile.

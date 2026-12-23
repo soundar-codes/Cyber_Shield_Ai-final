@@ -15,3 +15,16 @@ section p{margin-bottom:0}
 strong[data-kind=SUSPICIOUS]{color:var(--warn)}
 .quiet{background:transparent;color:var(--fg)}
 footer{border-top:1px solid var(--line);padding-top:14px;font-size:13px;margin-bottom:0}
+main{width:min(320px,calc(100vw - 44px))}
+body{min-width:260px}
+nav{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+nav button{width:auto;padding:4px 0}
+a{color:var(--accent);margin-left:auto}
+.dash{width:min(960px,calc(100% - 44px));margin:auto;padding-top:5vh}
+.dash h1{font-size:clamp(26px,4vw,44px);line-height:1.15}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.grid section{padding:24px;margin:0;min-width:0}
+h2{font-size:1.3em;margin:12px 0}
+select{display:block;width:100%;color:inherit;background:var(--bg);font:inherit;padding:12px;margin:14px 0;border:1px solid var(--line);border-radius:8px}
+.large{font-size:19px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
