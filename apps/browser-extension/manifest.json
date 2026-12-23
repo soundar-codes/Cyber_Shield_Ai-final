@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "CyberShield AI \u2022 Research preview",
-  "version": "0.2.0",
-  "description": "Manual local review of one selected passage. Experimental multilingual cues.",
+  "version": "0.3.0",
+  "description": "Review selected text or start a local, tab-scoped session from the side panel.",
   "permissions": [
     "activeTab",
     "scripting",
@@ -16,7 +16,7 @@
     "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'"
   },
   "side_panel": {
-    "default_path": "popup.html"
+    "default_path": "panel.html"
   },
   "options_ui": {
     "page": "dashboard.html",

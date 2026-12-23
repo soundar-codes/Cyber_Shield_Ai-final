@@ -28,3 +28,4 @@ h2{font-size:1.3em;margin:12px 0}
 select{display:block;width:100%;color:inherit;background:var(--bg);font:inherit;min-height:48px;padding:4px 10px;margin:14px 0;border:1px solid var(--line);border-radius:8px}
 .large{font-size:19px}
 :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+#enable{margin-top:12px}#recent{padding-left:22px;color:var(--warn)}#recent li{margin-bottom:12px}button:disabled{cursor:default}
