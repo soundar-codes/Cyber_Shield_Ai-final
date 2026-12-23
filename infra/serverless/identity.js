@@ -13,7 +13,7 @@ function parse(s){
  if(JSON.stringify(obj)!==json)throw Error()
  return obj
 }
-export function identity({pins,issuer,nonceStore,clock=()=>Math.floor(Date.now()/1000)}){
+export function identity({pins,issuer,nonceStore,requirePrincipal=false,clock=()=>Math.floor(Date.now()/1000)}){
  const keys=new Map(pins)
  if(typeof issuer!=='string'||!issuer.startsWith('https://'))throw Error()
  return {async consume(ticket){
@@ -28,12 +28,14 @@ export function identity({pins,issuer,nonceStore,clock=()=>Math.floor(Date.now()
      if(!key||key.algorithm.namedCurve!=='P-256'||key.type!=='public')return null
      if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,bytes(c),enc.encode(a+'.'+b)))return null
      const t=parse(b),now=clock()
-     if(Object.keys(t).sort().join()!=='aud,exp,iat,iss,jti,mfa,role,tenant'||
+     if(requirePrincipal && (typeof t.sub!=="string"||!/^[a-z0-9]{24}$/.test(t.sub)))return null
+     const schema=requirePrincipal?"aud,exp,iat,iss,jti,mfa,role,sub,tenant":"aud,exp,iat,iss,jti,mfa,role,tenant"
+     if(Object.keys(t).sort().join()!==schema||
        t.iss!==issuer||t.aud!=='cybershield-staging-status'||t.tenant!=='lab'||t.mfa!==true||
        !['owner','analyst','support','approver'].includes(t.role)||
        ![t.iat,t.exp,now].every(Number.isSafeInteger)||t.iat>now||t.exp<=now||t.exp-t.iat>60||
        typeof t.jti!=='string'||!/^[A-Za-z0-9_-]{22,64}$/.test(t.jti))return null
-     if(await nonceStore.insertOnce(t.jti,t.exp)!==true)return null
+     if(await nonceStore.insertOnce(t.jti,t.exp,t.sub,t.role)!==true)return null
      return {role:t.role,tenant:'lab',mfa:true}
    }catch{return null}
  }}

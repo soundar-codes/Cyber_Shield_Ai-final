@@ -31,3 +31,32 @@ assert(!limit.allow('status'))
 t=60000
 assert(limit.allow('status'))
 console.log('Signed staging tickets, MFA claim, concurrent replay, audit fields and quota passed')
+import {DatabaseSync} from 'node:sqlite'
+import {readFileSync,mkdtempSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {stage} from '../infra/serverless/stage.js'
+const dir=mkdtempSync(tmpdir()+'/cs-')
+const path=dir+'/staging.sqlite'
+function connect(){
+ const db=new DatabaseSync(path)
+ db.exec(readFileSync('infra/serverless/lab.sql','utf8'))
+ const adapter={prepare:s=>({bind:(...args)=>({run:()=>({meta:db.prepare(s).run(...args)})})})}
+ const app=stage(adapter,[['k',publicKey]],issuer,()=>200)
+ return {db,run:v=>app(new Request('https://admin.example.invalid/api/status',{headers:{Authorization:'Bearer '+v}}))}
+}
+const sub='x'.repeat(24),first=connect(),second=connect()
+const signed=await sign({sub})
+assert.equal((await first.run(signed)).status,403)
+first.db.prepare("INSERT INTO admins VALUES(?,'analyst',1)").run(sub)
+assert.equal((await first.run(await sign({sub,role:'owner'}))).status,403)
+assert.equal((await first.run(signed)).status,200)
+first.db.close()
+assert.equal((await second.run(signed)).status,403)
+second.db.exec('UPDATE admins SET active=0')
+assert.equal((await second.run(await sign({sub,jti:'B'.repeat(24)}))).status,403)
+assert.equal(second.db.prepare('SELECT COUNT(*) n FROM audit').get().n,1)
+for(let i=5;i<60;i++)assert.equal((await second.run('bad')).status,401)
+assert.equal((await second.run(signed)).status,429)
+second.db.close()
+rmSync(dir,{recursive:true})
+console.log('SQL role revocation, nonce persistence, audit and cross-connection quota passed')
