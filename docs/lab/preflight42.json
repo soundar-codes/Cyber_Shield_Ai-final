@@ -1,0 +1,25 @@
+{
+  "extension_tree_sha256": "1d0caa3fbf86ee41c60070a1e288c39587b9205f4cf2fccc27fe52a5aa521ef9",
+  "release": "BLOCKED",
+  "scope": "Synthetic pages only. Toolbar gesture and native panel require manual review.",
+  "checks": {
+    "service worker": "ABSENT",
+    "manifest": "PASS",
+    "node": "PASS",
+    "updates": "PASS",
+    "admin": "PASS",
+    "identity": "PASS",
+    "renderer": "PASS",
+    "dashboard": "PASS",
+    "panel": "PASS",
+    "sites": "PASS",
+    "adapters": "PASS",
+    "installed": "NOT RUN",
+    "popup and panel pages": "UNVERIFIED",
+    "controlled injection": "UNVERIFIED",
+    "restart and offline": "UNVERIFIED",
+    "renderer crash": "UNVERIFIED",
+    "missing model": "UNVERIFIED",
+    "canaries in netlog, logs and storage": "UNVERIFIED"
+  }
+}

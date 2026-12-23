@@ -1,21 +1,21 @@
 # Private laboratory • Ubuntu 24.04 x86-64
 
-Use only synthetic fixtures and an isolated emulator. Never execute historical extension, hosting or deployment instructions. These commands assume local GitHub read access and a new checkout. The standalone bundle contains all development commits since f100e53. If using the ZIP instead of the standalone download, extract it and set BUNDLE to the absolute extracted CyberShield-36.bundle path.
+Use only synthetic fixtures and an isolated emulator. Never execute historical extension, hosting or deployment instructions. These commands assume local GitHub read access and a new checkout. The standalone bundle contains all development commits since f100e53. If using the ZIP instead of the standalone download, extract it and set BUNDLE to the absolute extracted CyberShield-42.bundle path.
 
 ## Restore without modifying main
 
     cd "$HOME"
-    BUNDLE="$HOME/Downloads/CyberShield-36.bundle"
+    BUNDLE="$HOME/Downloads/CyberShield-42.bundle"
     git clone https://github.com/soundar-codes/Cyber_Shield_Ai-final.git CyberShield-lab
     cd CyberShield-lab
     branch=feat/cybershield-ecosystem
     git bundle verify "$BUNDLE" &&
     git fetch "$BUNDLE" "refs/heads/$branch:refs/heads/$branch" &&
     git switch "$branch" &&
-    git merge-base --is-ancestor 0d331b93ab503d1d436651fc7757dab8ec65668a HEAD &&
+    git merge-base --is-ancestor dea682e3b54444e62bdddc9bcafb228009ef9a04 HEAD &&
     git rev-parse HEAD
 
-In an existing clean 26-commit checkout instead, set BUNDLE as above and use
+In an existing clean 36-commit checkout instead, set BUNDLE as above and use
 
     git switch feat/cybershield-ecosystem &&
     git bundle verify "$BUNDLE" &&
@@ -44,7 +44,7 @@ In an existing clean 26-commit checkout instead, set BUNDLE as above and use
 
 The BLOCKED line in check.sh is expected. Re-establish PATH and activate the venv in each terminal. Browser tests use the local Playwright executable by default. On an isolated host or disposable VM with internet egress blocked after installation run both installed checks individually. No assertion of successful installation here.
 
-    bash tests/ubuntu-browser.sh
+    CS_OFFLINE_VM=1 bash tests/ubuntu-browser.sh
 
 For a manual toolbar test launch a fresh Chromium profile. Copy only the extension folder to the VM. Keep sync off. Chrome may require Load unpacked at chrome://extensions.
 
@@ -57,7 +57,7 @@ Only use synthetic data in this disposable profile. Inspect netlog locally, neve
 
 ## Private research only
 
-Read docs/CHECKPOINT.md first. Use public assets only, outside synced folders. Execute from the project root in the activated venv. Budget several GB for downloads. On memory-constrained machines run one model at a time. Repeat the training command after interruption to resume at the last saved epoch.
+Read docs/RESULTS42.md first. Use public assets only, outside synced folders. Execute from the project root in the activated venv. Budget several GB for downloads. On memory-constrained machines run one model at a time. Repeat the training command after interruption to resume at the last saved epoch.
 
     umask 077
     export CS_DATA="$HOME/CyberShield-private"
@@ -66,23 +66,31 @@ Read docs/CHECKPOINT.md first. Use public assets only, outside synced folders. E
     python -m pip install transformers==4.57.3 safetensors==0.8.0 onnx==1.24.0 onnxruntime==1.32.0 psutil==7.2.2
     python ml/lab/acquire.py "$CS_DATA" text
     for model in mini distil multi; do python ml/lab/train.py "$CS_DATA" "$model" || break; done
+    OPENBLAS_NUM_THREADS=1 python ml/lab/compare_text.py "$CS_DATA"
     python ml/lab/pick_model.py "$CS_DATA"
     python ml/lab/export_lab.py "$CS_DATA"
     npm install --prefix "$CS_DATA/web" --ignore-scripts --no-audit --no-fund @huggingface/transformers@3.7.2 onnxruntime-web@1.22.0
     python ml/lab/browser_lab.py "$CS_DATA" fp
     python ml/lab/browser_lab.py "$CS_DATA" int8
 
-The INT8 parity check is expected to fail. Do not relax tolerance. Use the archived external.json instead of invoking --final again. For a frozen historical reproduction only, the domain experiment was run with the following commands. It consumes the test split. Never reuse these scores to tune models or report a fresh benchmark. Do not open dataset URLs in a browser.
+The INT8 parity check is expected to fail. Do not relax tolerance. Use the archived external.json instead of invoking --final again. Use only the development ablation below. Do not run the retired holdout report or audit again. Datasets are offline inputs. Never visit recorded URLs.
 
     python ml/lab/acquire.py "$CS_DATA" urls
-    OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 python ml/lab/domains.py "$CS_DATA"
+    OPENBLAS_NUM_THREADS=1 python ml/lab/hybrid_url.py "$CS_DATA"
+    python ml/lab/export_lab.py "$CS_DATA" --compact
+    python ml/lab/browser_lab.py "$CS_DATA" fp --compact
+    python ml/lab/browser_lab.py "$CS_DATA" int8 --compact
 
-For MeAJOR use the official record https://zenodo.org/records/18471483 and download only if authorized. Save the original CSV as MeAJOR.csv. Check publisher licensing, version and publisher digest before processing. Quarantine if unavailable or mismatched.
+See INTAKE.md for metadata commands and exclusions.
 
-    mkdir -p "$CS_DATA/quarantine"
-    install -m 600 "$HOME/Downloads/MeAJOR.csv" "$CS_DATA/quarantine/MeAJOR.csv"
-    sha256sum "$CS_DATA/quarantine/MeAJOR.csv"
-    md5sum "$CS_DATA/quarantine/MeAJOR.csv"
+## Reading privacy results
+
+After installing dependencies, detach the network adapter in a disposable Ubuntu VM. Do not run on a personal Chrome profile. With the venv activated and Node on PATH, run
+
+    cd "$HOME/CyberShield-lab"
+    CS_OFFLINE_VM=1 bash tests/ubuntu-browser.sh
+
+Read summary.md and summary.json in the printed private cs-evidence directory. The flag is an operator acknowledgment, not a firewall. Preflight only uses bash tests/ubuntu-browser.sh --preflight and deliberately exits nonzero for missing coverage. A full successful automated run should report PASS except an ABSENT service worker. An unrelated Chromium background destination can fail the strict test. Investigate locally. Never suppress it or share raw logs. If Chromium is missing, install Playwright Chromium in the setup VM before disconnecting. For socket denial use a normal Ubuntu VM with working local IPC. Do not disable sandboxing. Extension pages and permission-instrumented injection cannot attest a real toolbar action. Repeat the manual checks above. The release flag remains blocked even if all automated checks pass.
 
 ## Admin report on loopback only
 
@@ -129,7 +137,20 @@ Open http://127.0.0.1:8765/ on the same machine. Static benchmark report only. N
 
 Use the local Downloads picker with consent. Check cancellation, switching apps and denial. Verify no transcript persists. Keep networking disabled.
 
-Review SDK terms yourself. Use one disposable emulator. Repeat synthetic calls with screening role declined, selected, then revoked. No emergency calls. To test downloaded APK instead, set apk="$HOME/Downloads/CyberShield-Voice-Lab.apk" on a fresh emulator. Different debug signing keys may prevent replacement. Never replace a production caller-screening app.
+Review SDK terms yourself. Use one disposable emulator. Repeat synthetic calls with screening role declined, selected, then revoked. No emergency calls. To test downloaded APK instead, set apk="$HOME/Downloads/CyberShield-Voice-42.apk" on a fresh emulator. Different debug signing keys may prevent replacement. Never replace a production caller-screening app.
+
+## Physical device • isolated spare only
+
+Use one disposable USB-connected test device with debugging authorized, synthetic files only, no personal accounts, sync or network. Do not grant a caller role on a personal device. Use the generated WAV and apk variable above.
+
+    adb -d get-state
+    adb -d install -r "$apk"
+    adb -d push /tmp/cs-sample.wav /sdcard/Download/
+    adb -d shell am start -W -n org.cybershield.lab/.Home
+    adb -d shell dumpsys meminfo org.cybershield.lab
+    adb -d shell dumpsys batterystats org.cybershield.lab
+
+Compare baseline and repeated imports locally. Check permission denial, cancel, backgrounding, malformed files and no persisted transcript. Device-specific power and recognition benchmarks still required. No real call interception.
 
 ## Optional push after owner review
 

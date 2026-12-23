@@ -33,3 +33,7 @@ Final 0.3 extension ZIP extracted and byte-compared, tests from those files in b
 ## Checkpoint 36
 
 [Current evidence and unresolved gates](CHECKPOINT.md) supersede earlier status. Release remains blocked.
+
+## Checkpoint 42
+
+See [development results and open gates](RESULTS42.md), [acquisition decisions](INTAKE.md) and [local commands](UBUNTU.md). Release remains blocked.

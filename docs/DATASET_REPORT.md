@@ -29,3 +29,7 @@ See ml/lab/sources.json for exact versioned downloads and observed SHA-256 diges
 * https://huggingface.co/datasets/Ridham115/indian-scam-sms-synthetic-audited • CSV, CC BY 4.0, generated material subject to provider terms. Noncompetitive safety research only. No human conversation claims.
 * Three encoder snapshots in the manifest use local safetensors and tokenizer files. Model cards indicate Apache 2.0. Verify terms before reuse. Speech assets and attribution in VOSK-NOTICE.md.
 * MeAJOR DOI 10.5281/zenodo.18471483 remains quarantined. Secondary metadata suggests CSV, CC BY 4.0 and MD5 aa8f59e96787cbd696c0b650e5400dc9. Confirm against the publisher before use. No imported email, real SMS, conversations or call audio. Never infer fraud from a spam label.
+
+## Checkpoint 42
+
+See [development results and open gates](RESULTS42.md), [acquisition decisions](INTAKE.md) and [local commands](UBUNTU.md). Release remains blocked.

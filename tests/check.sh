@@ -5,6 +5,7 @@ git diff --check f100e5392eb3af82350801c909f4b43307f3dc90 HEAD
 for f in apps/browser-extension/*.js infra/serverless/*.js packages/threat-intelligence/*.js; do node --check "$f"; done
 node tests/legacy.mjs >/dev/null
 node tests/local.mjs
+node tests/hard-negatives.mjs
 node tests/locales.mjs
 node tests/url.mjs
 node tests/updates.mjs

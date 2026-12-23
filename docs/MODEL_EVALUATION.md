@@ -23,3 +23,7 @@ The old test is retired to diagnostic use. PhiUSIIL all 134850 legitimate rows u
 ## Checkpoint 36
 
 [Current evidence and unresolved gates](CHECKPOINT.md) supersede earlier status. Release remains blocked.
+
+## Checkpoint 42
+
+See [development results and open gates](RESULTS42.md), [acquisition decisions](INTAKE.md) and [local commands](UBUNTU.md). Release remains blocked.
