@@ -10,7 +10,8 @@ from acquire import digest,manifest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from domain_data import load,psl,ctx,urlsplit
 root=Path(sys.argv[1])
-out=root/'domain-result.json'
+diagnose='--audit-retired' in sys.argv
+out=root/('retired-audit.json' if diagnose else 'domain-result.json')
 if out.exists():raise SystemExit('Holdout already consumed')
 def file(name):
  p=root/name
@@ -81,5 +82,34 @@ def report(rows):
 result=dict(phi=len(train),pirocheto=a,phresh_train=b,splits=list(map(len,groups)),validation={s:report([r for r in groups[2] if r[2]==s]) for s in ['phi','pi','pp']})
 test,c=collect('holdout',['test-%03d.parquet'%i for i in range(5)],seen)
 result.update(phresh_test=c,holdout=report(test))
+if diagnose:
+ frozen=json.loads((Path(__file__).resolve().parents[2]/'docs/lab/domain-result.json').read_text())
+ assert result['holdout']['matrix']==frozen['holdout']['matrix']
+ scores=cal.predict_proba(predict(arrays(test)[0]))[:,1]
+ stats=collections.defaultdict(collections.Counter)
+ groups_by_key={}
+ for (k,label,_),score in zip(test,scores):
+    if not label:continue
+    bucket='miss' if score<.5 else 'hit'
+    groups_by_key[k]=bucket
+    z=stats[bucket]
+    z['total']+=1
+    for feature,flag in [('short_first_label',len(k.split('.')[0])<=8),('digit','#' in k),('hyphen','-' in k),('com',k.endswith('.com')),('idn','xn--' in k),('middle_score',.4<=score<=.6)]:
+        z[feature]+=int(flag)
+ # Recover lost host/path evidence without storing original URLs.
+ flags=collections.defaultdict(set)
+ for i in range(5):
+    for u in pq.read_table(file('test-%03d.parquet'%i),columns=['url'])['url'].to_pylist():
+        k=domain(u)
+        if not k or template(k) not in groups_by_key:continue
+        t=template(k)
+        parts=urlsplit(u)
+        if parts.hostname!=k:flags[t].add('subdomain')
+        if parts.path.strip('/'):flags[t].add('path')
+        if parts.query:flags[t].add('query')
+ for k,f in flags.items():stats[groups_by_key[k]].update(f)
+ assert stats['miss']['total']==2754
+ out.write_text(json.dumps(stats,indent=2))
+ raise SystemExit()
 out.write_text(json.dumps(result,indent=2))
 print(result['holdout'])

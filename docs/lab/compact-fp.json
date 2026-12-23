@@ -1,0 +1,21 @@
+{
+  "flips": 0,
+  "loadMs": 794.3000000000466,
+  "firstMs": 47.800000000046566,
+  "warmP50": 12.20000000006985,
+  "warmP95": 98.59999999997672,
+  "maxTimerDriftMs": 158.89999999990687,
+  "delta": 2.9802322387695312e-08,
+  "vectors": 8,
+  "cpuSeconds": 2.0000000000000004,
+  "wallSeconds": 1.347839367000006,
+  "browser": "131.0.6778.0",
+  "bytes": 90969937,
+  "network_after_load": 0,
+  "unexpected": 0,
+  "precision": "fp",
+  "parity": true,
+  "baseline_bytes": 449703936,
+  "incremental_sampled_rss": 554602496,
+  "sampled_children_sum_rss_bytes": 1004306432
+}

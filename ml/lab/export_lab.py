@@ -4,13 +4,14 @@ from onnxruntime.quantization import quantize_dynamic,QuantType
 import onnxruntime as ort
 root=Path(sys.argv[1])
 name=json.loads((root/'selection.json').read_text())['name']
+if '--compact' in sys.argv:name='mini'
 src=root/(name+'-data')
 state=torch.load(root/(name+'-run/best.pt'),map_location='cpu',weights_only=True)
 base=AutoModelForSequenceClassification.from_pretrained(src,local_files_only=True,use_safetensors=True,attn_implementation='eager')
 rest=base.load_state_dict(state['params'],strict=False)
 assert not rest.unexpected_keys and not any('classifier' in n for n in rest.missing_keys)
 tok=AutoTokenizer.from_pretrained(src,local_files_only=True)
-out=root/'research'
+out=root/('compact' if '--compact' in sys.argv else 'research')
 out.mkdir(exist_ok=True)
 tok.save_pretrained(out)
 class Graph(torch.nn.Module):

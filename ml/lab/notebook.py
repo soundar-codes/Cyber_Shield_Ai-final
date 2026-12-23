@@ -27,7 +27,7 @@ web.mkdir(exist_ok=True)
 run('npm','install','--ignore-scripts','--no-audit','--no-fund','onnxruntime-web@1.22.0','@huggingface/transformers@3.7.2',cwd=web)""")
 for group,files in [
  ('Pinned sources and integrity checks',['sources.json','acquire.py']),
- ('Redaction, near-duplicate checks, generator isolation, tokenization, three training epochs, epoch recovery and logistic calibration',['train.py','pick_model.py']),
+ ('Redaction, near-duplicate checks, generator isolation, tokenization, three training epochs, epoch recovery and logistic calibration',['train.py','pick_model.py','compare_text.py']),
  ('Research export, quantization and browser comparison',['export_lab.py','bench.mjs','browser_lab.py'])]:
  md('## '+group)
  for file in files:
@@ -47,6 +47,11 @@ for name in ['mini','distil','multi']:
 if not (root/'selection.json').exists():run(py,scripts/'pick_model.py',root)
 winner=json.loads((root/'selection.json').read_text())['name']
 print('Frozen candidate',winner)""")
+md('## Development-only hard negatives and hybrid baselines')
+code("""if not (root/'development.json').exists():
+    run(py,scripts/'compare_text.py',root)
+for name,r in json.loads((root/'development.json').read_text())['runs'].items():
+    print(name,r['macro_f1'],r['matrix'])""")
 md('## Generator holdout and per-language confusion matrices\nThe saved scores describe the checkpoint CPU run only. Rows are actual routine/risk and columns predicted. No Tamil or Tanglish holdout exists.')
 code("""reproduce_locked_test=False
 if reproduce_locked_test and not (root/'external.json').exists():

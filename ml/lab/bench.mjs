@@ -15,7 +15,7 @@ window.setup=async precision=>{
  const elapsed=performance.now()-start
  window.bench=async()=>{
    const delta=[],times=[]
-   let lag=0,last=performance.now()
+   let flips=0,lag=0,last=performance.now()
    const timer=setInterval(()=>{const t=performance.now();lag=Math.max(lag,t-last-10);last=t},10)
    for(let round=0;round<4;round++)for(const v of vectors){
      const t=performance.now()
@@ -34,6 +34,7 @@ window.setup=async precision=>{
      const inputs={}
      for(const k of session.inputNames)inputs[k]=new ort.Tensor('int64',batch[k].data,batch[k].dims)
      const score=(await session.run(inputs)).score.data[0]
+     if((score>=.5)!==(v.fp>=.5))flips++
      delta.push(Math.abs(score-v[precision+'_ort']))
      times.push(performance.now()-t)
      await new Promise(r=>setTimeout(r,15))
@@ -41,6 +42,7 @@ window.setup=async precision=>{
    clearInterval(timer)
    const first=times.shift()
    times.sort((a,b)=>a-b)
-   return {loadMs:elapsed,firstMs:first,warmP50:times[15],warmP95:times[29],maxTimerDriftMs:lag,delta:Math.max(...delta),vectors:vectors.length}
+   await session.release()
+   return {flips,loadMs:elapsed,firstMs:first,warmP50:times[15],warmP95:times[29],maxTimerDriftMs:lag,delta:Math.max(...delta),vectors:vectors.length}
  }
 }

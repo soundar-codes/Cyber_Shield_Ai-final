@@ -5,7 +5,7 @@ import psutil
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from playwright.sync_api import sync_playwright
 lab=Path(sys.argv[1]).resolve()
-out=lab/'research'
+out=lab/('compact' if '--compact' in sys.argv else 'research')
 precision=sys.argv[2] if len(sys.argv)>2 else 'int8'
 assert precision in ('fp','int8')
 modules=lab/'web/node_modules'
@@ -55,6 +55,9 @@ with ThreadingHTTPServer(('127.0.0.1',0),Handler) as server,sync_playwright() as
         done.wait(.05)
  threading.Thread(target=sample,daemon=True).start()
  page.goto(origin)
+ time.sleep(.35)
+ baseline=peak[-1]
+ peak.clear()
  page.evaluate('p=>window.setup(p)',precision)
  ctx.set_offline(True)
  n=len(requests)
@@ -65,7 +68,7 @@ with ThreadingHTTPServer(('127.0.0.1',0),Handler) as server,sync_playwright() as
  result=page.evaluate('()=>window.bench()')
  wall=time.perf_counter()-start
  result.update(cpuSeconds=cpu()-before,wallSeconds=wall,browser=b.version,bytes=files['/'+precision+'.onnx'].stat().st_size,network_after_load=len(requests)-n,unexpected=len(denied))
- result.update(precision=precision,parity=result['delta']<.0001)
+ result.update(precision=precision,parity=result["delta"]<.0001 and not result["flips"],baseline_bytes=baseline,incremental_sampled_rss=max(peak)-baseline)
  assert not denied and len(requests)==n and 'unknown' not in requests
  b.close()
  done.set()
