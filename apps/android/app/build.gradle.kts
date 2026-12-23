@@ -10,8 +10,8 @@ android {
         applicationId = "org.cybershield.lab"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3-lab"
+        versionCode = 4
+        versionName = "0.4-lab"
     }
     buildFeatures { compose = true }
     compileOptions {

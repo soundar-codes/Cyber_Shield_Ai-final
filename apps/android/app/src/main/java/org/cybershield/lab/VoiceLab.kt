@@ -51,10 +51,12 @@ internal class VoiceLab {
             "com.android.providers.downloads.documents"))
         LibVosk.setLogLevel(LogLevel.WARNINGS)
         var words=0
+        var cue=RequestCue.NONE
         fun segment(json: String) {
             checkConsent()
             val text=JSONObject(json).optString("text").trim()
             if(text.isNotEmpty()) words+=text.split(' ').size
+            if(cue==RequestCue.NONE) cue=RequestCue.check(text)
         }
         Model(assets(context).absolutePath).use { model ->
             checkConsent()
@@ -72,6 +74,6 @@ internal class VoiceLab {
             }
         }
         checkConsent()
-        "Recognized $words words locally. Transcript discarded. No scam verdict."
+        "Recognized $words words locally. Transcript discarded. Experimental wording check only. ${cue.note} No scam verdict."
     }
 }

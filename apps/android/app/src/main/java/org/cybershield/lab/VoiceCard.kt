@@ -47,7 +47,7 @@ internal fun VoiceCard() {
     Card {
         Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text("Offline speech lab",style=MaterialTheme.typography.titleLarge)
-            Text("Indian English · Vosk 0.4. Choose a synthetic WAV from local storage. Mono 16 kHz, 16-bit PCM, 20 ms frames, at most 30 seconds. No live calls or microphone.")
+            Text("Indian English · Vosk 0.4. Choose a synthetic WAV from local storage. Mono 16 kHz, 16-bit PCM, 20 ms frames, at most 30 seconds. Experimental English request cues can be wrong. No live calls or microphone.")
             Text(status, color=MaterialTheme.colorScheme.primary)
             if(job==null) {
                 OutlinedButton(onClick={
