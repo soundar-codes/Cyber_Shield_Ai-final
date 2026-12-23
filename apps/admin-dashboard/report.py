@@ -1,0 +1,38 @@
+"""Generate an offline development report. Never embed raw case text."""
+import json
+from pathlib import Path
+root=Path(__file__).resolve().parents[2]
+legacy=json.loads((root/'docs/baseline.json').read_text())
+pilot=json.loads((root/'docs/local.json').read_text())
+rows=[]
+for key,label in [('instant','Instant rules'),('fallback','Fallback'),('forest_alert','Rebuilt forest')]:
+    d=legacy[key]
+    rows.append((label,len(d['benignAlerts']),16-len(d['missedScams']),d['ms'][1]))
+c=pilot['counts']
+rows.append(('Local pilot',c.get('safe -> SUSPICIOUS',0),c['scam -> SUSPICIOUS'],pilot['p50_95_99_ms'][1]))
+def bar(n,total):
+    assert type(n) is int and 0<=n<=total
+    return f'<progress aria-label="{n} of {total}" max="{total}" value="{n}"></progress> {n}/{total}'
+table=''.join(f'<tr><th scope="row">{k}</th><td>{bar(b,17)}</td><td>{bar(r,16)}</td><td>{float(t):.3f} ms</td></tr>' for k,b,r,t in rows)
+html="""<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<title>CyberShield Admin • Offline lab</title><link rel="stylesheet" href="admin.css">
+<header><strong>◈ &nbsp; CyberShield Admin</strong><span>OFFLINE LAB</span></header>
+<main><small>RELEASE REVIEW &nbsp; / &nbsp; 01</small>
+<h1>Detection quality</h1><p>Development fixtures only. No live user or device data.</p>
+<section><article>Release status<b>Blocked</b>Independent review required</article>
+<article>Scenarios<b>39</b>Synthetic messages</article>
+<article>Telemetry<b>Off</b>No installation counts</article></section>
+<h2>Accuracy lab</h2>
+<div tabindex="0" role="region" aria-label="Scrollable comparison"><table>
+<thead><tr><th>Detector</th><th>Benign warnings ↓</th><th>Scams warned ↑</th><th>p95 compute</th></tr></thead>
+<tbody>"""+table+"""</tbody></table></div>
+<p>Warnings include suspicious results. The pilot abstained on every benign fixture. Timing excludes browser operations. This comparison uses development data seen during tuning.</p>
+<h2>Review queue</h2>
+<details open><summary>Model registry · Pilot 1</summary><p>40 synthetic training examples. Seven margin checks. Calibration and independent review pending. No approved model.</p></details>
+<details><summary>Threat intelligence · No active feeds</summary><p>Only ephemeral test keys have been used. No deployed indicators or rollback service.</p></details>
+<details><summary>Security and distribution · Hold</summary><p>Identity services, device tests, store review, license clearance and network traces are outstanding. No release action is available.</p></details>
+<details><summary>Adoption, taxonomy and feedback · Disabled</summary><p>No events, identifiers or feedback collected. Active devices, version distribution and production error rates are unknown.</p></details>
+</main></html>"""
+Path(__file__).with_name('index.html').write_text(html+'\n')
