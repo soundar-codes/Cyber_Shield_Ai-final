@@ -26,3 +26,7 @@ M7 • Corrected previous SDK blocker. A debug APK was compiled and signature ch
 
 ## Checkpoint 26 • blocked
 Original 16 preserved. See UBUNTU.md and KNOWN_LIMITATIONS.md. Signed broker and quota tests passed for staging only. No telemetry. Dashboard appearance control and experimental panel added. Chromium shell fixture tests from extracted ZIP passed including mocked panel lifecycle. Full browser failed at OS socket startup. No installed or live-site guarantee. Transformer input checks passed, weights and real corpus unavailable. No remote changes.
+
+## Checkpoint 36
+
+[Current evidence and unresolved gates](CHECKPOINT.md) supersede earlier status. Release remains blocked.

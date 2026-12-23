@@ -19,3 +19,7 @@ URL lab • docs/url.json rows actual and columns predicted [legitimate, phishin
 
 ## New external benchmark
 The old test is retired to diagnostic use. PhiUSIIL all 134850 legitimate rows use HTTPS, www and empty/root paths. 2410 of 2464 misses are HTTP www roots. Scheme, www and path could teach acquisition bias. Compare only registrable domains and domain shape. 157364 train. Split original validation in order into three slices for logistic score calibration/stacking, positive F1 threshold fitting and macro F1 candidate selection. Ordering and corpus skew are limitations. See comparison.json for per-model results, Brier and average precision. Char LR wins. Single external read after selection, 441 TP, 701 FN, 149 FP, 1052 TN. Domain overlap excluded, campaign independence unverified. The old 60.23% and new 38.62% recall use different tests and cannot measure improvement. Retire this external test for future tuning. Reject deployment and export. The existing on-device uncertainty path remains unchanged.
+
+## Checkpoint 36
+
+[Current evidence and unresolved gates](CHECKPOINT.md) supersede earlier status. Release remains blocked.

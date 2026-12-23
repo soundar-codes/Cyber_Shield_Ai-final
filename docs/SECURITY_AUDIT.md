@@ -8,3 +8,7 @@ infra/serverless/identity.js requires pinned P-256 ES256 signatures from a trust
 
 ## Staging follow-up
 stage.js adds a server-side role lookup for signed random admin subject references. Two connections to a temporary SQLite file exercise atomic nonce claims, revocation, quota across connections and one allowlisted role-only audit action. Audit cleanup after 30 days occurs on subsequent activity only. No IP, content or device fields. Stable broker subjects limited to admin authorization. This is an adapter contract for a single authoritative SQL service, not proof of distributed provider behavior or strong consistency. No hosted SSO, MFA ceremony, production quota, scheduled expiration, key custody or publication. Do not expose externally. Telemetry remains disconnected.
+
+## Checkpoint 36
+
+[Current evidence and unresolved gates](CHECKPOINT.md) supersede earlier status. Release remains blocked.

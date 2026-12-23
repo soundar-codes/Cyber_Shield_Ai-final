@@ -1,21 +1,21 @@
 # Private laboratory • Ubuntu 24.04 x86-64
 
-Use only synthetic fixtures and an isolated emulator. Never execute historical extension, hosting or deployment instructions. These commands assume local GitHub read access and a new checkout. The standalone bundle contains all development commits since f100e53. If using the ZIP instead of the standalone download, extract it and set BUNDLE to the absolute extracted CyberShield.bundle path.
+Use only synthetic fixtures and an isolated emulator. Never execute historical extension, hosting or deployment instructions. These commands assume local GitHub read access and a new checkout. The standalone bundle contains all development commits since f100e53. If using the ZIP instead of the standalone download, extract it and set BUNDLE to the absolute extracted CyberShield-36.bundle path.
 
 ## Restore without modifying main
 
     cd "$HOME"
-    BUNDLE="$HOME/Downloads/CyberShield.bundle"
+    BUNDLE="$HOME/Downloads/CyberShield-36.bundle"
     git clone https://github.com/soundar-codes/Cyber_Shield_Ai-final.git CyberShield-lab
     cd CyberShield-lab
     branch=feat/cybershield-ecosystem
     git bundle verify "$BUNDLE" &&
     git fetch "$BUNDLE" "refs/heads/$branch:refs/heads/$branch" &&
     git switch "$branch" &&
-    git merge-base --is-ancestor 9afdeb45198b66686ee271ce0622a3bf1f591172 HEAD &&
+    git merge-base --is-ancestor 0d331b93ab503d1d436651fc7757dab8ec65668a HEAD &&
     git rev-parse HEAD
 
-In an existing clean 16-commit checkout instead, set BUNDLE as above and use
+In an existing clean 26-commit checkout instead, set BUNDLE as above and use
 
     git switch feat/cybershield-ecosystem &&
     git bundle verify "$BUNDLE" &&
@@ -25,7 +25,7 @@ In an existing clean 16-commit checkout instead, set BUNDLE as above and use
 ## Dependencies and local tests
 
     sudo apt-get update
-    sudo apt-get install -y python3-venv python3-pip openjdk-17-jdk git curl unzip libpsl-dev
+    sudo apt-get install -y python3-venv python3-pip openjdk-17-jdk git curl unzip libpsl-dev ffmpeg
     cd "$HOME/CyberShield-lab"
     python3 -m venv .venv
     source .venv/bin/activate
@@ -44,8 +44,7 @@ In an existing clean 16-commit checkout instead, set BUNDLE as above and use
 
 The BLOCKED line in check.sh is expected. Re-establish PATH and activate the venv in each terminal. Browser tests use the local Playwright executable by default. On an isolated host or disposable VM with internet egress blocked after installation run both installed checks individually. No assertion of successful installation here.
 
-    python tests/browser.py
-    python tests/installed.py
+    bash tests/ubuntu-browser.sh
 
 For a manual toolbar test launch a fresh Chromium profile. Copy only the extension folder to the VM. Keep sync off. Chrome may require Load unpacked at chrome://extensions.
 
@@ -56,33 +55,34 @@ For a manual toolbar test launch a fresh Chromium profile. Copy only the extensi
 
 Only use synthetic data in this disposable profile. Inspect netlog locally, never upload it. Test popup grant, panel check, start, stop, navigation, extension reload and restart. Check bodies in DevTools as well as headers, profile databases and crash artifacts. See TEST_REPORT.md. No production permission to browse real chats.
 
-## Reproduce experiments
+## Private research only
 
-    python ml/pilot.py
-    python ml/baseline.py
+Read docs/CHECKPOINT.md first. Use public assets only, outside synced folders. Execute from the project root in the activated venv. Budget several GB for downloads. On memory-constrained machines run one model at a time. Repeat the training command after interruption to resume at the last saved epoch.
+
     umask 077
-    data=$(mktemp -d)
-    curl -fsSL https://archive.ics.uci.edu/static/public/967/data.csv -o "$data/phi.csv"
-    curl -fsSL https://huggingface.co/datasets/pirocheto/phishing-url/resolve/1375d450d4540205ac11781b807249c9509739cd/data/test.parquet -o "$data/test.parquet"
-    export OMP_NUM_THREADS=3 OPENBLAS_NUM_THREADS=1
-    python ml/url_lab.py "$data/phi.csv"
-    node tests/url.mjs
-    python ml/misses.py "$data/phi.csv"
-    python ml/compare.py "$data/phi.csv" "$data/test.parquet"
-    rm "$data/phi.csv" "$data/test.parquet"
+    export CS_DATA="$HOME/CyberShield-private"
+    mkdir -p "$CS_DATA/web"
+    python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+    python -m pip install transformers==4.57.3 safetensors==0.8.0 onnx==1.24.0 onnxruntime==1.32.0 psutil==7.2.2
+    python ml/lab/acquire.py "$CS_DATA" text
+    for model in mini distil multi; do python ml/lab/train.py "$CS_DATA" "$model" || break; done
+    python ml/lab/pick_model.py "$CS_DATA"
+    python ml/lab/export_lab.py "$CS_DATA"
+    npm install --prefix "$CS_DATA/web" --ignore-scripts --no-audit --no-fund @huggingface/transformers@3.7.2 onnxruntime-web@1.22.0
+    python ml/lab/browser_lab.py "$CS_DATA" fp
+    python ml/lab/browser_lab.py "$CS_DATA" int8
 
-Reproducing performance tests may change timing reports. Keep original JSON for comparison. Never visit any listed URL. The two benchmark sources have now been observed. No further tuning on these external labels.
+The INT8 parity check is expected to fail. Do not relax tolerance. Use the archived external.json instead of invoking --final again. For a frozen historical reproduction only, the domain experiment was run with the following commands. It consumes the test split. Never reuse these scores to tune models or report a fresh benchmark. Do not open dataset URLs in a browser.
 
-### Optional GPU research
+    python ml/lab/acquire.py "$CS_DATA" urls
+    OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 python ml/lab/domains.py "$CS_DATA"
 
-Use only a separately reviewed public, de-identified corpus with redistribution and hosted-compute rights if using Colab or Kaggle. Never upload private user material. Offline fine-tuning uses local reviewed safetensors directories, no remote code. Create JSONL with fields text, label (routine or risk), locale (en, ta, hi, tanglish, hinglish), source, campaign, license, split (train or validation), reviewed (boolean true). Require disjoint sources and campaigns and manual near-duplicate checks before running. Keep independent test outside this directory. Scanner checks cannot establish consent or licensing.
+For MeAJOR use the official record https://zenodo.org/records/18471483 and download only if authorized. Save the original CSV as MeAJOR.csv. Check publisher licensing, version and publisher digest before processing. Quarantine if unavailable or mismatched.
 
-    python -m venv .gpu
-    source .gpu/bin/activate
-    python -m pip install torch==2.8.0 transformers==4.57.3 safetensors==0.6.2 scikit-learn==1.8.0
-    for model in distilbert minilm modernbert multilingual; do python ml/transformers_lab.py reviewed.jsonl "reviewed-models/$model" "candidates/$model" || break; done
-
-These are local directory names for pre-reviewed compatible encoder checkpoints. No weights, corpus or GPU results supplied. Optional environment unverified. Model selection, confidence calibration, evaluator signoff and platform parity required before any runtime export.
+    mkdir -p "$CS_DATA/quarantine"
+    install -m 600 "$HOME/Downloads/MeAJOR.csv" "$CS_DATA/quarantine/MeAJOR.csv"
+    sha256sum "$CS_DATA/quarantine/MeAJOR.csv"
+    md5sum "$CS_DATA/quarantine/MeAJOR.csv"
 
 ## Admin report on loopback only
 
@@ -93,6 +93,11 @@ Open http://127.0.0.1:8765/ on the same machine. Static benchmark report only. N
 
 ## Android debug lab
 
+    cd "$HOME/CyberShield-lab"
+    export CS_DATA="$HOME/CyberShield-private"
+    mkdir -p "$CS_DATA"
+    python3 ml/lab/acquire.py "$CS_DATA" speech
+    python3 ml/lab/voice_assets.py "$CS_DATA/voice.zip"
     export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
     export ANDROID_HOME="$HOME/Android/Sdk"
     export PATH="$JAVA_HOME/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
@@ -118,8 +123,13 @@ Open http://127.0.0.1:8765/ on the same machine. Static benchmark report only. N
     adb -e shell am start -n org.cybershield.lab/.Home
     adb -e emu gsm call 5550100
     adb -e emu gsm cancel 5550100
+    ffmpeg -loglevel error -f lavfi -i 'flite=text=never share your password:voice=slt' -af 'apad=whole_len=64000' -ar 16000 -ac 1 -t 4 -bitexact -c:a pcm_s16le /tmp/cs-sample.wav
+    adb -e push /tmp/cs-sample.wav /sdcard/Download/
+    adb -e shell dumpsys meminfo org.cybershield.lab
 
-Review SDK terms yourself. Use one disposable emulator. Repeat synthetic calls with screening role declined, selected, then revoked. No emergency calls. To test downloaded APK instead, set apk="$HOME/Downloads/CyberShield-debug.apk" on a fresh emulator. Different debug signing keys may prevent replacement. Never replace a production caller-screening app.
+Use the local Downloads picker with consent. Check cancellation, switching apps and denial. Verify no transcript persists. Keep networking disabled.
+
+Review SDK terms yourself. Use one disposable emulator. Repeat synthetic calls with screening role declined, selected, then revoked. No emergency calls. To test downloaded APK instead, set apk="$HOME/Downloads/CyberShield-Voice-Lab.apk" on a fresh emulator. Different debug signing keys may prevent replacement. Never replace a production caller-screening app.
 
 ## Optional push after owner review
 

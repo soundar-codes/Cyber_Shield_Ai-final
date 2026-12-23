@@ -14,3 +14,7 @@ Client outbound allowlist empty. No consent flow, cookies, metrics queue, crash 
 0.2 adds sidePanel for the same manual scanner and a local options page with built-in examples and transient display preference. Clear result or close panel before sharing a screen. No scan history. URL research downloads a public corpus separately from users. No dataset URL is visited. Staging consent tests use synthetic counts only.
 
 0.3 panel • No new manifest permissions. Explicit inspect then start for the current document after temporary toolbar activeTab grant. Top-level HTTPS only. The open panel checks that the same tab is active before each read, targets a document ID and discards state on stop. MutationObserver invalidates weak element references only. At most 48 viewport probes and eight eligible 1024-unit text nodes per cycle, spaced by 1100 ms. Visible text transits Chrome's local scripting API into the extension panel, no network or history. Five fixed explanations and counts during session only. Dormant observer times out within five seconds of last invocation subject to browser scheduling. Long paragraphs, occlusions, sparse text, nested spans, CSS-only changes, internal scrollers and unrecognized layouts can be missed. Page-provided DOM cannot guarantee confidentiality. A visible secret may itself appear in ordinary text. No authentication fields queried. Synthetic lab only.
+
+## Checkpoint 36
+
+[Current evidence and unresolved gates](CHECKPOINT.md) supersede earlier status. Release remains blocked.
