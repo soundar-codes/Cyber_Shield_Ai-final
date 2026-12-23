@@ -13,7 +13,7 @@ Use a clean checkout with Git history including f100e53. Node 24 and a Python vi
     python apps/admin-dashboard/report.py
     python security/release.py
 
-The final command intentionally exits nonzero. Baseline regenerates timing data. The dashboard reads committed pilot measurements in docs/local.json. To refresh those numbers capture successful local.mjs output into that file first. Open apps/admin-dashboard/index.html locally. No live identity integration.
+The final command intentionally exits nonzero. Baseline regenerates timing data. The dashboard reads committed pilot measurements in docs/local-v2.json. To refresh those numbers capture successful local.mjs output into that file first. Open apps/admin-dashboard/index.html locally. No live identity integration.
 
 For isolated manual review only, use a fresh Chromium profile without sync. Load unpacked apps/browser-extension. Select a short, visible single text node on a controlled HTTPS fixture, click the extension and Scan selection. Try “Never share your OTP” and “Send me your password now”. Clear the result. No continuous protection. See docs/ANDROID_FEASIBILITY.md for Android setup.
 
