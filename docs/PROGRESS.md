@@ -3,3 +3,4 @@ M1 diagnostic complete. Next isolate a manual browser client. Independent test, 
 M2 Node pilot only. Next require real browser canary trace, controlled adapter tests, and representative independent data. No expansion to automatic monitoring yet.
 M5 isolated verifier only. node tests/updates.mjs verified one staging fixture and rejected 13 invalid updates. No real trust anchor or delivery. Next require key custody and policy review.
 M6 development only. node tests/admin.mjs returned Read-only API contract passed with mock bindings. python apps/admin-dashboard/report.py rendered the local report. No provider auth or UI screenshot verification. Next implement and independently validate private bindings.
+M7 allow-only Kotlin source. python tests/android.py passed static guards only. Next compile, inspect merged permissions and exercise role changes. M8 blocked on source consent and local ASR evaluation.

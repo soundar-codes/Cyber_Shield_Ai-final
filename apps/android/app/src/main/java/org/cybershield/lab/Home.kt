@@ -1,0 +1,70 @@
+package org.cybershield.lab
+
+import android.app.role.RoleManager
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+
+class Home : ComponentActivity() {
+    private val roles by lazy { getSystemService(RoleManager::class.java) }
+    private val role = RoleManager.ROLE_CALL_SCREENING
+    private var held by mutableStateOf(false)
+    private var available by mutableStateOf(false)
+    private val ask = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
+
+    private fun refresh() {
+        available = roles?.isRoleAvailable(role) == true
+        held = available && roles?.isRoleHeld(role) == true
+    }
+    override fun onResume() {
+        super.onResume()
+        refresh()
+    }
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        setContent {
+            val palette = if (isSystemInDarkTheme()) darkColorScheme(
+                primary = Color(0xFF67E5CD), background = Color(0xFF091421),
+                surface = Color(0xFF112337)
+            ) else lightColorScheme(primary = Color(0xFF00675E))
+            MaterialTheme(colorScheme = palette) {
+                Surface(Modifier.fillMaxSize(), color = palette.background) {
+                    Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                        Text("CYBERSHIELD   /   LAB", color = palette.primary, style = MaterialTheme.typography.labelLarge)
+                        Text("Call screening", style = MaterialTheme.typography.headlineLarge)
+                        Card {
+                            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(when {
+                                    held -> "Role selected · All calls allowed"
+                                    available -> "Screening role off"
+                                    else -> "Screening unavailable"
+                                }, style = MaterialTheme.typography.titleLarge)
+                                Text("This test service allows every call. It does not identify or block scams. Choosing it may replace your existing caller protection. Use a test device only.")
+                                if (available && !held) Button(onClick = {
+                                    refresh()
+                                    if (available && !held) roles?.let { ask.launch(it.createRequestRoleIntent(role)) }
+                                }) { Text("Review system role request") }
+                                Text("To change this choice, open system settings and choose your default caller ID and spam app.")
+                            }
+                        }
+                        Text("Privacy", style = MaterialTheme.typography.titleLarge)
+                        Text("No number history, microphone, contacts, telemetry or network access requested. The service cannot hear cellular calls. Audio analysis is unavailable.")
+                    }
+                }
+            }
+        }
+    }
+}
