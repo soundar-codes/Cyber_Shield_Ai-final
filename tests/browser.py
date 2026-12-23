@@ -1,7 +1,7 @@
 """Optional installed-browser test. Requires Playwright Chromium and an isolated runner.
 No live page is needed. Block all external network at the runner boundary too.
 """
-import json, tempfile
+import json, tempfile, os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 extension=Path('apps/browser-extension').resolve()
@@ -16,7 +16,7 @@ def route(r):
         events.append('unexpected request')
         r.abort()
 with tempfile.TemporaryDirectory() as profile, sync_playwright() as pw:
-    ctx=pw.chromium.launch_persistent_context(profile,channel='chromium',headless=True,
+    ctx=pw.chromium.launch_persistent_context(profile,executable_path=os.getenv('CHROMIUM'),channel='chromium',headless=True,
         args=[f'--disable-extensions-except={extension}',f'--load-extension={extension}',
               '--disable-background-networking','--disable-sync','--disable-component-update'])
     try:
