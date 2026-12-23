@@ -1,0 +1,18 @@
+{
+  "loadMs": 2421.800000000003,
+  "firstMs": 49.19999999999709,
+  "warmP50": 34.29999999998836,
+  "warmP95": 349.8000000000029,
+  "maxTimerDriftMs": 362.1999999999971,
+  "delta": 2.980232238769531e-07,
+  "vectors": 8,
+  "cpuSeconds": 2.6100000000000003,
+  "wallSeconds": 2.914085904999993,
+  "browser": "131.0.6778.0",
+  "bytes": 267942257,
+  "network_after_load": 0,
+  "unexpected": 0,
+  "precision": "fp",
+  "parity": true,
+  "sampled_children_sum_rss_bytes": 1490644992
+}
