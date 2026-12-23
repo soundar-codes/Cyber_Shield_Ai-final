@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CyberShield AI \u2022 Research preview",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Review selected text or start a local, tab-scoped session from the side panel.",
   "permissions": [
     "activeTab",

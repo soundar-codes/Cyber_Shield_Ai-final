@@ -44,3 +44,9 @@ select{min-height:48px}
 .mode span{margin-left:auto;letter-spacing:0;color:var(--muted);font-size:13px}
 .mode+h1{margin-top:8px}
 @media(prefers-reduced-motion:no-preference){button:active{transform:translateY(1px)}}
+.overview{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));margin-block:24px;gap:16px;border:1px solid var(--line);padding:20px;border-radius:18px;background:linear-gradient(112deg,color-mix(in srgb,var(--accent) 9%,var(--panel)),var(--panel))}
+.overview strong{display:block;font-size:18px;color:var(--fg)}
+.overview div{padding-inline-start:14px;border-inline-start:3px solid var(--accent)}
+header{padding-bottom:14px;border-bottom:1px solid var(--line)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+@media(prefers-reduced-motion:no-preference){button{transition:filter .15s,transform .15s}button:hover{filter:brightness(1.09)}}

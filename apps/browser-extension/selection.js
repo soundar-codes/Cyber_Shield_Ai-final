@@ -1,7 +1,7 @@
 // Serialized by chrome.scripting. Keep this function self-contained.
 export function selection() {
   if (document.visibilityState !== 'visible' || location.protocol !== 'https:') return null
-  const denied = 'input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],script,style,template'
+  const denied = 'input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],script,style,template,code,pre,[data-private],[data-sensitive],[autocomplete],[role="searchbox"],[role="combobox"]'
   if (document.activeElement?.closest(denied)) return null
   const s = window.getSelection()
   if (!s || s.rangeCount !== 1 || s.isCollapsed) return null
@@ -16,5 +16,6 @@ export function selection() {
   if (!rects.length || Array.from(rects).some(b=>b.width<=0 || b.height<=0 ||
       b.left<0 || b.top<0 || b.right>innerWidth || b.bottom>innerHeight ||
       document.elementFromPoint((b.left+b.right)/2,(b.top+b.bottom)/2)!==el)) return null
-  return r.toString()
+  const value=r.toString()
+  return /(?:bearer\s|[a-z0-9_-]{24,}|[?&](?:token|session|auth|key)=)/i.test(value)?null:value
 }

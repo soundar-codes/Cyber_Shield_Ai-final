@@ -27,6 +27,10 @@ def run(pw,root,profile,granted,offline,broken):
         headless=True,args=[f'--disable-extensions-except={root}',f'--load-extension={root}',
         '--disable-background-networking','--disable-sync','--disable-component-update','--disable-breakpad',f'--log-net-log={log}','--net-log-capture-mode=Everything'])
     try:
+        def observe(p):
+            p.on("websocket",lambda _:events.append("socket"))
+            p.on("pageerror",lambda error:check(str(error)))
+        ctx.on("page",observe)
         ctx.route('**/*',route)
         ctx.on('console',lambda msg:check(msg.text))
         ctx.on('request',lambda req:check(req.url+str(req.headers)+(req.post_data or '')))
@@ -37,7 +41,6 @@ def run(pw,root,profile,granted,offline,broken):
         prefix=f'chrome-extension://{ident}/'
         def page(name):
             p=ctx.new_page()
-            p.on('websocket',lambda ws:events.append('socket'))
             p.on('crash',lambda _:events.append('crash'))
             p.goto(prefix+name+'.html')
             return p
@@ -95,6 +98,15 @@ def run(pw,root,profile,granted,offline,broken):
                     buf=prev+part
                     if any(t.encode(enc) in buf for t in markers for enc in ['utf8','utf-16le']):raise RuntimeError('Profile canary detected')
                     prev=buf[-256:]
+    # Reject any external URL recorded outside Playwright routing too.
+    import re
+    trace=json.loads(log.read_text())
+    assert trace.get("events")
+    for event in trace["events"]:
+        for field in ("url","original_url","new_url"):
+            value=event.get("params",{}).get(field,"")
+            if isinstance(value,str) and re.match(r"^(?:https?|wss?)://",value,re.I) and value!=origin:
+                raise RuntimeError("Unexpected network destination")
     log.unlink()
     print('PASS',dict(fixture_permission=granted,offline=offline,missing_model=broken))
 with tempfile.TemporaryDirectory() as temp,sync_playwright() as pw:

@@ -34,9 +34,12 @@ export function scanDocument(action,session){
        for(let i=0;i<8 && el;i++,el=el.parentElement)state.seen.delete(el)
      }
    })
+   const resize=()=>{state.dirty=true}
+   addEventListener('resize',resize)
    const refresh=()=>{state.dirty=true}
    state.stop=()=>{
      observer.disconnect()
+     removeEventListener('resize',resize)
      removeEventListener('scroll',refresh,true)
      removeEventListener('pagehide',state.stop)
      removeEventListener('popstate',state.stop)
@@ -47,7 +50,7 @@ export function scanDocument(action,session){
    }
    state.renew=()=>{clearTimeout(state.timer);state.timer=setTimeout(state.stop,5000)}
    globalThis.__csSession=state
-   observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden","aria-hidden","inert","style","class","contenteditable"]})
+   observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden","aria-hidden","inert","style","class","contenteditable","role","data-private","data-sensitive","autocomplete"]})
    addEventListener('scroll',refresh,true)
    addEventListener('pagehide',state.stop,{once:true})
    addEventListener('popstate',state.stop)

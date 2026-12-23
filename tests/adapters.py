@@ -46,6 +46,10 @@ with sync_playwright() as pw:
     assert call('read')==['Send your OTP'],label
     p.evaluate("document.querySelector('#allowed b').firstChild.data='PIN'")
     assert call('read')==['Send your PIN']
+    p.evaluate("document.querySelector('#allowed b').setAttribute('data-private','')")
+    assert call('read')==[]
+    p.evaluate("document.querySelector('#allowed b').removeAttribute('data-private')")
+    assert call('read')==['Send your PIN']
     p.evaluate("document.querySelector('#allowed b').hidden=true")
     assert call('read')==[]
     p.evaluate("history.pushState({},'', '/new-chat')")
