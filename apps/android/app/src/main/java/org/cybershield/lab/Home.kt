@@ -28,11 +28,13 @@ class Home : ComponentActivity() {
         held = available && roles?.isRoleHeld(role) == true
     }
     override fun onResume() {
+        Listen.visible=true
         super.onResume()
         refresh()
         NumberSignal.visible = held
     }
     override fun onPause() {
+        Listen.visible=false; Listen.end(this)
         NumberSignal.visible = false
         NumberSignal.clear()
         super.onPause()
@@ -50,6 +52,7 @@ class Home : ComponentActivity() {
                     Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
                         verticalArrangement = Arrangement.spacedBy(20.dp)) {
                         Text("CYBERSHIELD   /   LAB", color = palette.primary, style = MaterialTheme.typography.labelLarge)
+                        LiveCard()
                         Text("Call screening", style = MaterialTheme.typography.headlineLarge)
                         Card {
                             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -72,9 +75,9 @@ class Home : ComponentActivity() {
                             Text(NumberSignal.message.value)
                             Button(onClick = { NumberSignal.clear() }) { Text("Dismiss") }
                         }
-                        VoiceCard()
+                        if (!Listen.running.value) VoiceCard()
                         Text("Privacy", style = MaterialTheme.typography.titleLarge)
-                        Text("No number history, microphone, contacts, telemetry or network access requested. The service cannot hear cellular calls. The optional speech lab processes local WAV files only.")
+                        Text("No number history, contacts, telemetry or network access requested. The service cannot hear cellular calls. Microphone mode stops when you leave this screen. Use only synthetic audio.")
                     }
                 }
             }

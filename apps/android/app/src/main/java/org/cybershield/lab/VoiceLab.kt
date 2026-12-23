@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 // Only the bundled public model is copied. Neither audio nor recognized words are written.
 internal class VoiceLab {
-    private companion object { val engineLock = Any() }
+    companion object { val engineLock = Any() }
     private val permitted = AtomicBoolean(true)
     @Volatile private var input: InputStream? = null
     fun stop() {
@@ -24,7 +24,7 @@ internal class VoiceLab {
 
     private fun checkConsent() = check(permitted.get())
 
-    @Synchronized private fun assets(context: Context): File {
+    @Synchronized internal fun assets(context: Context): File {
         val target = File(context.noBackupFilesDir, "voice04")
         val marker = File(target, ".complete")
         if (!marker.exists()) {
