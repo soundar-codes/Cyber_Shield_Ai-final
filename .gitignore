@@ -65,3 +65,4 @@ content_original.js
 apps/android/**/build/
 apps/android/local.properties
 .kotlin/
+apps/android/app/src/main/assets/

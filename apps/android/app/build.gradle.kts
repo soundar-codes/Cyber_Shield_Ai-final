@@ -10,8 +10,8 @@ android {
         applicationId = "org.cybershield.lab"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2-lab"
+        versionCode = 3
+        versionName = "0.3-lab"
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -21,6 +21,8 @@ android {
 }
 kotlin { jvmToolchain(17) }
 dependencies {
+    implementation("com.alphacephei:vosk-android:0.3.47@aar")
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
     testImplementation("junit:junit:4.13.2")
     implementation(platform("androidx.compose:compose-bom:2025.04.01"))
     implementation("androidx.activity:activity-compose:1.10.1")

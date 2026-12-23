@@ -12,6 +12,9 @@ public final class AudioWindow {
     private AudioWindow() {}
     // Canonical WAV, mono 16 kHz 16-bit, 20 ms frames, up to 30 seconds.
     public static int activeFrames(InputStream source, BooleanSupplier allowed) throws IOException {
+        return process(source, allowed, data -> {});
+    }
+    static int process(InputStream source, BooleanSupplier allowed, java.util.function.Consumer<byte[]> consume) throws IOException {
         byte[] block = new byte[640];
         try {
             read(source, block, 44, allowed);
@@ -27,6 +30,8 @@ public final class AudioWindow {
             int active=0;
             for(int remaining=length; remaining>0; remaining-=640) {
                 read(source,block,640,allowed);
+                if(!allowed.getAsBoolean()) throw new IOException("Stopped");
+                consume.accept(block);
                 long energy=0;
                 for(int i=0;i<640;i+=2) {
                     long v=h.getShort(i);

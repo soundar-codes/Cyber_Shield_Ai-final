@@ -1,0 +1,12 @@
+{
+  "scope": "host English synthetic flite slt only",
+  "samples": 6,
+  "words": 32,
+  "errors": 15,
+  "wer": 0.46875,
+  "audio_seconds": 12.445,
+  "recognition_seconds": 5.877537132000043,
+  "cold_seconds": 0.34765395099998386,
+  "peak_kib": 155360,
+  "unpacked_bytes": 56700192
+}

@@ -72,8 +72,9 @@ class Home : ComponentActivity() {
                             Text(NumberSignal.message.value)
                             Button(onClick = { NumberSignal.clear() }) { Text("Dismiss") }
                         }
+                        VoiceCard()
                         Text("Privacy", style = MaterialTheme.typography.titleLarge)
-                        Text("No number history, microphone, contacts, telemetry or network access requested. The service cannot hear cellular calls. Audio analysis is unavailable.")
+                        Text("No number history, microphone, contacts, telemetry or network access requested. The service cannot hear cellular calls. The optional speech lab processes local WAV files only.")
                     }
                 }
             }

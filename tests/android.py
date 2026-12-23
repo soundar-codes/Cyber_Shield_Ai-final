@@ -10,4 +10,4 @@ assert m.find('application/service').get(ns+'permission')=='android.permission.B
 code=next(root.rglob('Screen.kt')).read_text()
 assert 'setDisallowCall(false)' in code and 'DIRECTION_INCOMING' in code
 assert all(word not in code for word in ['.handle','Log.','setRejectCall','setSilenceCall','setDisallowCall(true)'])
-print('Source guards passed. No APK or device verification.')
+print('Source guards passed. Run separate APK and device checks.')
