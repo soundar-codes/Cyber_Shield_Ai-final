@@ -18,3 +18,4 @@ The final command intentionally exits nonzero. Baseline regenerates timing data.
 For isolated manual review only, use a fresh Chromium profile without sync. Load unpacked apps/browser-extension. Select a short, visible single text node on a controlled HTTPS fixture, click the extension and Scan selection. Try “Never share your OTP” and “Send me your password now”. Clear the result. No continuous protection. See docs/ANDROID_FEASIBILITY.md for Android setup.
 
 Legacy sources are isolated for compatibility work. Legacy manifest and web pages have disabled extensions. Git history retains original paths. Root hosting configs are restricted to public/ and Firestore client access is denied in source only. A deployment would change existing behavior and requires owner review. Branch pushes could trigger external preview integrations. Disable those before remote review.
+Run bash tests/check.sh for the offline regression suite and expected release refusal.

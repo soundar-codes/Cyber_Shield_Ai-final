@@ -268,19 +268,19 @@ Your data is safe:
 
 ## ❓ Common Questions
 
-**Q: Does it work offline?**  
+**Q: Does it work offline?**
 A: Yes! Fallback detection works without backend, but ML-based detection is more accurate.
 
-**Q: What if I get false positives?**  
+**Q: What if I get false positives?**
 A: This is normal. The model can be retrained with more examples using `train_model.py`.
 
-**Q: Can it detect all scams?**  
+**Q: Can it detect all scams?**
 A: No, but it catches the most common ones. Always trust your instincts!
 
-**Q: Is my data shared?**  
+**Q: Is my data shared?**
 A: No! Everything stays on your computer (localhost backend).
 
-**Q: Which WhatsApp Web version is supported?**  
+**Q: Which WhatsApp Web version is supported?**
 A: All current versions thanks to multiple selector strategies.
 
 ---
@@ -325,8 +325,8 @@ Your WhatsApp Web scam detection is now ready. Start the backend, load the exten
 
 ---
 
-**Extension Version**: 3.1  
-**Status**: ✅ Production Ready  
-**Last Updated**: March 2024  
+**Extension Version**: 3.1
+**Status**: ✅ Production Ready
+**Last Updated**: March 2024
 
 **Happy and Safe Messaging! 🛡️**
