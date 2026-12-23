@@ -57,14 +57,14 @@ def run(pw,root,profile,granted,offline,broken):
             worker=next((w for w in ctx.service_workers if w.url==prefix+"worker.js"),None)
             if not worker:worker=ctx.wait_for_event('serviceworker',timeout=8000)
             if not offline:
-                worker.evaluate("()=>reconcile('https://fixture.invalid/*')")
+                worker.evaluate("async()=>{await local.set({enabled:true});await reconcile()}")
             else:
                 assert worker.evaluate("()=>allowed('https://fixture.invalid/*')")
         web.goto(origin)
         if granted and not broken:
             ax=ctx.new_cdp_session(web)
             for _ in range(25):
-                if any(n.get('name',{}).get('value')=='Possible credential theft' for n in ax.send('Accessibility.getFullAXTree')['nodes']):break
+                if any(n.get('name',{}).get('value')=='CyberShield · Credential theft' for n in ax.send('Accessibility.getFullAXTree')['nodes']):break
                 web.wait_for_timeout(200)
             else:raise AssertionError('Automatic card missing')
             assert popup.evaluate("""async()=>{const [t]=await chrome.tabs.query({active:true,currentWindow:true});return (await chrome.tabs.sendMessage(t.id,'status')).alerts}""")==1
@@ -133,6 +133,8 @@ with tempfile.TemporaryDirectory() as temp,sync_playwright() as pw:
         if grant:
             root=Path(temp)/'instrumented'
             shutil.copytree(original,root)
+            worker=root/'worker.js'
+            worker.write_text(worker.read_text().replace("['http://*/*','https://*/*']", "['https://fixture.invalid/*']"))
             manifest=root/'manifest.json'
             manifest.write_text(json.dumps({**json.loads(manifest.read_text()),'host_permissions':[origin+'*']}))
         for offline in [False,True]:run(pw,root,profile,grant,offline,False)

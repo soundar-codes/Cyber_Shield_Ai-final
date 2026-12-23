@@ -23,22 +23,22 @@ export function scanDocument(action,session,visit){
    if(old?.session===session)old.stop()
    return
  }
- if((location.protocol!=='https:'&&!(auto&&location.origin==='http://127.0.0.1:8080'))||window!==top||document.visibilityState!=='visible')return null
+ if((location.protocol!=='https:'&&!(auto&&location.protocol==='http:'))||window!==top||document.visibilityState!=='visible')return null
  if(action==='identify')return site
  if(action==='start'){
    old?.stop()
-   const state={session,dirty:true,seen:new WeakSet(),entry:globalThis.navigation?.currentEntry?.key}
+   const state={walker:null,session,dirty:true,seen:new WeakSet(),entry:globalThis.navigation?.currentEntry?.key}
    const observer=new MutationObserver(changes=>{
-     state.dirty=true
+     state.dirty=true;state.walker=null
      if(changes.length>128)state.seen=new WeakSet()
      else for(const m of changes){
        let el=m.target.nodeType===3?m.target.parentElement:m.target
        for(let i=0;i<8 && el;i++,el=el.parentElement)state.seen.delete(el)
      }
    })
-   const resize=()=>{state.dirty=true}
+   const resize=()=>{state.dirty=true;state.walker=null}
    addEventListener('resize',resize)
-   const refresh=()=>{state.dirty=true}
+   const refresh=()=>{state.dirty=true;state.walker=null}
    state.stop=()=>{
      observer.disconnect()
      removeEventListener('resize',resize)
@@ -66,7 +66,7 @@ export function scanDocument(action,session,visit){
  old.renew()
  if(!old.dirty)return []
  old.dirty=false
- const denied='input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,pre,script,style,[data-private],[role="searchbox"],[role="combobox"],[data-sensitive],template,noscript'
+ const denied='[data-cs-alert],input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,pre,script,style,[data-private],[role="searchbox"],[role="combobox"],[data-sensitive],template,noscript'
  if(document.activeElement?.closest(denied)) {old.dirty=true;return []}
  const results=[]
  // Probe a fixed viewport grid instead of traversing an arbitrarily large DOM.
@@ -76,6 +76,17 @@ export function scanDocument(action,session,visit){
    if(el)candidates.add(el)
  }
  if(auto){
+   // Resume bounded discovery between grid points. Never read text here.
+   old.walker??=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT)
+   for(let i=0;i<320;i++){
+     const n=old.walker.nextNode()
+     if(!n){old.walker=null;break}
+     if(n.matches(selector)&&!old.seen.has(n)){
+       const b=n.getBoundingClientRect()
+       if(b.bottom>0&&b.top<innerHeight)candidates.add(n)
+     }
+   }
+   if(old.walker)old.dirty=true
    // Fixed probes at the left edge also catch narrow, short message bubbles.
    for(let y=9;y<Math.min(1600,innerHeight);y+=18){
      const el=document.elementFromPoint(Math.min(48,innerWidth/4),y)?.closest(selector)
@@ -83,7 +94,7 @@ export function scanDocument(action,session,visit){
    }
  }
  for(const el of candidates){
-   if(results.length===8){old.dirty=true;break}
+   if(results.length===8){old.dirty=true;old.walker=null;break}
    if(old.seen.has(el)||el.closest(denied)||el.isContentEditable)continue
    // Validate the entire bounded subtree before reading even one value.
    const nodes=[],stack=[[el,0]]

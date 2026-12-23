@@ -380,22 +380,22 @@ function scanDocument(action,session,visit){
    if(old?.session===session)old.stop()
    return
  }
- if((location.protocol!=='https:'&&!(auto&&location.origin==='http://127.0.0.1:8080'))||window!==top||document.visibilityState!=='visible')return null
+ if((location.protocol!=='https:'&&!(auto&&location.protocol==='http:'))||window!==top||document.visibilityState!=='visible')return null
  if(action==='identify')return site
  if(action==='start'){
    old?.stop()
-   const state={session,dirty:true,seen:new WeakSet(),entry:globalThis.navigation?.currentEntry?.key}
+   const state={walker:null,session,dirty:true,seen:new WeakSet(),entry:globalThis.navigation?.currentEntry?.key}
    const observer=new MutationObserver(changes=>{
-     state.dirty=true
+     state.dirty=true;state.walker=null
      if(changes.length>128)state.seen=new WeakSet()
      else for(const m of changes){
        let el=m.target.nodeType===3?m.target.parentElement:m.target
        for(let i=0;i<8 && el;i++,el=el.parentElement)state.seen.delete(el)
      }
    })
-   const resize=()=>{state.dirty=true}
+   const resize=()=>{state.dirty=true;state.walker=null}
    addEventListener('resize',resize)
-   const refresh=()=>{state.dirty=true}
+   const refresh=()=>{state.dirty=true;state.walker=null}
    state.stop=()=>{
      observer.disconnect()
      removeEventListener('resize',resize)
@@ -423,7 +423,7 @@ function scanDocument(action,session,visit){
  old.renew()
  if(!old.dirty)return []
  old.dirty=false
- const denied='input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,pre,script,style,[data-private],[role="searchbox"],[role="combobox"],[data-sensitive],template,noscript'
+ const denied='[data-cs-alert],input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,pre,script,style,[data-private],[role="searchbox"],[role="combobox"],[data-sensitive],template,noscript'
  if(document.activeElement?.closest(denied)) {old.dirty=true;return []}
  const results=[]
  // Probe a fixed viewport grid instead of traversing an arbitrarily large DOM.
@@ -433,6 +433,17 @@ function scanDocument(action,session,visit){
    if(el)candidates.add(el)
  }
  if(auto){
+   // Resume bounded discovery between grid points. Never read text here.
+   old.walker??=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT)
+   for(let i=0;i<320;i++){
+     const n=old.walker.nextNode()
+     if(!n){old.walker=null;break}
+     if(n.matches(selector)&&!old.seen.has(n)){
+       const b=n.getBoundingClientRect()
+       if(b.bottom>0&&b.top<innerHeight)candidates.add(n)
+     }
+   }
+   if(old.walker)old.dirty=true
    // Fixed probes at the left edge also catch narrow, short message bubbles.
    for(let y=9;y<Math.min(1600,innerHeight);y+=18){
      const el=document.elementFromPoint(Math.min(48,innerWidth/4),y)?.closest(selector)
@@ -440,7 +451,7 @@ function scanDocument(action,session,visit){
    }
  }
  for(const el of candidates){
-   if(results.length===8){old.dirty=true;break}
+   if(results.length===8){old.dirty=true;old.walker=null;break}
    if(old.seen.has(el)||el.closest(denied)||el.isContentEditable)continue
    // Validate the entire bounded subtree before reading even one value.
    const nodes=[],stack=[[el,0]]
@@ -479,120 +490,136 @@ function scanDocument(action,session,visit){
 }
 
 ;(()=>{
-// Executed in the isolated world. No page messages, remote assets or stored text.
-if(window!==top || globalThis.__shieldMonitor || !(
- (location.protocol==='https:'&&!location.port)||location.origin==='http://127.0.0.1:8080'))return
-const match=location.protocol+'//'+location.hostname+'/*'
+if(window!==top||globalThis.__shieldMonitor||!['http:','https:'].includes(location.protocol))return
 const api=chrome.runtime
-const id=crypto.randomUUID()
-let closed=false,timer,host,root,anchor,ready=false,total=0,alerts=0,ignored=0,card
-const categories={}, recent=new Set()
-const titles={credentials:'Possible credential theft',recruitment:'Possible recruitment scam',payment:'Check this payment request',remote:'Remote access request',investment:'Possible investment scam',reward:'Check this prize',download:'Check this download',link:'Check this link'}
-function clear(){card?.remove();card=anchor=null}
-function place(){
- if(!anchor)return
- const r=anchor.getBoundingClientRect()
- if(!anchor.isConnected||r.bottom<=0||r.top>=innerHeight){clear();return}
- card.style.top=Math.max(6,Math.min(innerHeight-card.offsetHeight-8,r.bottom+6))+'px'
- card.style.left=Math.max(6,Math.min(innerWidth-card.offsetWidth-8,r.left))+'px'
-}
-function show(el,answer){
- clear()
- anchor=el
- card=document.createElement('aside')
- card.setAttribute('role','alert')
- card.style.cssText='position:fixed;pointer-events:auto;box-sizing:border-box;width:min(340px,94vw);max-height:45vh;overflow:auto;background:#0d1b2b;color:#f2f8ff;border:1px solid #52667e;border-left:5px solid #ffad66;border-radius:14px;box-shadow:0 8px 28px #0004;padding:15px;font:14px/1.45 system-ui;text-align:left;direction:ltr'
- function add(tag,text,action){
-  const n=document.createElement(tag)
-  n.textContent=text
-  if(action){
-   n.type='button'
-   n.style.cssText='border:0;border-radius:8px;background:#203951;color:#a5f8ed;padding:9px;margin:8px 8px 0 0;cursor:pointer;font:600 13px system-ui'
-   n.onclick=e=>{if(e.isTrusted)action()}
-  }
-  card.append(n)
-  return n
+const session=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+const special=['https://web.whatsapp.com','https://mail.google.com'].includes(location.origin)
+const titles={credentials:'Credential theft',payment:'Payment pressure',remote:'Remote access',recruitment:'Recruitment fee',investment:'Investment offer',reward:'Prize claim',download:'File download',link:'Suspicious link'}
+let closed=false,timer,ready=false,total=0,alerts=0,duplicates=0,modal=null
+const categories={},recent=new Set(),cards=new Map(),pending=[]
+const seen=new WeakMap()
+function remove(el){
+ const item=cards.get(el)
+ if(!item)return
+ item.box.remove()
+ cards.delete(el)
+ if(modal===el){
+  modal=null
+  if(item.previous?.isConnected)item.previous.focus({preventScroll:true})
  }
- add('div','CYBERSHIELD   /   ON DEVICE').style.cssText='font-size:11px;color:#70e8cf;letter-spacing:1.6px'
- add('h3',titles[answer.family]||'Local check unavailable').style.cssText='margin:6px 0;font-size:17px;color:#ffd09c'
- add('div',answer.reason)
- add('button','Dismiss',clear)
- if(answer.family)add('button','False alarm',()=>{ignored++;clear()})
- root.append(card)
- place()
+}
+function clear(){
+ pending.length=0
+ for(const el of cards.keys())remove(el)
+}
+function next(){
+ if(modal||closed)return
+ while(pending.length){
+  const [el,a,h]=pending.shift()
+  if(el.isConnected&&seen.get(el)===h){show(el,a,true);break}
+ }
+}
+function show(el,a,big){
+ if(cards.size>=12)remove(cards.keys().next().value)
+ const box=document.createElement('div')
+ box.dataset.csAlert=''
+ box.style.cssText='all:initial!important;display:block!important;position:relative!important;max-width:100%!important'
+ const root=box.attachShadow({mode:'closed'})
+ const panel=document.createElement('section')
+ panel.setAttribute('role',big?'alertdialog':'alert')
+ panel.setAttribute('aria-label',big?'Potential Scam Detected':'CyberShield warning')
+ panel.style.cssText='font:14px/1.45 system-ui;text-align:left;color:#f4f8ff;background:#102035;border:1px solid #425976;border-inline-start:4px solid #ffb568;border-radius:14px;padding:12px 15px;margin:6px 0;box-sizing:border-box;overflow-wrap:anywhere;direction:ltr'
+ const add=(tag,text,style='')=>{
+  const n=document.createElement(tag);n.textContent=text;n.style.cssText=style;panel.append(n);return n
+ }
+ const dismiss=()=>{remove(el);next()}
+ function action(text,fn,primary=false){
+  const b=add('button',text,'font:600 14px system-ui;padding:9px 13px;border:0;border-radius:9px;margin:10px 6px 0 0;cursor:pointer;'+(primary?'background:#6ce7ce;color:#081928':'color:#fff;background:#2a415b'))
+  b.type='button'
+  b.onclick=e=>{if(e.isTrusted)fn()}
+  return b
+ }
+ const previous=document.activeElement
+ if(big){
+  modal=el
+  const shade=document.createElement('div')
+  shade.style.cssText='position:fixed;inset:0;display:grid;place-items:center;background:#06122488;z-index:2147483647;pointer-events:none'
+  panel.style.cssText+=';pointer-events:auto;padding:26px;width:min(460px,94vw);max-height:90vh;overflow:auto;box-shadow:0 20px 60px #0015;border-top:4px solid #ff7279'
+  shade.append(panel);root.append(shade)
+  add('div','◈   CYBERSHIELD   /   LOCAL CHECK','font-weight:bold;letter-spacing:2px;color:#74e5cf')
+  add('h2','Potential Scam Detected','font-size:26px;margin:12px 0 4px')
+  add('strong',titles[a.family],'color:#ffbd94')
+  add('p',a.reason)
+  add('div','India · 1930   /   Report Crime opens cybercrime.gov.in. Nothing is submitted automatically.','color:#c1d1e4')
+  const ok=action('Okay',dismiss,true)
+  action('Report Crime',()=>api.sendMessage('report'))
+  action('Feedback',()=>api.sendMessage('feedback'))
+  document.documentElement.append(box)
+  ok.focus({preventScroll:true})
+ }else{
+  root.append(panel)
+  add('strong','CyberShield · '+(titles[a.family]||'Check unavailable'),'color:#ffca83')
+  add('div',a.reason)
+  action('Dismiss',dismiss)
+  el.after(box)
+ }
+ cards.set(el,{box,previous})
 }
 function visit(el,text){
- // Session-only bounded fingerprints. Never attach user text to DOM or messages.
  let h=2166136261
  for(let i=0;i<text.length;i++)h=Math.imul(h^text.charCodeAt(i),16777619)
- if(recent.has(h))return
+ if(seen.get(el)===h)return
+ seen.set(el,h)
+ remove(el)
+ total++
+ if(recent.has(h)){duplicates++;return}
  if(recent.size>=256)recent.delete(recent.values().next().value)
  recent.add(h)
- total++
  const a=review(text)
  if(a.status!=='SUSPICIOUS')return
  alerts++
  categories[a.family]=(categories[a.family]||0)+1
- show(el,a)
+ const big=special&&['credentials','payment','remote','recruitment','investment'].includes(a.family)
+ if(big&&modal&&pending.length<8)pending.push([el,a,h])
+ else show(el,a,big&&!modal)
+}
+function escape(e){
+ if(e.isTrusted&&e.key==='Escape'&&modal){remove(modal);next()}
 }
 function stop(){
- closed=true
- clearTimeout(timer)
- scanDocument('stop',id,visit)
- clear()
- host?.remove()
+ closed=true;clearTimeout(timer);scanDocument('stop',session,visit);clear()
+ removeEventListener('keydown',escape,true)
  removeEventListener('pagehide',stop)
- removeEventListener('scroll',place,true)
- removeEventListener('resize',place)
- document.removeEventListener('visibilitychange',hide)
  try{api.onMessage.removeListener(message)}catch{}
  delete globalThis.__shieldMonitor
 }
 function message(m,s,reply){
  if(s.id!==api.id)return
- if(m?.stop===match){stop();return}
- if(s.tab && s.url!==api.getURL('dashboard.html'))return
- if(m==='reset'){total=alerts=ignored=0;for(const k in categories)delete categories[k]}
- if(m==='status'||m==='reset')reply({ready,total,alerts,ignored,categories})
+ if(m?.stop===true){stop();return}
+ if(s.tab&&s.url!==api.getURL('dashboard.html'))return
+ if(m==='reset'){total=alerts=duplicates=0;for(const k in categories)delete categories[k]}
+ if(m==='status'||m==='reset')reply({ready,total,alerts,duplicates,categories})
 }
-function hide(){if(document.hidden)clear()}
 async function tick(){
  try{
   if(closed)return
   if(!await api.sendMessage('lease')){stop();return}
   if(closed)return
-  if(!document.hidden && document.body){
-   if(!host){
-    host=document.createElement('div')
-    host.style.cssText='all:initial!important;position:fixed!important;inset:0!important;pointer-events:none!important;z-index:2147483647!important'
-    root=host.attachShadow({mode:'closed'})
-    document.documentElement.append(host)
-   }
-   if(!host.isConnected)throw Error()
-   try{margin('health check')}catch{
-    ready=false
-    show(document.body,{reason:'Automatic checks paused. Reload or reinstall the local package.'})
-    return
-   }
+  if(!document.hidden&&document.body){
+   margin('health check')
    ready=true
-   if(anchor && !anchor.isConnected)clear()
-   if(!globalThis.__csAutomatic){
-    clear()
-    scanDocument('start',id,visit)
-   }
-   scanDocument('read',id,visit)
+   if(!globalThis.__csAutomatic){clear();scanDocument('start',session,visit)}
+   for(const [el,item] of cards)if(!el.isConnected||!item.box.isConnected||el.closest('[hidden],[aria-hidden=true]'))remove(el)
+   scanDocument('read',session,visit)
+   next()
   }
-  timer=setTimeout(tick,document.hidden?2000:750)
- }catch{
-  stop()
- }
+  timer=setTimeout(tick,document.hidden?2500:600)
+ }catch{stop()}
 }
 globalThis.__shieldMonitor=true
 api.onMessage.addListener(message)
 addEventListener('pagehide',stop,{once:true})
-addEventListener('scroll',place,true)
-addEventListener('resize',place)
-document.addEventListener('visibilitychange',hide)
+addEventListener('keydown',escape,true)
 tick()
 })()
 

@@ -20,38 +20,38 @@ with sync_playwright() as pw:
  p.add_script_tag(content=Path('apps/browser-extension/auto.js').read_text())
  p.wait_for_timeout(1000); assert p.evaluate('state()')['alerts']==1
  def warning():
-    return p.evaluate("""()=>Array.from(document.querySelectorAll('html>div')).length""")
+    return p.evaluate("""()=>Array.from(document.querySelectorAll('[data-cs-alert]')).length""")
  # Chromium accessibility tree sees the closed shadow root without exposing it to page JS.
  cdp=p.context.new_cdp_session(p)
  def labels():
     return [n.get('name',{}).get('value','') for n in cdp.send('Accessibility.getFullAXTree')['nodes']]
- assert 'Check this payment request' in labels()
+ assert 'CyberShield · Payment pressure' in labels()
  p.screenshot(path=out/'existing.png')
  p.click('#risk')
 
  p.wait_for_timeout(1050);assert p.evaluate('state()')['alerts']==2
- assert 'Possible credential theft' in labels()
+ assert 'CyberShield · Credential theft' in labels()
  p.screenshot(path=out/'incoming.png')
  # Reject content echoed in warnings and check real pointer dismissal.
- assert p.evaluate("document.querySelector('html>div').shadowRoot===null")
+ assert p.evaluate("document.querySelector('[data-cs-alert]').shadowRoot===null")
  buttons=cdp.send('Accessibility.getFullAXTree')['nodes']
  target=next(n for n in buttons if n.get('name',{}).get('value')=='Dismiss' and n['role']['value']=='button')
  box=cdp.send('DOM.getBoxModel',{'backendNodeId':target['backendDOMNodeId']})['model']['content']
  p.mouse.click((box[0]+box[4])/2,(box[1]+box[5])/2)
  p.wait_for_timeout(200)
- assert 'Possible credential theft' not in labels()
+ assert 'CyberShield · Credential theft' not in labels()
  p.click('#risk');p.click('#safe')
  p.wait_for_timeout(1000)
  assert p.evaluate('state()')['alerts']==2
  p.evaluate("history.pushState({},'', '/switch'); document.querySelector('article').replaceChildren();document.querySelector('#fee').click()")
  p.wait_for_timeout(1100)
- assert 'Possible recruitment scam' in labels()
+ assert 'CyberShield · Recruitment fee' in labels()
  p.evaluate("""()=>{for(let i=0;i<100;i++)add('Your appointment is confirmed.'); document.querySelector('article').insertAdjacentHTML('afterbegin','<form><p>Send your password now</p></form><p hidden>Send your OTP</p>')}""")
  p.wait_for_timeout(1000)
  counts=p.evaluate('state()')
  assert counts['alerts']==3 and not errors, (counts,errors)
- p.evaluate("enabled=false;listener({stop:'http://127.0.0.1/*'},{id:'lab'},()=>{});document.querySelector('#risk').click()")
+ p.evaluate("enabled=false;listener({stop:true},{id:'lab'},()=>{});document.querySelector('#risk').click()")
  p.wait_for_timeout(900)
- assert not warning() and 'Possible credential theft' not in labels()
+ assert not warning() and 'CyberShield · Credential theft' not in labels()
  print(json.dumps(dict(scope='sandboxed renderer, stub permission transport',counts=counts,errors=errors,browser=b.version)))
  b.close()

@@ -1,59 +1,90 @@
-// Consent lives in Chrome's exact-host permission AND an explicit registration.
-const local='http://127.0.0.1/*'
-function scope(url){
+const origins=['http://*/*','https://*/*']
+const local=chrome.storage.local
+const ready=local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'})
+const registered=()=>chrome.scripting.getRegisteredContentScripts()
+const complete=async()=>{const g=await chrome.permissions.getAll();return origins.every(o=>g.origins?.includes(o))}
+function host(url){
  try{
   const u=new URL(url)
-  if(u.origin==='http://127.0.0.1:8080')return local
-  if(u.protocol==='https:'&&!u.port&&/^[a-z0-9.-]+$/.test(u.hostname))return u.origin+'/*'
+  if(['http:','https:'].includes(u.protocol)&&!['chromewebstore.google.com','chrome.google.com'].includes(u.hostname))return u.hostname
  }catch{}
- return null
+ return ''
 }
-const registered=()=>chrome.scripting.getRegisteredContentScripts()
-const grants=async()=>new Set((await chrome.permissions.getAll()).origins)
-async function allowed(match){
- return !!match && (await grants()).has(match) && (await registered()).some(s=>s.matches[0]===match)
+async function settings(){
+ await ready
+ const s=await local.get({enabled:false,excluded:[],until:0})
+ return {...s,granted:await complete()}
 }
-async function sync(enable){
- const valid=await grants()
- const active=[]
- for(const s of await registered()){
-  const match=s.matches[0]
-  if(!valid.has(match)){
-   await chrome.scripting.unregisterContentScripts({ids:[s.id]})
-   for(const tab of await chrome.tabs.query({}))chrome.tabs.sendMessage(tab.id,{stop:match}).catch(()=>{})
-  }else active.push(match)
+function enabled(s){return s.enabled&&s.granted&&s.until<=Date.now()}
+async function allowed(url){
+ const s=await settings()
+ const site=host(url)
+ return !!site&&enabled(s)&&!s.excluded.includes(site)
+}
+async function reconcile(){
+ const s=await settings()
+ const scripts=await registered()
+ const remove=scripts.filter(x=>!enabled(s)||x.id!=='global-v7').map(x=>x.id)
+ if(remove.length)await chrome.scripting.unregisterContentScripts({ids:remove})
+ if(enabled(s)&&!scripts.some(x=>x.id==='global-v7'))
+  await chrome.scripting.registerContentScripts([{id:'global-v7',matches:origins,js:['auto.js'],runAt:'document_idle',persistAcrossSessions:true}])
+ for(const t of await chrome.tabs.query({})){
+  const site=host(t.url)
+  if(!enabled(s)||!site||s.excluded.includes(site)){
+   chrome.tabs.sendMessage(t.id,{stop:true}).catch(()=>{})
+  }else chrome.scripting.executeScript({target:{tabId:t.id},files:['auto.js']}).catch(()=>{})
  }
- if(enable && valid.has(enable) && !active.includes(enable)){
-  await chrome.scripting.registerContentScripts([{id:'cs-'+crypto.randomUUID(),matches:[enable],js:['auto.js'],runAt:'document_idle',persistAcrossSessions:true}])
-  active.push(enable)
- }
- for(const match of active){
-  for(const tab of await chrome.tabs.query({url:match})){
-   if(scope(tab.url)===match)await chrome.scripting.executeScript({target:{tabId:tab.id},files:['auto.js']}).catch(()=>{})
-  }
- }
- return active
+ return s
 }
 let queue=Promise.resolve()
-function reconcile(origin){
- queue=queue.catch(()=>{}).then(()=>sync(origin))
+function change(fn){
+ queue=queue.catch(()=>{}).then(async()=>{await ready;await fn();return reconcile()})
  return queue
 }
-chrome.runtime.onStartup.addListener(()=>reconcile())
-chrome.runtime.onInstalled.addListener(()=>reconcile())
-chrome.permissions.onRemoved.addListener(()=>reconcile())
-chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
- if(sender.id!==chrome.runtime.id)return
- if(msg==='lease'&&sender.frameId===0&&sender.tab){
-  allowed(scope(sender.url)).then(reply,()=>reply(false))
-  return true
+const recover=()=>change(async()=>{if(!await complete())await local.set({enabled:false})})
+chrome.runtime.onInstalled.addListener(d=>{
+ recover()
+ if(d.reason==='install')chrome.runtime.openOptionsPage()
+})
+chrome.runtime.onStartup.addListener(recover)
+chrome.permissions.onRemoved.addListener(()=>change(()=>local.set({enabled:false})))
+chrome.alarms.onAlarm.addListener(a=>{if(a.name==='resume')recover()})
+async function manage(m){
+ if(m.action==='state')return settings()
+ return change(async()=>{
+  if(m.action==='enable'){
+   if(!await complete())throw Error()
+   await local.set({enabled:true,until:0})
+  }else if(m.action==='off')await local.set({enabled:false,until:0})
+  else if(m.action==='pause'){
+   const until=Date.now()+900000
+   await chrome.alarms.create('resume',{when:until})
+   await local.set({until})
+  }else if(m.action==='reset')await local.clear()
+  else if(['exclude','include'].includes(m.action)){
+   const s=await settings()
+   const h=m.action==='exclude'?host((await chrome.tabs.get(m.tab)).url):m.host
+   if(!h||typeof h!=='string')throw Error()
+   const list=new Set(s.excluded)
+   if(m.action==='exclude')list.add(h);else list.delete(h)
+   if(list.size>256)throw Error()
+   await local.set({excluded:[...list]})
+  }else throw Error()
+ })
+}
+chrome.runtime.onMessage.addListener((m,s,reply)=>{
+ if(s.id!==chrome.runtime.id)return
+ const finish=p=>{p.then(reply,()=>reply(false));return true}
+ if(s.tab&&s.frameId===0&&host(s.url)){
+  if(m==='lease')return finish(allowed(s.url))
+  if(['report','feedback'].includes(m)&&['https://web.whatsapp.com','https://mail.google.com'].includes(new URL(s.url).origin))
+   return finish(allowed(s.url).then(async ok=>{
+    if(!ok)return false
+    await chrome.tabs.create({url:m==='report'?'https://cybercrime.gov.in/':chrome.runtime.getURL('feedback.html')})
+    return true
+   }))
+  return
  }
- if(sender.url!==chrome.runtime.getURL('popup.html'))return
- if(!Number.isInteger(msg?.enable))return
- chrome.tabs.get(msg.enable).then(t=>{
-  const match=scope(t.url)
-  if(!match||match!==msg.match)return false
-  return reconcile(match).then(()=>allowed(match))
- }).then(reply,()=>reply(false))
- return true
+ if(!['popup.html','dashboard.html'].some(p=>s.url===chrome.runtime.getURL(p))||!m?.action)return
+ return finish(manage(m))
 })

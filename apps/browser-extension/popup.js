@@ -39,35 +39,38 @@ document.querySelector('#panel').onclick=async()=>{
  } catch { show('Panel unavailable','Use the toolbar popup to grant access to the current tab.') }
 }
 
-const toggle=document.querySelector('#toggle')
-const site=document.querySelector('#site')
-const mode=document.querySelector('#mode')
+const $=id=>document.querySelector('#'+id)
+const send=action=>chrome.runtime.sendMessage({action})
+const origins=['http://*/*','https://*/*']
 async function setup(){
  const [tab]=await chrome.tabs.query({active:true,currentWindow:true})
- const u=new URL(tab.url)
- if(!(u.protocol==='https:'&&!u.port&&/^[a-z0-9.-]+$/.test(u.hostname))&&u.origin!=='http://127.0.0.1:8080')throw Error()
- const match=u.protocol+'//'+u.hostname+'/*'
- site.textContent=u.host
- const has=(await chrome.permissions.getAll()).origins.includes(match)
- const send=m=>chrome.tabs.sendMessage(tab.id,m,{frameId:0})
- const state=has?await send('status').catch(()=>null):null
- mode.textContent=has?(state?.ready?'Automatic checks active · Local pilot':'Automatic checks unavailable · Reload the page or renew permission'):'Permission required'
- document.querySelector('#numbers').textContent=state?state.total+' checked · '+state.alerts+' warnings · '+state.ignored+' dismissed as false alarms '+Object.entries(state.categories).map(([k,n])=>k+' '+n).join(' · '):'No active page session'
- toggle.disabled=false
- toggle.textContent=has?'Stop and revoke access':'Enable on this site'
- toggle.onclick=async()=>{
-  toggle.disabled=true
-  try{
-   if(has){
-    await send({stop:match}).catch(()=>{})
-    await chrome.permissions.remove({origins:[match]})
-   }else if(await chrome.permissions.request({origins:[match]})){
-    if(!await chrome.runtime.sendMessage({enable:tab.id,match}))throw Error()
-   }
-   setTimeout(()=>setup().catch(unsupported),350)
-  }catch{mode.textContent='Change failed · Review site permissions in Chrome'}
+ const s=await send('state')
+ if(!s)throw Error()
+ const u=new URL(tab.url||'about:blank')
+ const supported=['http:','https:'].includes(u.protocol)&&!['chromewebstore.google.com','chrome.google.com'].includes(u.hostname)
+ const on=s.granted&&s.enabled&&s.until<=Date.now()
+ const excluded=s.excluded.includes(u.hostname)
+ const page=m=>chrome.tabs.sendMessage(tab.id,m,{frameId:0})
+ const info=on&&supported&&!excluded?await page('status').catch(()=>null):null
+ $('mode').textContent=!s.granted?'Permission required':!on?'Global checks paused':!supported?'Unsupported page':excluded?'Website excluded':info?.ready?'Active · Local pilot':'Local check unavailable'
+ $('site').textContent=u.hostname||'Browser page'
+ $('toggle').textContent=on?'Turn off':s.granted?'Turn on':'Allow all sites'
+ $('toggle').disabled=false
+ $('consent').hidden=s.granted
+ $('exclude').disabled=!supported||!on
+ $('exclude').textContent=excluded?'Resume site':'Exclude site'
+ $('numbers').textContent=info?info.total+' checked   ·   '+info.alerts+' warnings':'No active checks here'
+ $('categories').textContent=info?[...Object.entries(info.categories).map(([k,n])=>k+' '+n), (info.duplicates||0)+' repeats'].join(' · '):'Counts reset on page reload'
+ const refresh=async task=>{
+  try{if(!await task)throw Error();setTimeout(()=>setup().catch(failed),500)}
+  catch{failed()}
  }
- document.querySelector('#zero').onclick=()=>send('reset').then(setup).catch(unsupported)
+ $('toggle').onclick=async()=>{
+   if(!on&&!s.granted&&!await chrome.permissions.request({origins}))return
+   await refresh(send(on?'off':'enable'))
+ }
+ $('exclude').onclick=()=>refresh(chrome.runtime.sendMessage({action:excluded?'include':'exclude',tab:tab.id,host:u.hostname}))
+ $('zero').onclick=()=>refresh(page('reset'))
 }
-function unsupported(){mode.textContent='Automatic checks unavailable on this page';toggle.disabled=true}
-setup().catch(unsupported)
+function failed(){$('mode').textContent='Protection status unavailable'}
+setup().catch(failed)

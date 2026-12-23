@@ -19,15 +19,32 @@ document.querySelector('#clear').addEventListener('click',()=>{
  theme.value='auto'
  theme.onchange()
 })
-async function hosts(){
- const box=document.querySelector('#hosts')
- box.replaceChildren()
- for(const match of (await chrome.permissions.getAll()).origins){
-  const button=document.createElement('button')
-  button.textContent='Revoke '+match
-  button.onclick=async()=>{await chrome.permissions.remove({origins:[match]});await hosts()}
-  box.append(button)
- }
- if(!box.childElementCount)box.textContent='No hosts approved'
+const result=document.querySelector('#result')
+async function controls(action='state',host){
+ try{
+  const s=await chrome.runtime.sendMessage({action,host})
+  if(!s)throw Error()
+  const active=s.enabled&&s.granted&&s.until<=Date.now()
+  result.textContent=!s.granted?'Permission required':active?'Global checks enabled · page support varies':'Protection paused'
+  const toggle=document.querySelector('#global')
+  toggle.textContent=active?'Turn off':'Enable global checks'
+  const origins=['http://*/*','https://*/*']
+  toggle.onclick=async()=>{
+    if(!active&&!s.granted&&!await chrome.permissions.request({origins}))return
+    controls(active?'off':'enable')
+  }
+  document.querySelector('#pause').onclick=()=>controls('pause')
+  document.querySelector('#revoke').onclick=async()=>{await chrome.permissions.remove({origins});controls('off')}
+  const box=document.querySelector('#hosts')
+  box.replaceChildren()
+  for(const h of s.excluded){
+    const b=document.createElement('button')
+    b.textContent='Resume '+h
+    b.onclick=()=>controls('include',h)
+    box.append(b)
+  }
+  if(!box.childElementCount)box.textContent='No exclusions'
+ }catch{result.textContent='Unavailable outside the extension'}
 }
-if(globalThis.chrome?.permissions){hosts();chrome.permissions.onRemoved.addListener(hosts);chrome.permissions.onAdded.addListener(hosts)}
+controls()
+addEventListener('focus',()=>controls())

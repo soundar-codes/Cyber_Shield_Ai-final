@@ -42,26 +42,26 @@ try:
                 p.wait_for_timeout(800)
             stage='grant' if cycle==1 else 'restart'
             if cycle==1:
-                print('Open Extensions → CyberShield AI → Enable on this site. Approve the loopback host and close the popup.',flush=True)
-            wait('Check this payment request',150 if cycle==1 else 12)
+                print('Open Extensions → CyberShield AI → Allow all sites. Approve only in this disposable profile and close the popup.',flush=True)
+            wait('CyberShield · Payment pressure',150 if cycle==1 else 12)
             results[stage]='PASS';results['installed']='PASS';save()
             stage='dynamic '+str(cycle)
             p.click('#risk')
-            wait('Possible credential theft')
+            wait('CyberShield · Credential theft')
             p.screenshot(path=out/f'otp-{cycle}.png')
             p.evaluate("history.pushState({},'', '/other');document.querySelector('#clear').click()")
             p.click('#fee')
-            wait('Possible recruitment scam')
+            wait('CyberShield · Recruitment fee')
             results[stage]='PASS';save()
             if cycle==2:
                 stage='revocation'
-                print('Open CyberShield → Stop and revoke access. Close popup.',flush=True)
+                print('Open CyberShield → Turn off. Close popup.',flush=True)
                 for i in range(600):
-                    if not visible('Possible recruitment scam'):break
+                    if not visible('CyberShield · Recruitment fee'):break
                     p.wait_for_timeout(200)
-                assert not visible('Possible recruitment scam')
+                assert not visible('CyberShield · Recruitment fee')
                 p.goto(url);p.wait_for_timeout(2800)
-                assert not visible('Check this payment request')
+                assert not visible('CyberShield · Payment pressure')
                 results[stage]='PASS'
             assert not unexpected
         finally:ctx.close()
