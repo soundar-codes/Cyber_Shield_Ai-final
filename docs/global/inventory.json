@@ -1,0 +1,21 @@
+{
+  "path": "quarantine/job_scam_training_dataset.csv",
+  "bytes": 20268,
+  "sha256": "152f4a819afee4523b1a0b3bfaea7755187ce77aaed9772ac25f5d67d7c87b92",
+  "source": "legacy, license and language unverified",
+  "decision": "QUARANTINED",
+  "reason": "No rights or provenance evidence. No active client dependency.",
+  "rows": 102,
+  "unique": 102,
+  "exact_duplicates": 0,
+  "near_pairs": 0,
+  "conflicts": 0,
+  "labels": {
+    "scam": 60,
+    "ham": 42
+  },
+  "approved": [],
+  "quarantined": 102,
+  "deleted": 0,
+  "bytes_saved": 0
+}
