@@ -425,7 +425,8 @@ function classify(h,text,links,linkPairs){
 }
 
 function visit(el,text,links=[],linkPairs=[]){
- const sig=links.length?text+'\0'+links.join('\0'):text
+ const normText=String(text||'').replace(/\s+/g,' ').trim()
+ const sig=links.length?normText+'\0'+links.join('\0'):normText
  let h=2166136261
  for(let i=0;i<sig.length;i++)h=Math.imul(h^sig.charCodeAt(i),16777619)
  if(seen.get(el)===h)return
@@ -441,7 +442,8 @@ function visit(el,text,links=[],linkPairs=[]){
  activePopupHashes.add(h)
  alerts++
  categories[a.family]=(categories[a.family]||0)+1
- const big=special&&highRisk.has(a.family)
+ const isHigh=highRisk.has(a.family)||a.indicators?.some(i=>['OTP / credential request','Advance-fee recruitment fraud','Known phishing database match','Brand impersonation domain'].includes(i))
+ const big=special&&isHigh
  if(big&&modal&&pending.length<8)pending.push([el,a,h,text])
  else show(el,a,big&&!modal,text)
 }

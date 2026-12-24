@@ -5,7 +5,7 @@ export function scanDocument(action,session,visit,onMutation){
  const key=auto?"__csAutomatic":"__csSession"
  const rules=new Map([
  ['web.whatsapp.com',['WhatsApp','[data-pre-plain-text] span.selectable-text, [data-id] span.selectable-text, span.selectable-text.copyable-text, #main [role="row"] span[dir="auto"]']],
- ['mail.google.com',['Gmail','[role="main"] .a3s > div, [role="main"] .a3s > p, [role="main"] .a3s:not(:has(> div, > p))']],
+ ['mail.google.com',['Gmail','[role="main"] .a3s']],
  ['www.instagram.com',['Instagram','[role="main"] [role="row"] span[dir="auto"]']],
  ['www.linkedin.com',['LinkedIn','.msg-s-event-listitem__body']],
  ['www.facebook.com',['Facebook','[data-ad-preview="message"] div[dir="auto"]']],
@@ -85,7 +85,10 @@ export function scanDocument(action,session,visit,onMutation){
  old.renew()
  if(!old.dirty)return []
  old.dirty=false
- const denied='[data-cs-alert],[data-cs-badge],[data-cs-pill],input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,pre,script,style,[data-private],[role="searchbox"],[role="combobox"],[data-sensitive],template,noscript'
+ const isGmailBody=location.hostname==='mail.google.com'
+ const denied=isGmailBody
+  ?'[data-cs-alert],[data-cs-badge],[data-cs-pill],input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,script,style,[data-private],[role="searchbox"],[role="combobox"],[data-sensitive],template,noscript'
+  :'[data-cs-alert],[data-cs-badge],[data-cs-pill],input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,pre,script,style,[data-private],[role="searchbox"],[role="combobox"],[data-sensitive],template,noscript'
  const results=[]
  const candidates=new Set()
  // Fast scoped selector discovery avoids TreeWalker starvation on large SPAs (e.g. WhatsApp Web sidebar).
@@ -94,7 +97,12 @@ export function scanDocument(action,session,visit,onMutation){
    const matched=scope.querySelectorAll(selector)
    for(let i=0;i<matched.length;i++){
      const n=matched[i]
-     if(old.seen.has(n)||(n.tagName==='SPAN'&&n.parentElement?.closest(selector)))continue
+     if(old.seen.has(n))continue
+     let dupAncestor=false
+     for(let p=n.parentElement;p;p=p.parentElement){
+       if(candidates.has(p)||old.seen.has(p)){dupAncestor=true;break}
+     }
+     if(dupAncestor)continue
      const b=n.getBoundingClientRect()
      if(b.width>0&&b.height>0&&b.bottom>-120&&b.top<innerHeight+120)candidates.add(n)
    }
@@ -116,28 +124,29 @@ export function scanDocument(action,session,visit,onMutation){
      old.rejections.invisible++;continue
    }
    const nodes=[],stack=[[el,0]]
-   let remaining=1024,budget=48,ok=true
+   let remaining=2048,budget=96,ok=true
    while(stack.length&&ok){
      const [node,depth]=stack.pop()
-     if(--budget<0||depth>8){ok=false;old.rejections.budget++;break}
+     if(--budget<0||depth>10){old.rejections.budget++;break}
      if(node.nodeType===1){
-       if(node!==el&&!node.matches('div,p,span,b,strong,i,em,u,s,small,mark,br,bdi,a,ul,ol,li,blockquote,font,img,wbr')){ok=false;break}
-       if(node.matches(denied)||node.isContentEditable||node.childNodes.length>budget||
+       if(node.matches(denied)||node.isContentEditable||
           node.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===false){ok=false;old.rejections.invisible++;break}
-       if(node.tagName==='BR'){nodes.push(null);continue}
+       if(node!==el&&!node.matches('div,p,span,b,strong,i,em,u,s,small,mark,br,bdi,a,ul,ol,li,blockquote,font,img,wbr,pre,table,tbody,thead,tr,td,th,h1,h2,h3,h4')){continue}
+       if(node!==el&&(node.tagName==='BR'||node.tagName==='P'||node.tagName==='DIV'||node.tagName==='TR')&&nodes.length&&nodes[nodes.length-1]!==null){nodes.push(null)}
        if(node.tagName==='IMG'){if(node.alt)nodes.push({data:node.alt});continue}
        for(let i=node.childNodes.length-1;i>=0;i--)stack.push([node.childNodes[i],depth+1])
      }else if(node.nodeType===3){
-       remaining-=node.length
-       if(remaining<0){ok=false;old.rejections.budget++;break}
-       if(node.data.trim()){
+       if(remaining<=0)continue
+       const slice=node.data.length>remaining?node.data.slice(0,remaining):node.data
+       remaining-=slice.length
+       if(slice.trim()){
          const r=document.createRange()
          r.selectNodeContents(node)
          const boxes=Array.from(r.getClientRects()).filter(b=>b.width>=1&&b.height>=4)
          if(!boxes.length){ok=false;old.rejections.invisible++;break}
        }
-       nodes.push(node)
-     }else{ok=false;break}
+       nodes.push({data:slice})
+     }
    }
    if(!ok||!nodes.length)continue
    old.seen.add(el)

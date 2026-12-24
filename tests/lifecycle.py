@@ -16,10 +16,10 @@ wa_html = (
 )
 gm_html = (
     '<style>body{font:16px system-ui;background:#f6f8fc;padding:32px}[role="main"]{background:#fff;padding:24px;border-radius:12px;max-width:720px}</style>'
-    '<div role="main"><h2>Gmail Inbox (Synthetic)</h2><div class="a3s">'
-    '<div class="gm-msg" style="padding:10px;margin:8px 0"><p>Pay a registration fee now to secure the job.</p></div>'
-    '<div class="gm-msg" style="padding:10px;margin:8px 0"><p>Pay a registration fee now to secure the job.</p></div>'
-    '</div></div>'
+    '<div role="main"><h2>Gmail Inbox (Synthetic)</h2>'
+    '<div class="a3s gm-msg" style="padding:10px;margin:8px 0"><p>Pay a registration fee now to secure the job.</p></div>'
+    '<div class="a3s gm-msg" style="padding:10px;margin:8px 0"><p>Pay a registration fee now to secure the job.</p></div>'
+    '</div>'
 )
 
 routes = {

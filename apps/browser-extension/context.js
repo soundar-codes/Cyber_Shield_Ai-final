@@ -70,43 +70,68 @@ export function extractUrls(raw){
  return [...out]
 }
 
+export function unwrapGmailUrl(rawUrl){
+ try{
+  const u=new URL(rawUrl)
+  if(u.hostname.toLowerCase()==='www.google.com'&&u.pathname==='/url'){
+   const q=u.searchParams.get('q')||u.searchParams.get('url')
+   if(q&&/^https?:\/\//i.test(q))return q
+  }
+ }catch{}
+ return rawUrl
+}
+
 export function inspectUrl(rawUrl,threatHashes=null){
+ const res=(risk,family,reason,codes=[],extra={})=>({risk,family,reason,databaseMatch:Boolean(extra.databaseMatch),reputation:extra.databaseMatch?'known_malicious':'unknown',matchedProvider:extra.matchedProvider??null,reasonCodes:codes})
  let u
- try{u=new URL(rawUrl)}catch{return {risk:'unknown',family:'unverified',reason:'Malformed URL.'}}
- if(!['http:','https:'].includes(u.protocol))return {risk:'unknown',family:'unverified',reason:'Non-HTTP URL.'}
+ try{u=new URL(unwrapGmailUrl(rawUrl))}catch{return res('unknown','unverified','Malformed URL.')}
+ if(!['http:','https:'].includes(u.protocol))return res('unknown','unverified','Non-HTTP URL.')
  const host=u.hostname.toLowerCase()
  const canonical=u.origin.toLowerCase()+u.pathname
  if(threatHashes){
   const has=h=>typeof threatHashes.has==='function'?threatHashes.has(h):Array.isArray(threatHashes)&&threatHashes.includes(h)
   if(has(sha256Hex(canonical))||has(sha256Hex(host))||has(sha256Hex(u.href)))
-   return {risk:'high',family:'link',reason:'This URL matches a known malicious address in the local threat database.'}
+   return res('high','link','This URL matches a known malicious address in the local threat database.',['database_match'],{databaseMatch:true,matchedProvider:'local_threat_db'})
  }
  if(u.username||u.password||/(^|\.)xn--/.test(host)||/[^\x00-\x7f]/.test(host))
-  return {risk:'high',family:'link',reason:'The address contains login details or internationalized/homograph characters. Check spelling independently.'}
+  return res('high','link','The address contains login details or internationalized/homograph characters. Check spelling independently.',['homograph_or_userinfo'])
  if(/\.(exe|scr|bat|apk|vbs|msi|jar)$/i.test(u.pathname))
-  return {risk:'high',family:'download',reason:'The link points to an installable file. Confirm its source before opening.'}
+  return res('high','download','The link points to an installable file. Confirm its source before opening.',['download'])
  if(/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)&&host!=='127.0.0.1'&&!host.startsWith('127.'))
-  return {risk:'suspicious',family:'link',reason:'The link uses a raw IP address instead of a verified domain name.'}
+  return res('suspicious','link','The link uses a raw IP address instead of a verified domain name.',['raw_ip'])
  const normL=normBrand(host.replace(/1/g,'l')),normI=normBrand(host)
  for(const [brand,official] of Object.entries(brands)){
   if((normL.includes(brand)||normI.includes(brand))&&!official.some(d=>host===d||host.endsWith('.'+d)))
-   return {risk:'high',family:'link',reason:`This domain may impersonate ${brand}. Navigate to the official site manually.`}
+   return res('high','link',`This domain may impersonate ${brand}. Navigate to the official site manually.`,['brand_impersonation'])
  }
  if(shorteners.has(host))
-  return {risk:'suspicious',family:'link',reason:'This shortened link hides the final destination. Verify before opening.'}
+  return res('suspicious','link','This shortened link hides the final destination. Verify before opening.',['shortener'])
  for(const k of ['redirect','url','next','target','dest','continue','goto','r']){
   const v=u.searchParams.get(k)
   if(v&&/^https?:\/\//i.test(v)){
    try{
     const target=new URL(v)
-    if(target.hostname.toLowerCase()!==host)
-     return {risk:'suspicious',family:'link',reason:`This URL redirects to an external site (${target.hostname}).`}
+    if(target.hostname.toLowerCase()!==host){
+     const codes=['redirect_param']
+     if(/%[0-9a-f]{2}/i.test(rawUrl))codes.push('encoded_redirect')
+     return res('suspicious','link',`This URL redirects to an external site (${target.hostname}).`,codes)
+    }
    }catch{}
   }
  }
  if((host.split('.').length>=4||/\.(tk|ml|ga|cf|gq|xyz|top|click|zip)$/i.test(host))&&/login|verify|secure|update|kyc|bank|wallet|signin|account/i.test(u.href))
-  return {risk:'suspicious',family:'link',reason:'Suspicious domain structure combined with account or verification keywords.'}
- return {risk:'unknown',family:'unverified',reason:'Not listed in local threat databases; absence does not guarantee safety.'}
+  return res('suspicious','link','Suspicious domain structure combined with account or verification keywords.',['suspicious_tld_path'])
+ return res('unknown','unverified','Not listed in local threat databases; absence does not guarantee safety.')
+}
+
+function parseVisibleHost(text){
+ const s=String(text||'').trim()
+ if(!s||/\s/.test(s))return null
+ try{
+  const u=new URL(/^https?:\/\//i.test(s)?s:`https://${s}`)
+  if(!u.hostname.includes('.'))return null
+  return u.hostname.toLowerCase().replace(/^www\./,'')
+ }catch{return null}
 }
 
 export function analyzeBehavior(raw,links=[],threatHashes=null,linkPairs=[]){
@@ -125,7 +150,7 @@ export function analyzeBehavior(raw,links=[],threatHashes=null,linkPairs=[]){
   add('Account suspension or coercion threat')
  if(/\b(?:won|winner|lottery|prize|reward|jackpot)\b/.test(t)&&/\b(?:claim|collect|unlock)\b/.test(t))
   add('Prize / lottery claim manipulation')
- if(/\b(?:sbi|hdfc|icici|rbi|income tax|customs|police|cyber cell|government|bank)\b/.test(t)&&/\b(?:verify|kyc|update|arrest|fine|blocked)\b/.test(t))
+ if(/\b(?:sbi|hdfc|icici|rbi|income tax|customs|police|cyber cell|government|bank|kyc)\b/.test(t)&&/\b(?:verify|kyc|update|arrest|fine|blocked)\b/.test(t))
   add('Bank / government impersonation')
  if(/\b(?:anydesk|teamviewer|remote access|quicksupport)\b/.test(t))
   add('Remote-access software request')
@@ -136,24 +161,25 @@ export function analyzeBehavior(raw,links=[],threatHashes=null,linkPairs=[]){
 
  for(const u of links){
   const v=inspectUrl(u,threatHashes)
-  if(v.reason.includes('threat database'))add('Known phishing database match')
-  else if(v.reason.includes('impersonate'))add('Brand impersonation domain')
-  else if(v.reason.includes('homograph')||v.reason.includes('internationalized'))add('Lookalike / homograph domain')
-  else if(v.reason.includes('shortened'))add('Shortened URL')
-  else if(v.reason.includes('redirects'))add('Suspicious redirect parameter')
-  else if(v.reason.includes('installable'))add('Suspicious executable/APK download')
-  else if(v.risk==='suspicious')add('Suspicious URL structure')
-  if(/%[0-9a-f]{2}/i.test(u)&&/(?:redirect|url|next|http)/i.test(u))add('Encoded destination URL')
+  if(v.databaseMatch===true)add('Known phishing database match')
+  for(const code of v.reasonCodes){
+   if(code==='brand_impersonation')add('Brand impersonation domain')
+   else if(code==='homograph_or_userinfo')add('Lookalike / homograph domain')
+   else if(code==='shortener')add('Shortened URL')
+   else if(code==='redirect_param')add('Suspicious redirect parameter')
+   else if(code==='encoded_redirect')add('Encoded destination URL')
+   else if(code==='download')add('Suspicious executable/APK download')
+   else if(code==='raw_ip'||code==='suspicious_tld_path')add('Suspicious URL structure')
+  }
  }
  for(const pair of linkPairs){
-  const visible=(pair.text||'').trim().toLowerCase()
-  const m=visible.match(/\b([a-z0-9-]+\.[a-z]{2,})\b/)
-  if(m){
-   try{
-    const hrefHost=new URL(pair.href).hostname.toLowerCase()
-    if(hrefHost!==m[1]&&!hrefHost.endsWith('.'+m[1]))add('Deceptive hyperlink text')
-   }catch{}
-  }
+  const visHost=parseVisibleHost(pair.text)
+  if(!visHost)continue
+  try{
+   const actHost=new URL(unwrapGmailUrl(pair.href)).hostname.toLowerCase().replace(/^www\./,'')
+   if(actHost!==visHost&&!actHost.endsWith('.'+visHost)&&!visHost.endsWith('.'+actHost))
+    add('Deceptive hyperlink text')
+  }catch{}
  }
  return out
 }
