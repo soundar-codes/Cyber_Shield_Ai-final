@@ -5,7 +5,7 @@ export function scanDocument(action,session,visit,onMutation){
  const key=auto?"__csAutomatic":"__csSession"
  const rules=new Map([
  ['web.whatsapp.com',['WhatsApp','[data-pre-plain-text] span.selectable-text, [data-id] span.selectable-text, span.selectable-text.copyable-text, #main [role="row"] span[dir="auto"]']],
- ['mail.google.com',['Gmail','[role="main"] .a3s div']],
+ ['mail.google.com',['Gmail','[role="main"] .a3s > div, [role="main"] .a3s > p, [role="main"] .a3s:not(:has(> div, > p))']],
  ['www.instagram.com',['Instagram','[role="main"] [role="row"] span[dir="auto"]']],
  ['www.linkedin.com',['LinkedIn','.msg-s-event-listitem__body']],
  ['www.facebook.com',['Facebook','[data-ad-preview="message"] div[dir="auto"]']],
@@ -33,13 +33,14 @@ export function scanDocument(action,session,visit,onMutation){
    old?.stop()
    const state={site,walker:null,session,dirty:true,seen:new WeakSet(),entry:globalThis.navigation?.currentEntry?.key,observerConnected:false,lastCandidates:0,lastExtracted:0,lastUrls:0,rejections:{denied:0,invisible:0,budget:0,empty:0}}
    const isCs=n=>n?.nodeType===1&&(n.hasAttribute?.('data-cs-alert')||n.hasAttribute?.('data-cs-badge')||n.hasAttribute?.('data-cs-pill')||n.closest?.('[data-cs-alert],[data-cs-badge],[data-cs-pill]'))
+   const isInput=n=>{const el=n?.nodeType===3?n.parentElement:n;return Boolean(el?.closest?.('input,textarea,select,option,form,[contenteditable],[role="textbox"],[role="searchbox"],[role="combobox"]'))}
    const observer=new MutationObserver(changes=>{
      let relevant=false
      for(const m of changes){
-       if(isCs(m.target))continue
+       if(isCs(m.target)||isInput(m.target))continue
        if(m.type==='childList'){
          const nodes=[...m.addedNodes,...m.removedNodes]
-         if(nodes.length&&nodes.every(isCs))continue
+         if(nodes.length&&nodes.every(n=>isCs(n)||isInput(n)))continue
          if(m.removedNodes.length>4)state.seen=new WeakSet()
        }
        relevant=true
@@ -85,7 +86,6 @@ export function scanDocument(action,session,visit,onMutation){
  if(!old.dirty)return []
  old.dirty=false
  const denied='[data-cs-alert],[data-cs-badge],[data-cs-pill],input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,pre,script,style,[data-private],[role="searchbox"],[role="combobox"],[data-sensitive],template,noscript'
- if(document.activeElement?.closest('input,textarea,select,option,form,[contenteditable],[role="textbox"],[role="searchbox"],[role="combobox"]')) {old.dirty=true;return []}
  const results=[]
  const candidates=new Set()
  // Fast scoped selector discovery avoids TreeWalker starvation on large SPAs (e.g. WhatsApp Web sidebar).
