@@ -16,6 +16,8 @@ def check(log):
 def run(pw,root,profile,granted,offline,broken):
     events=[]
     def route(r):
+        if r.request.url.startswith('chrome-extension://'):
+            return r.continue_()
         if r.request.url==origin and r.request.method=='GET' and r.request.is_navigation_request():
             check(str(r.request.all_headers()))
             return r.fulfill(content_type='text/html',headers={'Cache-Control':'no-store'},body='<article><p style="height:60px;line-height:40px">'+probe+'</p></article>')
@@ -70,8 +72,11 @@ def run(pw,root,profile,granted,offline,broken):
             assert popup.evaluate("""async()=>{const [t]=await chrome.tabs.query({active:true,currentWindow:true});return (await chrome.tabs.sendMessage(t.id,'status')).alerts}""")==1
         web.evaluate("()=>{const r=document.createRange(); r.selectNodeContents(document.querySelector('p').firstChild);getSelection().addRange(r)}")
         ctx.set_offline(offline)
+        if not popup.locator('details').evaluate('el => el.open'): popup.click('details summary')
         popup.evaluate("async()=>await document.querySelector('#scan').onclick()")
-        assert popup.inner_text('#status')==('Review carefully' if granted and not broken else 'Check unavailable')
+        expected_status='Review carefully' if granted and not broken else 'Check unavailable'
+        actual_status=popup.inner_text('#status')
+        assert actual_status==expected_status, f'grant={granted} offline={offline} broken={broken}: got {actual_status!r} ({popup.inner_text("#reason")!r}), expected {expected_status!r}'
         if granted and not broken:
             # An inactive extension tab is not a side panel. Exercise the actual injected reader separately.
             count=panel.evaluate("""async()=>{

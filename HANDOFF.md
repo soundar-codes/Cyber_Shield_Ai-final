@@ -5,59 +5,51 @@
 
 ## Completed Work
 
-1. **Firebase Project Investigation (`cyber-shield-2026` vs `cybershield-88323`)**
-   - Verified `.firebaserc` sets `"default": "cybershield-88323"` (updated from `cyber-shield-2026` in commit `41d6d14`).
-   - Confirmed `cyber-shield-2026` does not appear in any current repository file.
-   - Verified `legacy/v3/*` files reference `cybershield-88323`, `firestore.rules` denies all reads/writes (`allow read, write: if false;`), and `public/index.html` is a development-only placeholder.
-   - `firebase` CLI is not installed on this host; no Firebase project, billing, service account, or production data was modified.
+1. **Phase 1 — Firebase Resolution (`cyber-shield-2026` vs `cybershield-88323`)**
+   - Investigated commit `41d6d14` ("Fix feedback dataset actions"), which switched `.firebaserc` from `cyber-shield-2026` to `cybershield-88323`.
+   - Verified the active MV3 extension (`apps/browser-extension/` with `connect-src 'none'`) and read-only admin dashboard (`apps/admin-dashboard/`) have no runtime dependency on Firebase.
+   - Restored `.firebaserc` `"default"` to `"cyber-shield-2026"` (the project the owner has access to) while keeping `firestore.rules` (`allow read, write: if false;`) and `public/index.html` (development-only placeholder) locked down.
+   - Checked `gcloud auth list` / `gcloud projects list`: `gcloud` is installed (`/snap/bin/gcloud`) but has no authenticated account (`No credentialed accounts.`).
 
-2. **Extension Bundle & Pilot Model Sync**
-   - Preserved existing local changes in `apps/browser-extension/model.js` and `tests/golden.json` (1e-16 ULP float differences produced by `ml/pilot.py` under `.venv` Python 3.14.4).
-   - Rebuilt `apps/browser-extension/auto.js` via `tests/build_auto.py` so `tests/build_auto.py --check` matches `model.js`.
-   - Committed in `c0f48ff`.
+2. **Phase 2 — Extension Bundle, Pilot Model & Installed Extension Harness**
+   - Preserved local changes in `apps/browser-extension/model.js` and `tests/golden.json` (1e-16 ULP float differences from `ml/pilot.py` under `.venv` Python 3.14.4), rebuilt `apps/browser-extension/auto.js`, and committed in `c0f48ff`.
+   - Updated `tests/check.sh` to resolve `PYTHON` (`.venv/bin/python` or `python3` fallback) and use `sys.executable` for `security/release.py` (`c0f48ff`, `d4316f9`).
+   - Fixed two bugs in `tests/installed.py`:
+     - Allowed local `chrome-extension://` subresources in Playwright `ctx.route('**/*', route)` (Playwright 1.62 intercepts extension module/CSS fetches).
+     - Opened the collapsed `<details>` element in `popup.html` before invoking `#scan` and reading `#status`.
+   - Verified real extension installation and execution in sandboxed Brave (`/usr/bin/brave-browser-stable`): `chrome://extensions/` lookup, `dashboard.html` sample check (`SAFE` -> `SUSPICIOUS`), `popup.html` `<details>` + `#scan` check, `chrome.scripting` denial when `grant=False`, and profile canary scan all ran without crashing. (Brave's own background `brave.com` requests still trip `installed.py`'s strict netlog check.)
 
-3. **Test Runner Compatibility (`tests/check.sh`)**
-   - Updated `tests/check.sh` to resolve `PYTHON` (`.venv/bin/python` or `python3` fallback when `python` is absent from `PATH`) and use `sys.executable` when invoking `security/release.py`.
-   - `npm test` now runs cleanly without requiring manual `PATH` overrides.
+3. **Phase 3 — Live Admin Dashboard & Synthetic Demo Verification**
+   - Verified live `npm run admin` (`http://127.0.0.1:8765/`) and `npm run demo` (`http://127.0.0.1:8080/`) in sandboxed `/usr/bin/google-chrome` via Playwright:
+     - `/overview` returned HTTP 200 JSON (`extension: 0.7.0`, `android: 0.6-lab`), rendered in the DOM, and passed desktop (`1280x800`) and mobile (`375x812`) responsive overflow checks (`scrollWidth <= innerWidth`).
+     - `demo/index.html` interactive controls (`#risk`, `#fee`, `#safe`, `#clear`) updated the message list as expected.
+     - Only a default browser `/favicon.ico` 404 occurred; zero page errors or failed app requests.
+
+4. **Phase 4 — Android Verification**
+   - `tests/android.py` (source guards) and `tests/AudioTest.java` (`javac --release 17`) both **PASS** (`PCM energy, consent stop, truncation and size checks passed`).
+   - `apps/android/` has no `gradlew` wrapper; full Gradle build (`:app:testDebugUnitTest :app:lintDebug :app:assembleDebug`) requires `openjdk-17-jdk` (system `apt`), Gradle 8.11.1, and Android SDK `platforms;android-35` / `build-tools;35.0.0`.
+
+5. **Phase 5 — Release Readiness (`docs/RELEASE_CHECKLIST.md`)**
+   - Reviewed all 6 open checklist groups. `security/release.py` remains intentionally **BLOCKED** (no items checked off without independent evidence).
 
 ## Changed Files
 
-- `apps/browser-extension/model.js` (committed in `c0f48ff`)
-- `apps/browser-extension/auto.js` (committed in `c0f48ff`)
-- `tests/golden.json` (committed in `c0f48ff`)
-- `tests/check.sh` (updated in `c0f48ff` and follow-up commit)
-- `HANDOFF.md` (this file)
+- `.firebaserc` (restored `"default": "cyber-shield-2026"`)
+- `tests/installed.py` (allow `chrome-extension://` subresources in `route()`, open `<details>` in `popup.html`)
+- `apps/browser-extension/model.js`, `apps/browser-extension/auto.js`, `tests/golden.json`, `tests/check.sh` (committed in `c0f48ff`, `d4316f9`)
+- `HANDOFF.md` (updated)
 
 ## Test Results
 
-All commands below were executed after the latest edits:
-
-- `npm test` (`bash tests/check.sh`): **PASS** (exit 0; prints expected `BLOCKED: 6 open checklist groups. Verified release attestations unavailable.` from `security/release.py`)
-- `datasets` (`inventory_check.py`, `intake.py`, `data_gate.py`): **PASS** (3/3)
-- `security` (`worker.mjs`, `updates.mjs`, `legacy.mjs`): **PASS** (3/3)
-- `performance` (`local.mjs`): **PASS** (1/1)
-- `ai` (`english.mjs`, `hard-negatives.mjs`, `url.mjs`): **PASS** (3/3)
-- `tests/android.py` (source guards): **PASS** (1/1)
-- `browser` with `SHELL_CHROME=/usr/bin/google-chrome CHROMIUM=/usr/bin/google-chrome` (`renderer.py`, `dashboard.py`, `sites.py`, `panel.py`, `adapters.py`, `grid.py`, `popup_flow.py`, `screens.py`): **PASS** (8/8)
-- `warnings` with `SHELL_CHROME=/usr/bin/google-chrome` (`automatic.py`, `alerts.py`): **PASS** (2/2)
-- `feedback` with `SHELL_CHROME=/usr/bin/google-chrome` (`feedback.py`): **PASS** (1/1)
-- `admin` with `SHELL_CHROME=/usr/bin/google-chrome` (`admin_ui.py`, `admin.mjs`, `identity.mjs`, `approval.py`): **PASS** (4/4)
+- `npm test` (`bash tests/check.sh`): **PASS** (exit 0; prints expected `BLOCKED: 6 open checklist groups` from `security/release.py`)
+- `datasets`, `security`, `performance`, `ai`, `tests/android.py`, `AudioTest.java`: **PASS**
+- `browser` (8/8), `warnings` (2/2), `feedback` (1/1), `admin` (4/4) with `SHELL_CHROME=/usr/bin/google-chrome CHROMIUM=/usr/bin/google-chrome`: **PASS**
 - `npm audit --omit=dev`: **PASS** (0 vulnerabilities)
+- `tests/installed.py` with `CHROMIUM=/usr/bin/brave-browser-stable`: **PARTIAL / BLOCKED at netlog** (extension loads and runs; fails on Brave's own background `brave.com` network destinations in `network.json`)
 
-## Blockers
+## External Blockers Requiring User / Environment Action
 
-- **Playwright Chromium sandbox & installed extension tests (`tests/installed.py`, `tests/ubuntu-browser.sh`):**
-  - Playwright's `chromium_headless_shell-1260` fails on this host with `No usable sandbox!` (Ubuntu AppArmor userns restriction).
-  - Branded `/usr/bin/google-chrome` (159.0.8154.58) passes all 12 mocked/renderer browser tests when passed via `SHELL_CHROME` / `CHROMIUM`, but ignores `--load-extension`, so `tests/installed.py` and `privacy` (`CS_OFFLINE_VM=1 bash tests/ubuntu-browser.sh`) remain **BLOCKED** on this host.
-- **Live Chrome DevTools MCP verification (`127.0.0.1:8080`, `127.0.0.1:8765`):**
-  - **BLOCKED** because Chrome remote debugging (`DevToolsActivePort`) is not enabled on the desktop Chrome profile.
-- **Android Gradle build (`:app:testDebugUnitTest :app:lintDebug :app:assembleDebug`):**
-  - **BLOCKED** because `gradle` and the Android SDK are not installed on this host.
-- **Production release (`security/release.py`):**
-  - **BLOCKED** by 6 open checklist groups in `docs/RELEASE_CHECKLIST.md`.
-
-## Pending Tasks & Next Recommended Action
-
-1. **Isolated Ubuntu VM verification:** Run `CS_OFFLINE_VM=1 bash tests/ubuntu-browser.sh` and `CS_OFFLINE_VM=1 npm run watch` in a clean offline Ubuntu VM with working Chromium userns sandboxing to verify installed extension loading, real toolbar permission grants, and canary-free netlog capture.
-2. **Android Gradle & emulator verification:** Install Gradle 8.11.1 and Android SDK (per `docs/UBUNTU.md`) to run `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug` and test on an Android emulator/device with synthetic audio only.
-3. **Release checklist:** Complete the 6 independent sign-off gates in `docs/RELEASE_CHECKLIST.md` before any production deployment or Firebase Hosting publish to `cybershield-88323`.
+1. **Google Cloud / Firebase authentication:** Run `gcloud auth login` (and `firebase login` if deploying) to authorize `cyber-shield-2026` if Firebase Hosting/Firestore deployment is desired.
+2. **Installed-extension & privacy netlog suite (`CS_OFFLINE_VM=1 bash tests/ubuntu-browser.sh`):** Requires an isolated Ubuntu VM with working Chromium userns sandboxing (or an AppArmor profile for Playwright's Chrome for Testing binary) so Chromium runs without third-party Brave background traffic.
+3. **Android Gradle & emulator build:** Requires `sudo apt-get install -y openjdk-17-jdk` plus Gradle 8.11.1 and Android SDK (`platforms;android-35`, `build-tools;35.0.0`) per `docs/UBUNTU.md`.
+4. **Release checklist gates (`docs/RELEASE_CHECKLIST.md`):** Independent holdout model accuracy (>=95% precision/recall, <2% FPR, >=0.93 macro F1), full canary netlog, production IdP/MFA, and owner/reviewer sign-off remain open.
