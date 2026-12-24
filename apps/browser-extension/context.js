@@ -158,6 +158,17 @@ export function analyzeBehavior(raw,links=[],threatHashes=null,linkPairs=[]){
   add('Guaranteed-return investment claim')
  if(/\b(?:in secret|do not tell|bypass|skip verification)\b/.test(t))
   add('Secrecy / verification-bypass request')
+ const wfhEarn=/\b(?:earn|income|salary|make)\b.{0,24}(?:₹|rs\.?|inr|\$)\s*\d[\d,]*(?:\s*(?:\/|\bper\b)\s*(?:day|daily|week|hour))|\b(?:work[- ]from[- ]home|part[- ]time job|no experience required)\b/i.test(t)
+ const hasShort=links.some(u=>inspectUrl(u,threatHashes).reasonCodes?.includes('shortener'))
+ const claimedBrand=/\b(?:flipkart|amazon|google|microsoft|sbi|hdfc|icici|paypal|paytm|phonepe|airtel|whatsapp|apple)\b/i.test(t)
+ const isForwarded=/forwarded message/i.test(t)
+ const senderMismatch=!isForwarded&&/\bfrom\s*:\s*[^@\n]+@(?:gmail|yahoo|outlook|hotmail|protonmail)\./i.test(t)
+ if(wfhEarn&&(hasShort||claimedBrand||/\bregister|apply now|join now\b/i.test(t)))
+  add('Work-from-home / daily earnings lure')
+ if(claimedBrand&&(hasShort||senderMismatch))
+  add('Potential brand impersonation (unverified sender/link)')
+ if(wfhEarn&&hasShort)
+  add('Suspicious recruitment / registration lure')
 
  for(const u of links){
   const v=inspectUrl(u,threatHashes)

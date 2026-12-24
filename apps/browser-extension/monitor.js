@@ -36,7 +36,7 @@ function icon(kind){
  s.append(p1,p2)
  return s
 }
-let closed=false,timer=null,flushTimer=null,flushScheduled=false,ready=false,reconnecting=false,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false,threatHashes=null,threatState='Offline · Local rules',pageThreat=null,leaseOkUntil=0,flushing=false,lastActiveCount=0,lastScanMs=0,lastScanAt=0,runtimeErrors=0
+let closed=false,timer=null,flushTimer=null,flushScheduled=false,ready=false,reconnecting=false,gmailRetry=0,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false,threatHashes=null,threatState='Offline · Local rules',pageThreat=null,leaseOkUntil=0,flushing=false,lastActiveCount=0,lastScanMs=0,lastScanAt=0,runtimeErrors=0
 const scanLatencies=[]
 let badge=null,badgeCard=null,badgeDot=null,badgeTitle=null,badgeMeta=null,badgeScanned=null,badgeActive=null,badgeScam=null,badgeSusp=null,badgeLink=null,badgeLast=null,badgeList=null,badgeHost=null,badgeMode=null,badgeIcon=null
 const categories={},classified=new Map(),instances=new Map(),activePopupHashes=new Set(),convAutoPopups=new Map(),cards=new Map(),closingBoxes=new Set(),pending=[]
@@ -533,6 +533,9 @@ function visit(el,text,links=[],linkPairs=[]){
  const sig=links.length?normText+'\0'+links.join('\0'):normText
  let h=2166136261
  for(let i=0;i<sig.length;i++)h=Math.imul(h^sig.charCodeAt(i),16777619)
+ for(const [otherEl] of instances){
+  if(otherEl!==el&&(otherEl.contains(el)||el.contains(otherEl)))return
+ }
  let alreadyCounted=false
  if(seen.get(el)===h){
   const cur=instances.get(el)
@@ -568,7 +571,7 @@ function visit(el,text,links=[],linkPairs=[]){
  if(special&&convState[tier])return
  convState[tier]=true
  convAutoPopups.set(convId,convState)
- const big=special&&isHigh
+ const big=special
  if(big&&modal&&pending.length<8)pending.push([el,a,h,text])
  else show(el,a,big&&!modal,text)
 }
@@ -760,6 +763,8 @@ function stop(){
  removeEventListener('focus',onFocus)
  removeEventListener('pageshow',onPageShow)
  removeEventListener('pagehide',onPageHide)
+ removeEventListener('hashchange',recoverAndFlush)
+ removeEventListener('popstate',recoverAndFlush)
  try{api.onMessage.removeListener(message)}catch{}
  delete globalThis.__shieldMonitor
 }
@@ -828,7 +833,11 @@ async function flush(){
     }
    }
    const t0=performance.now()
-   const batch=scanDocument('read',session,visit,scheduleFlush)
+   let batch=scanDocument('read',session,visit,scheduleFlush)
+   if(batch===null){
+    scanDocument('start',session,visit,scheduleFlush)
+    batch=scanDocument('read',session,visit,scheduleFlush)
+   }
    lastScanMs=performance.now()-t0
    lastScanAt=Date.now()
    if(scanLatencies.length>=64)scanLatencies.shift()
@@ -836,6 +845,12 @@ async function flush(){
    updateBadge()
    next()
    if(batch?.length===12||globalThis.__csAutomatic?.dirty)scheduleFlush()
+   else if(location.origin==='https://mail.google.com'&&/#[^/]+\/[^/]+/.test(location.hash)&&!document.querySelector('[role="main"] .a3s')&&gmailRetry<3){
+    gmailRetry++
+    setTimeout(()=>recoverAndFlush(),160*gmailRetry)
+   }else{
+    gmailRetry=0
+   }
   }
  }catch{runtimeErrors++;reconnecting=false;stop()}
  finally{flushing=false}
@@ -866,6 +881,8 @@ api.onMessage.addListener(message)
 addEventListener('pagehide',onPageHide)
 addEventListener('pageshow',onPageShow)
 addEventListener('focus',onFocus)
+addEventListener('hashchange',recoverAndFlush)
+addEventListener('popstate',recoverAndFlush)
 document.addEventListener('visibilitychange',onVisible)
 addEventListener('keydown',escape,true)
 document.addEventListener('click',onLinkClick,true)

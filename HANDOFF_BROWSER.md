@@ -111,3 +111,14 @@
   - Persistent top-right widget displays accurate states (`RECONNECTING`, `THREATS DETECTED`, `ACTIVATED`, `NO SCANNABLE CONTENT`), high-risk/suspicious/link counts, last scan timestamp, and clickable threat items.
 - **Regression Suite (`tests/tab_recovery.py`, Tests A–L in installed Brave):**
   - `testsAtoL: "PASS"`, `initialDetectMs: 262.2 ms`, `maxTabRecoveryMs: 42.5 ms` across 20 consecutive tab switches, `pillsOn22Threats: 22` with `<= 2` automatic popups, plus verified manual pill reopening, conversation switching, active link interception after popup limit, and video evidence.
+
+## 9. Gmail SPA Navigation, Duplicate Border Fix & Flipkart Recruitment Context
+
+- **Root Causes Fixed (`apps/browser-extension/adapters.js`, `monitor.js`):**
+  - Gmail's `.ii.gt` wraps `.a3s`, so `[role="main"] .a3s, [role="main"] .ii.gt` previously caused parent + child containers to both highlight (`duplicate borders`, `duplicate pills`, `2 active threats`). Scoped Gmail selector to `[role="main"] .a3s, [role="main"] .ii.gt:not(:has(.a3s))` and added ancestor/descendant guards in both `adapters.js` and `monitor.js`.
+  - Fixed SPA navigation lifecycle: `nav()` no longer permanently disconnects without rescanning, `flush()` immediately restarts `scanDocument('start', ...)` if `read` returns `null` on `navigation.currentEntry` change, `hashchange`/`popstate` trigger `recoverAndFlush()`, and bounded async Gmail retries (`160ms * retry`, up to 3x) catch delayed `.a3s` rendering.
+  - Restored compact bottom-right floating panel (`big = special`) for all Gmail/WhatsApp warnings (removing the oversized inline horizontal panel on non-high-risk links).
+- **Contextual Behavior Analysis (`apps/browser-extension/context.js`, `detect.js`):**
+  - Combined daily earnings / WFH / no-experience lures with claimed brands and shortened URLs / non-official sender domains (distinguishing `Forwarded message` headers) to surface `Work-from-home / daily earnings lure`, `Potential brand impersonation (unverified sender/link)`, `Suspicious recruitment / registration lure`, and `Shortened URL`.
+- **20-Email Gmail SPA Acceptance (`tests/gmail_spa.py` in installed Brave):**
+  - `gmail20SpaEmails: "PASS"` across 20 consecutive inbox/search/sent/spam/forwarded/plain-text/HTML emails without `page.reload()`, with `#search` focused and private drafts excluded; `maxDetectionMsIncluding90msAsyncRender: 133.0 ms`, `p95DetectionMsIncluding90msAsyncRender: 110.1 ms`, `duplicatePillsObserved: 0`.

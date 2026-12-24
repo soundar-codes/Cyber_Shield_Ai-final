@@ -421,6 +421,17 @@ function analyzeBehavior(raw,links=[],threatHashes=null,linkPairs=[]){
   add('Guaranteed-return investment claim')
  if(/\b(?:in secret|do not tell|bypass|skip verification)\b/.test(t))
   add('Secrecy / verification-bypass request')
+ const wfhEarn=/\b(?:earn|income|salary|make)\b.{0,24}(?:₹|rs\.?|inr|\$)\s*\d[\d,]*(?:\s*(?:\/|\bper\b)\s*(?:day|daily|week|hour))|\b(?:work[- ]from[- ]home|part[- ]time job|no experience required)\b/i.test(t)
+ const hasShort=links.some(u=>inspectUrl(u,threatHashes).reasonCodes?.includes('shortener'))
+ const claimedBrand=/\b(?:flipkart|amazon|google|microsoft|sbi|hdfc|icici|paypal|paytm|phonepe|airtel|whatsapp|apple)\b/i.test(t)
+ const isForwarded=/forwarded message/i.test(t)
+ const senderMismatch=!isForwarded&&/\bfrom\s*:\s*[^@\n]+@(?:gmail|yahoo|outlook|hotmail|protonmail)\./i.test(t)
+ if(wfhEarn&&(hasShort||claimedBrand||/\bregister|apply now|join now\b/i.test(t)))
+  add('Work-from-home / daily earnings lure')
+ if(claimedBrand&&(hasShort||senderMismatch))
+  add('Potential brand impersonation (unverified sender/link)')
+ if(wfhEarn&&hasShort)
+  add('Suspicious recruitment / registration lure')
 
  for(const u of links){
   const v=inspectUrl(u,threatHashes)
@@ -633,6 +644,9 @@ function review(raw, data=model, opts={}) {
     if(requestsCode(text)) return w('credentials','Someone appears to be asking for a private code. Verify independently and never share the code.')
     if (/\bverify now\b.*\b(?:bit\.ly|tinyurl\.com)\//.test(text))
       return w('link','An urgent verification request uses a shortened address. Use the official app.')
+    if(indicators.includes('Suspicious recruitment / registration lure')||
+       (indicators.includes('Work-from-home / daily earnings lure')&&indicators.includes('Shortened URL')))
+      return w('recruitment','A work-from-home or daily earnings offer uses a shortened registration link. Verify the employer through its official careers portal.')
     if (/\b(?:won|winner)\b.*\b(?:reward|prize)\b.*\bclaim\b/.test(text))
       return w('reward','An unexpected prize includes a claim request. Check the offer independently.')
     if(indicators.includes('Deceptive hyperlink text'))
@@ -721,7 +735,7 @@ function scanDocument(action,session,visit,onMutation){
  const key=auto?"__csAutomatic":"__csSession"
  const rules=new Map([
  ['web.whatsapp.com',['WhatsApp','[data-pre-plain-text] span.selectable-text, [data-id] span.selectable-text, span.selectable-text.copyable-text, #main [role="row"] span[dir="auto"]']],
- ['mail.google.com',['Gmail','[role="main"] .a3s, [role="main"] .ii.gt']],
+ ['mail.google.com',['Gmail','[role="main"] .a3s, [role="main"] .ii.gt:not(:has(.a3s))']],
  ['www.instagram.com',['Instagram','[role="main"] [role="row"] span[dir="auto"]']],
  ['www.linkedin.com',['LinkedIn','.msg-s-event-listitem__body']],
  ['www.facebook.com',['Facebook','[data-ad-preview="message"] div[dir="auto"]']],
@@ -788,7 +802,7 @@ function scanDocument(action,session,visit,onMutation){
    state.observerConnected=true
    addEventListener('scroll',refresh,true)
    addEventListener('pagehide',state.stop,{once:true})
-   const nav=()=>{state.stop();onMutation?.()}
+   const nav=()=>{state.dirty=true;state.seen=new WeakSet();state.entry=globalThis.navigation?.currentEntry?.key;state.stop();onMutation?.()}
    addEventListener('popstate',nav)
    addEventListener('hashchange',nav)
    globalThis.navigation?.addEventListener('currententrychange',nav,{once:true})
@@ -817,6 +831,9 @@ function scanDocument(action,session,visit,onMutation){
      let dupAncestor=false
      for(let p=n.parentElement;p;p=p.parentElement){
        if(candidates.has(p)||old.seen.has(p)){dupAncestor=true;break}
+     }
+     if(!dupAncestor&&isGmailBody){
+       for(const c of candidates){if(n.contains(c)||c.contains(n)){dupAncestor=true;break}}
      }
      if(dupAncestor)continue
      const b=n.getBoundingClientRect()
@@ -918,7 +935,7 @@ function icon(kind){
  s.append(p1,p2)
  return s
 }
-let closed=false,timer=null,flushTimer=null,flushScheduled=false,ready=false,reconnecting=false,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false,threatHashes=null,threatState='Offline · Local rules',pageThreat=null,leaseOkUntil=0,flushing=false,lastActiveCount=0,lastScanMs=0,lastScanAt=0,runtimeErrors=0
+let closed=false,timer=null,flushTimer=null,flushScheduled=false,ready=false,reconnecting=false,gmailRetry=0,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false,threatHashes=null,threatState='Offline · Local rules',pageThreat=null,leaseOkUntil=0,flushing=false,lastActiveCount=0,lastScanMs=0,lastScanAt=0,runtimeErrors=0
 const scanLatencies=[]
 let badge=null,badgeCard=null,badgeDot=null,badgeTitle=null,badgeMeta=null,badgeScanned=null,badgeActive=null,badgeScam=null,badgeSusp=null,badgeLink=null,badgeLast=null,badgeList=null,badgeHost=null,badgeMode=null,badgeIcon=null
 const categories={},classified=new Map(),instances=new Map(),activePopupHashes=new Set(),convAutoPopups=new Map(),cards=new Map(),closingBoxes=new Set(),pending=[]
@@ -1415,6 +1432,9 @@ function visit(el,text,links=[],linkPairs=[]){
  const sig=links.length?normText+'\0'+links.join('\0'):normText
  let h=2166136261
  for(let i=0;i<sig.length;i++)h=Math.imul(h^sig.charCodeAt(i),16777619)
+ for(const [otherEl] of instances){
+  if(otherEl!==el&&(otherEl.contains(el)||el.contains(otherEl)))return
+ }
  let alreadyCounted=false
  if(seen.get(el)===h){
   const cur=instances.get(el)
@@ -1450,7 +1470,7 @@ function visit(el,text,links=[],linkPairs=[]){
  if(special&&convState[tier])return
  convState[tier]=true
  convAutoPopups.set(convId,convState)
- const big=special&&isHigh
+ const big=special
  if(big&&modal&&pending.length<8)pending.push([el,a,h,text])
  else show(el,a,big&&!modal,text)
 }
@@ -1642,6 +1662,8 @@ function stop(){
  removeEventListener('focus',onFocus)
  removeEventListener('pageshow',onPageShow)
  removeEventListener('pagehide',onPageHide)
+ removeEventListener('hashchange',recoverAndFlush)
+ removeEventListener('popstate',recoverAndFlush)
  try{api.onMessage.removeListener(message)}catch{}
  delete globalThis.__shieldMonitor
 }
@@ -1710,7 +1732,11 @@ async function flush(){
     }
    }
    const t0=performance.now()
-   const batch=scanDocument('read',session,visit,scheduleFlush)
+   let batch=scanDocument('read',session,visit,scheduleFlush)
+   if(batch===null){
+    scanDocument('start',session,visit,scheduleFlush)
+    batch=scanDocument('read',session,visit,scheduleFlush)
+   }
    lastScanMs=performance.now()-t0
    lastScanAt=Date.now()
    if(scanLatencies.length>=64)scanLatencies.shift()
@@ -1718,6 +1744,12 @@ async function flush(){
    updateBadge()
    next()
    if(batch?.length===12||globalThis.__csAutomatic?.dirty)scheduleFlush()
+   else if(location.origin==='https://mail.google.com'&&/#[^/]+\/[^/]+/.test(location.hash)&&!document.querySelector('[role="main"] .a3s')&&gmailRetry<3){
+    gmailRetry++
+    setTimeout(()=>recoverAndFlush(),160*gmailRetry)
+   }else{
+    gmailRetry=0
+   }
   }
  }catch{runtimeErrors++;reconnecting=false;stop()}
  finally{flushing=false}
@@ -1748,6 +1780,8 @@ api.onMessage.addListener(message)
 addEventListener('pagehide',onPageHide)
 addEventListener('pageshow',onPageShow)
 addEventListener('focus',onFocus)
+addEventListener('hashchange',recoverAndFlush)
+addEventListener('popstate',recoverAndFlush)
 document.addEventListener('visibilitychange',onVisible)
 addEventListener('keydown',escape,true)
 document.addEventListener('click',onLinkClick,true)

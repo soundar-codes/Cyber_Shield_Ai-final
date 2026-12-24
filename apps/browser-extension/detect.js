@@ -50,6 +50,9 @@ export function review(raw, data=model, opts={}) {
     if(requestsCode(text)) return w('credentials','Someone appears to be asking for a private code. Verify independently and never share the code.')
     if (/\bverify now\b.*\b(?:bit\.ly|tinyurl\.com)\//.test(text))
       return w('link','An urgent verification request uses a shortened address. Use the official app.')
+    if(indicators.includes('Suspicious recruitment / registration lure')||
+       (indicators.includes('Work-from-home / daily earnings lure')&&indicators.includes('Shortened URL')))
+      return w('recruitment','A work-from-home or daily earnings offer uses a shortened registration link. Verify the employer through its official careers portal.')
     if (/\b(?:won|winner)\b.*\b(?:reward|prize)\b.*\bclaim\b/.test(text))
       return w('reward','An unexpected prize includes a claim request. Check the offer independently.')
     if(indicators.includes('Deceptive hyperlink text'))

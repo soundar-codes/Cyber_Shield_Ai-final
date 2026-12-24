@@ -5,7 +5,7 @@ export function scanDocument(action,session,visit,onMutation){
  const key=auto?"__csAutomatic":"__csSession"
  const rules=new Map([
  ['web.whatsapp.com',['WhatsApp','[data-pre-plain-text] span.selectable-text, [data-id] span.selectable-text, span.selectable-text.copyable-text, #main [role="row"] span[dir="auto"]']],
- ['mail.google.com',['Gmail','[role="main"] .a3s, [role="main"] .ii.gt']],
+ ['mail.google.com',['Gmail','[role="main"] .a3s, [role="main"] .ii.gt:not(:has(.a3s))']],
  ['www.instagram.com',['Instagram','[role="main"] [role="row"] span[dir="auto"]']],
  ['www.linkedin.com',['LinkedIn','.msg-s-event-listitem__body']],
  ['www.facebook.com',['Facebook','[data-ad-preview="message"] div[dir="auto"]']],
@@ -72,7 +72,7 @@ export function scanDocument(action,session,visit,onMutation){
    state.observerConnected=true
    addEventListener('scroll',refresh,true)
    addEventListener('pagehide',state.stop,{once:true})
-   const nav=()=>{state.stop();onMutation?.()}
+   const nav=()=>{state.dirty=true;state.seen=new WeakSet();state.entry=globalThis.navigation?.currentEntry?.key;state.stop();onMutation?.()}
    addEventListener('popstate',nav)
    addEventListener('hashchange',nav)
    globalThis.navigation?.addEventListener('currententrychange',nav,{once:true})
@@ -101,6 +101,9 @@ export function scanDocument(action,session,visit,onMutation){
      let dupAncestor=false
      for(let p=n.parentElement;p;p=p.parentElement){
        if(candidates.has(p)||old.seen.has(p)){dupAncestor=true;break}
+     }
+     if(!dupAncestor&&isGmailBody){
+       for(const c of candidates){if(n.contains(c)||c.contains(n)){dupAncestor=true;break}}
      }
      if(dupAncestor)continue
      const b=n.getBoundingClientRect()
