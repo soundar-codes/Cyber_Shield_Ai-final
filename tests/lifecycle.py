@@ -76,7 +76,7 @@ with tempfile.TemporaryDirectory() as td:
             raise AssertionError(f'Timed out waiting for status; last={st}')
 
         def colors(page, sel):
-            return page.evaluate(f"() => Array.from(document.querySelectorAll({sel!r})).map(el => getComputedStyle(el).outlineColor)")
+            return page.evaluate(f"() => Array.from(document.querySelectorAll({sel!r})).map(el => el.style.outlineColor ? getComputedStyle(el).outlineColor && el.style.outlineColor : '')")
 
         p = ctx.new_page()
         p.goto('https://demo.invalid/')
