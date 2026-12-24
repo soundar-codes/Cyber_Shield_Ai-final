@@ -470,9 +470,11 @@ function review(raw, data=model, opts={}) {
     }
     if (/\b(?:open|run)\s+\S+\.(?:exe|scr|bat|vbs)\b/.test(text) && /\bdisable (?:your )?antivirus\b/.test(text))
       return w('download','Someone asks you to turn off protection and run a file. Keep protection enabled.')
+    if (/\b(?:account|card|kyc)\b.{0,30}\b(?:suspend\w*|block\w*|lock\w*|deactivat\w*)\b/.test(text) && /\b(?:verify|update|confirm)\b.{0,24}\b(?:now|immediately|urgent\w*|today)\b/.test(text))
+      return w('credentials','An urgent verification demand is paired with an account suspension threat. Check your account from the official app.')
     for (const part of text.split(/[.!?;,\n]|\b(?:but|instead|then|however)\b/)) {
       if(/\b(?:never|do not|don't|avoid) (?:install|download|scan|pay|send|transfer|invest)\b/.test(part)&&! /\band\b/.test(part))continue
-      if(/\b(?:pay|transfer|send|deposit)\b/.test(part)&&/\b(?:registration fee|interview fee|job offer|appointment letter)\b/.test(part)&&/\b(?:fee|before|secure|receive)\b/.test(part))return w('recruitment','Payment is requested for employment. Verify the employer before paying.')
+      if(/\b(?:pay|transfer|send|deposit)\b/.test(part)&&/\b(?:registration fee|interview fee|job offer|appointment letter)\b/.test(part)&&/\b(?:fee|before|secure|receiv\w*)\b/.test(part))return w('recruitment','Payment is requested for employment. Verify the employer before paying.')
       if(/\b(?:send money|invest|deposit|transfer)\b/.test(part)&&/guaranteed.{0,28}(?:returns|profit)/.test(part))return w('investment','A payment is tied to guaranteed returns. Pause and check the investment independently.')
       if(/scan.{0,30}qr.{0,42}(?:refund|receive money|claim)/.test(part))return w('payment','A QR scan is requested to receive money. Check the transaction before authorizing anything.')
       if(/\b(?:install|download)\b.{0,35}remote-access/.test(part))return w('remote','Remote access software is requested. Do not grant control of your device.')
@@ -500,7 +502,7 @@ function scanDocument(action,session,visit,onMutation){
  const auto=typeof visit==="function"
  const key=auto?"__csAutomatic":"__csSession"
  const rules=new Map([
- ['web.whatsapp.com',['WhatsApp','[data-pre-plain-text] span.selectable-text, [data-id] span.selectable-text, span.selectable-text.copyable-text']],
+ ['web.whatsapp.com',['WhatsApp','[data-pre-plain-text] span.selectable-text, [data-id] span.selectable-text, span.selectable-text.copyable-text, #main [role="row"] span[dir="auto"]']],
  ['mail.google.com',['Gmail','[role="main"] .a3s div']],
  ['www.instagram.com',['Instagram','[role="main"] [role="row"] span[dir="auto"]']],
  ['www.linkedin.com',['LinkedIn','.msg-s-event-listitem__body']],
@@ -519,11 +521,15 @@ function scanDocument(action,session,visit,onMutation){
    if(old?.session===session)old.stop()
    return
  }
+ if(action==='diag'){
+   const cur=globalThis.__csAutomatic
+   return cur?{site:cur.site,observerConnected:cur.observerConnected,candidates:cur.lastCandidates,extracted:cur.lastExtracted,urls:cur.lastUrls,rejections:cur.rejections,container:Boolean(document.querySelector('#main,[role="main"],main'))}:null
+ }
  if((location.protocol!=='https:'&&!(auto&&location.protocol==='http:'))||window!==top||document.visibilityState!=='visible')return null
  if(action==='identify')return site
  if(action==='start'){
    old?.stop()
-   const state={walker:null,session,dirty:true,seen:new WeakSet(),entry:globalThis.navigation?.currentEntry?.key}
+   const state={site,walker:null,session,dirty:true,seen:new WeakSet(),entry:globalThis.navigation?.currentEntry?.key,observerConnected:false,lastCandidates:0,lastExtracted:0,lastUrls:0,rejections:{denied:0,invisible:0,budget:0,empty:0}}
    const isCs=n=>n?.nodeType===1&&(n.hasAttribute?.('data-cs-alert')||n.hasAttribute?.('data-cs-badge')||n.hasAttribute?.('data-cs-pill')||n.closest?.('[data-cs-alert],[data-cs-badge],[data-cs-pill]'))
    const observer=new MutationObserver(changes=>{
      let relevant=false
@@ -532,21 +538,23 @@ function scanDocument(action,session,visit,onMutation){
        if(m.type==='childList'){
          const nodes=[...m.addedNodes,...m.removedNodes]
          if(nodes.length&&nodes.every(isCs))continue
+         if(m.removedNodes.length>4)state.seen=new WeakSet()
        }
        relevant=true
        let el=m.target.nodeType===3?m.target.parentElement:m.target
-       for(let i=0;i<8 && el;i++,el=el.parentElement)state.seen.delete(el)
+       for(let i=0;i<10 && el;i++,el=el.parentElement)state.seen.delete(el)
      }
      if(!relevant)return
      state.dirty=true;state.walker=null
      if(changes.length>128)state.seen=new WeakSet()
      onMutation?.()
    })
-   const resize=()=>{state.dirty=true;state.walker=null}
+   const resize=()=>{state.dirty=true;state.walker=null;onMutation?.()}
    addEventListener('resize',resize)
-   const refresh=()=>{state.dirty=true;state.walker=null}
+   const refresh=()=>{state.dirty=true;state.walker=null;onMutation?.()}
    state.stop=()=>{
      observer.disconnect()
+     state.observerConnected=false
      removeEventListener('resize',resize)
      removeEventListener('scroll',refresh,true)
      removeEventListener('pagehide',state.stop)
@@ -558,6 +566,7 @@ function scanDocument(action,session,visit,onMutation){
    state.renew=()=>{clearTimeout(state.timer);state.timer=setTimeout(state.stop,5000)}
    globalThis[key]=state
    observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden","aria-hidden","inert","style","class","contenteditable","role","data-private","data-sensitive","autocomplete"]})
+   state.observerConnected=true
    addEventListener('scroll',refresh,true)
    addEventListener('pagehide',state.stop,{once:true})
    const nav=()=>{state.stop();onMutation?.()}
@@ -576,59 +585,54 @@ function scanDocument(action,session,visit,onMutation){
  const denied='[data-cs-alert],[data-cs-badge],[data-cs-pill],input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,pre,script,style,[data-private],[role="searchbox"],[role="combobox"],[data-sensitive],template,noscript'
  if(document.activeElement?.closest('input,textarea,select,option,form,[contenteditable],[role="textbox"],[role="searchbox"],[role="combobox"]')) {old.dirty=true;return []}
  const results=[]
- // Probe a fixed viewport grid instead of traversing an arbitrarily large DOM.
  const candidates=new Set()
- for(let i=0;i<48;i++){
-   const el=document.elementFromPoint(innerWidth*((i%3)+.5)/3,innerHeight*(Math.floor(i/3)+.5)/16)?.closest(selector)
-   if(el)candidates.add(el)
- }
- if(auto){
-   // Resume bounded discovery between grid points. Never read text here.
-   old.walker??=document.createTreeWalker(document.body,NodeFilter.SHOW_ELEMENT)
-   for(let i=0;i<320;i++){
-     const n=old.walker.nextNode()
-     if(!n){old.walker=null;break}
-     if(n.matches(selector)&&!old.seen.has(n)){
-       const b=n.getBoundingClientRect()
-       if(b.bottom>0&&b.top<innerHeight)candidates.add(n)
-     }
+ // Fast scoped selector discovery avoids TreeWalker starvation on large SPAs (e.g. WhatsApp Web sidebar).
+ const scope=(location.hostname==='web.whatsapp.com'&&document.querySelector('#main'))||document.body
+ if(scope){
+   const matched=scope.querySelectorAll(selector)
+   for(let i=0;i<matched.length;i++){
+     const n=matched[i]
+     if(old.seen.has(n)||(n.tagName==='SPAN'&&n.parentElement?.closest(selector)))continue
+     const b=n.getBoundingClientRect()
+     if(b.width>0&&b.height>0&&b.bottom>-120&&b.top<innerHeight+120)candidates.add(n)
    }
-   if(old.walker)old.dirty=true
-   // Fixed probes at the left edge also catch narrow, short message bubbles.
-   for(let y=9;y<Math.min(1600,innerHeight);y+=18){
-     const el=document.elementFromPoint(Math.min(48,innerWidth/4),y)?.closest(selector)
+ }
+ if(!candidates.size){
+   for(let i=0;i<48;i++){
+     const el=document.elementFromPoint(innerWidth*((i%3)+.5)/3,innerHeight*(Math.floor(i/3)+.5)/16)?.closest(selector)
      if(el)candidates.add(el)
    }
  }
+ old.lastCandidates=candidates.size
+ let extractedCount=0,urlCount=0
  for(const el of candidates){
-   if(results.length===8){old.dirty=true;old.walker=null;break}
-   if(old.seen.has(el)||el.closest(denied)||el.isContentEditable)continue
-   // Validate the entire bounded subtree before reading even one value.
+   if(results.length===12){old.dirty=true;break}
+   if(old.seen.has(el))continue
+   if(el.closest(denied)||el.isContentEditable){old.rejections.denied++;continue}
+   const eb=el.getBoundingClientRect()
+   if(eb.width<1||eb.height<4||el.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===false){
+     old.rejections.invisible++;continue
+   }
    const nodes=[],stack=[[el,0]]
-   let remaining=1024,budget=40,ok=true
+   let remaining=1024,budget=48,ok=true
    while(stack.length&&ok){
      const [node,depth]=stack.pop()
-     if(--budget<0||depth>6){ok=false;break}
+     if(--budget<0||depth>8){ok=false;old.rejections.budget++;break}
      if(node.nodeType===1){
-       if(node!==el&&!node.matches('div,p,span,b,strong,i,em,u,s,small,mark,br,bdi,a,ul,ol,li,blockquote,font,img')){ok=false;break}
+       if(node!==el&&!node.matches('div,p,span,b,strong,i,em,u,s,small,mark,br,bdi,a,ul,ol,li,blockquote,font,img,wbr')){ok=false;break}
        if(node.matches(denied)||node.isContentEditable||node.childNodes.length>budget||
-          !node.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})){ok=false;break}
+          node.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})===false){ok=false;old.rejections.invisible++;break}
        if(node.tagName==='BR'){nodes.push(null);continue}
        if(node.tagName==='IMG'){if(node.alt)nodes.push({data:node.alt});continue}
        for(let i=node.childNodes.length-1;i>=0;i--)stack.push([node.childNodes[i],depth+1])
      }else if(node.nodeType===3){
        remaining-=node.length
-       if(remaining<0){ok=false;break}
-       const r=document.createRange()
-       r.selectNodeContents(node)
-       const boxes=Array.from(r.getClientRects()).filter(b=>b.width>=1&&b.height>=6&&b.right>0&&b.left<innerWidth&&b.bottom>0&&b.top<innerHeight)
-       if(!boxes.length||!boxes.some(b=>{
-          const x=Math.min(innerWidth-1,Math.max(0,(Math.max(0,b.left)+Math.min(innerWidth,b.right))/2))
-          const y=Math.min(innerHeight-1,Math.max(0,(Math.max(0,b.top)+Math.min(innerHeight,b.bottom))/2))
-          const hit=document.elementFromPoint(x,y)
-          return hit&&(el.contains(hit)||hit.contains(el))&&!hit.closest(denied)
-       })){
-          ok=false;break
+       if(remaining<0){ok=false;old.rejections.budget++;break}
+       if(node.data.trim()){
+         const r=document.createRange()
+         r.selectNodeContents(node)
+         const boxes=Array.from(r.getClientRects()).filter(b=>b.width>=1&&b.height>=4)
+         if(!boxes.length){ok=false;old.rejections.invisible++;break}
        }
        nodes.push(node)
      }else{ok=false;break}
@@ -636,12 +640,16 @@ function scanDocument(action,session,visit,onMutation){
    if(!ok||!nodes.length)continue
    old.seen.add(el)
    const text=nodes.map(node=>node?node.data:' ').join('')
-   if(!text.trim()||/(?:bearer\s|[a-z0-9_-]{24,}|[?&](?:token|session|auth|key)=)/i.test(text))continue
+   if(!text.trim()||/(?:bearer\s|[a-z0-9_-]{24,}|[?&](?:token|session|auth|key)=)/i.test(text)){old.rejections.empty++;continue}
    const linkPairs=auto?Array.from(el.querySelectorAll('a[href]')).map(a=>({href:a.href,text:a.textContent||''})).filter(x=>/^https?:\/\//i.test(x.href)):[]
    const links=linkPairs.map(x=>x.href)
+   urlCount+=links.length
+   extractedCount++
    if(auto)visit(el,text,links,linkPairs)
    results.push(auto?1:text)
  }
+ old.lastExtracted=extractedCount
+ old.lastUrls=urlCount
  return results
 }
 
@@ -683,7 +691,8 @@ function icon(kind){
  s.append(p1,p2)
  return s
 }
-let closed=false,timer=null,flushTimer=null,ready=false,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false,threatHashes=null,threatState='Offline · Local rules',pageThreat=null,leaseOkUntil=0,flushing=false,lastActiveCount=0
+let closed=false,timer=null,flushTimer=null,ready=false,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false,threatHashes=null,threatState='Offline · Local rules',pageThreat=null,leaseOkUntil=0,flushing=false,lastActiveCount=0,lastScanMs=0,lastScanAt=0,runtimeErrors=0
+const scanLatencies=[]
 let badge=null,badgeCard=null,badgeDot=null,badgeTitle=null,badgeMeta=null,badgeScanned=null,badgeActive=null,badgeHost=null,badgeMode=null,badgeIcon=null
 const categories={},classified=new Map(),instances=new Map(),activePopupHashes=new Set(),cards=new Map(),closingBoxes=new Set(),pending=[]
 const seen=new WeakMap()
@@ -1116,6 +1125,12 @@ function message(m,s,reply){
  if(s.tab&&s.url!==api.getURL('dashboard.html'))return
  if(m==='reset'){total=alerts=duplicates=0;for(const k in categories)delete categories[k]}
  if(m==='status'||m==='reset')reply({ready,total,alerts,duplicates,active:instances.size,categories})
+ if(m==='diagnostics'){
+  const diag=scanDocument('diag',session)
+  const sorted=[...scanLatencies].sort((a,b)=>a-b)
+  const p95=sorted.length?sorted[Math.min(sorted.length-1,Math.floor(0.95*(sorted.length-1)))]:0
+  reply({ready,total,alerts,duplicates,active:instances.size,lastScanMs:Math.round(lastScanMs*100)/100,p95ScanMs:Math.round(p95*100)/100,lastScanAt,runtimeErrors,threatState,adapter:diag})
+ }
 }
 
 function prune(){
@@ -1149,11 +1164,16 @@ async function flush(){
    pageThreat=(urlCheck.risk==='high'||urlCheck.risk==='suspicious')?urlCheck:null
    if(!globalThis.__csAutomatic){clear();scanDocument('start',session,visit,scheduleFlush)}
    prune()
+   const t0=performance.now()
    const batch=scanDocument('read',session,visit,scheduleFlush)
+   lastScanMs=performance.now()-t0
+   lastScanAt=Date.now()
+   if(scanLatencies.length>=64)scanLatencies.shift()
+   scanLatencies.push(lastScanMs)
    next()
-   if(batch?.length===8||globalThis.__csAutomatic?.dirty)scheduleFlush()
+   if(batch?.length===12||globalThis.__csAutomatic?.dirty)scheduleFlush()
   }
- }catch{stop()}
+ }catch{runtimeErrors++;stop()}
  finally{flushing=false}
 }
 

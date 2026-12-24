@@ -36,7 +36,8 @@ function icon(kind){
  s.append(p1,p2)
  return s
 }
-let closed=false,timer=null,flushTimer=null,ready=false,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false,threatHashes=null,threatState='Offline · Local rules',pageThreat=null,leaseOkUntil=0,flushing=false,lastActiveCount=0
+let closed=false,timer=null,flushTimer=null,ready=false,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false,threatHashes=null,threatState='Offline · Local rules',pageThreat=null,leaseOkUntil=0,flushing=false,lastActiveCount=0,lastScanMs=0,lastScanAt=0,runtimeErrors=0
+const scanLatencies=[]
 let badge=null,badgeCard=null,badgeDot=null,badgeTitle=null,badgeMeta=null,badgeScanned=null,badgeActive=null,badgeHost=null,badgeMode=null,badgeIcon=null
 const categories={},classified=new Map(),instances=new Map(),activePopupHashes=new Set(),cards=new Map(),closingBoxes=new Set(),pending=[]
 const seen=new WeakMap()
@@ -469,6 +470,12 @@ function message(m,s,reply){
  if(s.tab&&s.url!==api.getURL('dashboard.html'))return
  if(m==='reset'){total=alerts=duplicates=0;for(const k in categories)delete categories[k]}
  if(m==='status'||m==='reset')reply({ready,total,alerts,duplicates,active:instances.size,categories})
+ if(m==='diagnostics'){
+  const diag=scanDocument('diag',session)
+  const sorted=[...scanLatencies].sort((a,b)=>a-b)
+  const p95=sorted.length?sorted[Math.min(sorted.length-1,Math.floor(0.95*(sorted.length-1)))]:0
+  reply({ready,total,alerts,duplicates,active:instances.size,lastScanMs:Math.round(lastScanMs*100)/100,p95ScanMs:Math.round(p95*100)/100,lastScanAt,runtimeErrors,threatState,adapter:diag})
+ }
 }
 
 function prune(){
@@ -502,11 +509,16 @@ async function flush(){
    pageThreat=(urlCheck.risk==='high'||urlCheck.risk==='suspicious')?urlCheck:null
    if(!globalThis.__csAutomatic){clear();scanDocument('start',session,visit,scheduleFlush)}
    prune()
+   const t0=performance.now()
    const batch=scanDocument('read',session,visit,scheduleFlush)
+   lastScanMs=performance.now()-t0
+   lastScanAt=Date.now()
+   if(scanLatencies.length>=64)scanLatencies.shift()
+   scanLatencies.push(lastScanMs)
    next()
-   if(batch?.length===8||globalThis.__csAutomatic?.dirty)scheduleFlush()
+   if(batch?.length===12||globalThis.__csAutomatic?.dirty)scheduleFlush()
   }
- }catch{stop()}
+ }catch{runtimeErrors++;stop()}
  finally{flushing=false}
 }
 

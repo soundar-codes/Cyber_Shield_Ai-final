@@ -47,9 +47,11 @@ export function review(raw, data=model, opts={}) {
     }
     if (/\b(?:open|run)\s+\S+\.(?:exe|scr|bat|vbs)\b/.test(text) && /\bdisable (?:your )?antivirus\b/.test(text))
       return w('download','Someone asks you to turn off protection and run a file. Keep protection enabled.')
+    if (/\b(?:account|card|kyc)\b.{0,30}\b(?:suspend\w*|block\w*|lock\w*|deactivat\w*)\b/.test(text) && /\b(?:verify|update|confirm)\b.{0,24}\b(?:now|immediately|urgent\w*|today)\b/.test(text))
+      return w('credentials','An urgent verification demand is paired with an account suspension threat. Check your account from the official app.')
     for (const part of text.split(/[.!?;,\n]|\b(?:but|instead|then|however)\b/)) {
       if(/\b(?:never|do not|don't|avoid) (?:install|download|scan|pay|send|transfer|invest)\b/.test(part)&&! /\band\b/.test(part))continue
-      if(/\b(?:pay|transfer|send|deposit)\b/.test(part)&&/\b(?:registration fee|interview fee|job offer|appointment letter)\b/.test(part)&&/\b(?:fee|before|secure|receive)\b/.test(part))return w('recruitment','Payment is requested for employment. Verify the employer before paying.')
+      if(/\b(?:pay|transfer|send|deposit)\b/.test(part)&&/\b(?:registration fee|interview fee|job offer|appointment letter)\b/.test(part)&&/\b(?:fee|before|secure|receiv\w*)\b/.test(part))return w('recruitment','Payment is requested for employment. Verify the employer before paying.')
       if(/\b(?:send money|invest|deposit|transfer)\b/.test(part)&&/guaranteed.{0,28}(?:returns|profit)/.test(part))return w('investment','A payment is tied to guaranteed returns. Pause and check the investment independently.')
       if(/scan.{0,30}qr.{0,42}(?:refund|receive money|claim)/.test(part))return w('payment','A QR scan is requested to receive money. Check the transaction before authorizing anything.')
       if(/\b(?:install|download)\b.{0,35}remote-access/.test(part))return w('remote','Remote access software is requested. Do not grant control of your device.')

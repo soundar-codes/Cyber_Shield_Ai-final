@@ -61,6 +61,20 @@ async function controls(action='state',host){
     syncBtn.onclick=async()=>{syncBtn.disabled=true;await chrome.runtime.sendMessage({action:'threatRefresh'}).catch(()=>null);syncBtn.disabled=false;controls()}
    }
   }
+  const diagEl=document.querySelector('#diag-summary')
+  const diagBtn=document.querySelector('#diag-refresh')
+  const loadDiag=async()=>{
+   if(!diagEl||!chrome.tabs?.query)return
+   const tabs=await chrome.tabs.query({lastFocusedWindow:true}).catch(()=>[])
+   const target=tabs.find(t=>/^https?:\/\//.test(t.url||''))
+   const d=target?await chrome.tabs.sendMessage(target.id,'diagnostics').catch(()=>null):null
+   if(!d){diagEl.textContent='No active supported tab detected. Open a protected HTTPS page and refresh.';return}
+   const a=d.adapter||{}
+   const rej=a.rejections||{}
+   diagEl.textContent=`Adapter: ${a.site||'unknown'} · Observer: ${a.observerConnected?'connected':'disconnected'} · Container: ${a.container?'ready':'none'} · Candidates: ${a.candidates??0} · Extracted: ${d.total} · URLs: ${a.urls??0} · Rejections (denied ${rej.denied??0}, hidden ${rej.invisible??0}, budget ${rej.budget??0}, empty ${rej.empty??0}) · Scan: ${d.lastScanMs}ms (p95 ${d.p95ScanMs}ms) · Errors: ${d.runtimeErrors}`
+  }
+  if(diagBtn)diagBtn.onclick=loadDiag
+  loadDiag()
  }catch{result.textContent='Unavailable outside the extension'}
 }
 controls()
