@@ -49,19 +49,41 @@ chrome.runtime.onInstalled.addListener(d=>{
 chrome.runtime.onStartup.addListener(recover)
 chrome.permissions.onAdded?.addListener(()=>change(async()=>{if(await complete())await local.set({enabled:true,until:0})}))
 chrome.permissions.onRemoved.addListener(()=>change(()=>local.set({enabled:false})))
-chrome.alarms.onAlarm.addListener(a=>{if(a.name==='resume')recover()})
+chrome.alarms.onAlarm.addListener(a=>{
+ if(a.name==='resume')recover()
+ if(a.name==='threat-refresh')expireThreatFeed()
+})
+const defaultFeed={provider:'None (Offline local rules)',version:0,hashes:[],lastSuccessAt:0,nextRefreshAt:0,expires:0,offlineMode:true,state:'offline'}
+async function expireThreatFeed(){
+ await ready
+ const f=await threatStatus()
+ if(!f.offlineMode&&f.expires&&Date.now()>=f.expires){
+  await local.set({threatFeed:{...f,state:'stale'}})
+ }
+}
 async function threatStatus(){
  await ready
- const {threatFeed}=await local.get({threatFeed:{version:0,hashes:[],lastSuccessAt:0,expires:0,offlineMode:true,state:'offline'}})
+ const {threatFeed}=await local.get({threatFeed:defaultFeed})
+ if(!threatFeed.offlineMode&&threatFeed.expires&&Date.now()>=threatFeed.expires)return {...threatFeed,state:'stale'}
  return threatFeed
 }
 async function manage(m){
  if(m.action==='state')return settings()
  if(m.action==='threatState')return threatStatus()
+ if(m.action==='threatOffline'){
+  await ready
+  const cur=await threatStatus()
+  const next={...cur,offlineMode:Boolean(m.offlineMode),state:m.offlineMode?(cur.hashes?.length?'offline_cached':'offline'):(cur.expires>Date.now()?'fresh':'stale')}
+  await local.set({threatFeed:next})
+  return next
+ }
  if(m.action==='threatInstall'){
   await ready
-  const next={version:Number(m.version)||0,hashes:Array.isArray(m.hashes)?m.hashes.slice(0,950):[],lastSuccessAt:Date.now(),expires:Number(m.expires)||0,offlineMode:Boolean(m.offlineMode),state:m.state||'fresh'}
+  const now=Date.now()
+  const expires=Number(m.expires)||0
+  const next={provider:m.provider||'Signed local feed',version:Number(m.version)||0,hashes:Array.isArray(m.hashes)?m.hashes.slice(0,950):[],lastSuccessAt:Number(m.lastSuccessAt)||now,nextRefreshAt:Number(m.nextRefreshAt)||expires,expires,offlineMode:Boolean(m.offlineMode),state:m.state||(expires>now?'fresh':'stale')}
   await local.set({threatFeed:next})
+  if(expires>now)await chrome.alarms.create('threat-refresh',{when:expires})
   for(const t of await chrome.tabs.query({}))if(host(t.url))chrome.tabs.sendMessage(t.id,{threatFeed:next}).catch(()=>{})
   return next
  }

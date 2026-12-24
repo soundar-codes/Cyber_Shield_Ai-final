@@ -376,7 +376,7 @@ function message(m,s,reply){
  if(m?.stop===true){stop();return}
  if(m?.threatFeed){
   threatHashes=Array.isArray(m.threatFeed.hashes)?new Set(m.threatFeed.hashes):null
-  threatState=m.threatFeed.version?('Threat DB v'+m.threatFeed.version):'Offline · Local rules'
+  threatState=m.threatFeed.provider&&m.threatFeed.version?(m.threatFeed.provider+' · v'+m.threatFeed.version):'Offline · Local rules'
   return
  }
  if(s.tab&&s.url!==api.getURL('dashboard.html'))return

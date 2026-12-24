@@ -44,6 +44,14 @@ async function controls(action='state',host){
     box.append(b)
   }
   if(!box.childElementCount)box.textContent='No exclusions'
+  const tf=await chrome.runtime.sendMessage({action:'threatState'}).catch(()=>null)
+  if(tf&&document.querySelector('#ti-provider')){
+   document.querySelector('#ti-provider').textContent=tf.provider||'None (Offline local rules)'
+   document.querySelector('#ti-state').textContent=tf.state||'offline'
+   document.querySelector('#ti-count').textContent=(Array.isArray(tf.hashes)?tf.hashes.length:0)+' SHA-256 hashes'
+   document.querySelector('#ti-last').textContent=tf.lastSuccessAt?new Date(tf.lastSuccessAt).toLocaleString():'Never'
+   document.querySelector('#ti-next').textContent=tf.nextRefreshAt?new Date(tf.nextRefreshAt).toLocaleString():'Manual / Offline'
+  }
  }catch{result.textContent='Unavailable outside the extension'}
 }
 controls()
