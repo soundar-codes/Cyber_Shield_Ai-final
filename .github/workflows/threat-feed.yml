@@ -1,0 +1,21 @@
+name: Publish signed threat feed
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Sync OpenPhish and sign feed.json
+        env:
+          THREAT_SIGNING_KEY: ${{ secrets.THREAT_SIGNING_KEY }}
+        run: |
+          node infra/serverless/sync-feed.mjs > /tmp/feed-summary.json
+          cat /tmp/feed-summary.json

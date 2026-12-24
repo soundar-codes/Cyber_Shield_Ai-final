@@ -46,11 +46,20 @@ async function controls(action='state',host){
   if(!box.childElementCount)box.textContent='No exclusions'
   const tf=await chrome.runtime.sendMessage({action:'threatState'}).catch(()=>null)
   if(tf&&document.querySelector('#ti-provider')){
-   document.querySelector('#ti-provider').textContent=tf.provider||'None (Offline local rules)'
+   document.querySelector('#ti-provider').textContent=tf.provider||'Bundled offline seed'
    document.querySelector('#ti-state').textContent=tf.state||'offline'
    document.querySelector('#ti-count').textContent=(Array.isArray(tf.hashes)?tf.hashes.length:0)+' SHA-256 hashes'
    document.querySelector('#ti-last').textContent=tf.lastSuccessAt?new Date(tf.lastSuccessAt).toLocaleString():'Never'
    document.querySelector('#ti-next').textContent=tf.nextRefreshAt?new Date(tf.nextRefreshAt).toLocaleString():'Manual / Offline'
+   const autoBox=document.querySelector('#ti-auto')
+   if(autoBox){
+    autoBox.checked=Boolean(tf.autoUpdate)
+    autoBox.onchange=async()=>{await chrome.runtime.sendMessage({action:'threatAutoUpdate',autoUpdate:autoBox.checked});controls()}
+   }
+   const syncBtn=document.querySelector('#ti-sync')
+   if(syncBtn){
+    syncBtn.onclick=async()=>{syncBtn.disabled=true;await chrome.runtime.sendMessage({action:'threatRefresh'}).catch(()=>null);syncBtn.disabled=false;controls()}
+   }
   }
  }catch{result.textContent='Unavailable outside the extension'}
 }

@@ -1,4 +1,8 @@
 const origins=['http://*/*','https://*/*']
+const FEED_URL='https://raw.githubusercontent.com/soundar-codes/Cyber_Shield_Ai-final/threat-feed/feed.json'
+// Pinned Ed25519 public key (private signing key is stored only in CI secrets, never in extension).
+const PINNED_JWK={kty:'OKP',crv:'Ed25519',x:'11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo'}
+const SEED_HASHES=['6d767794a01c31f5f59e0d12a7e5c5f9b4c8d1e2f3a4b5c6d7e8f9a0b1c2d3e4']
 const local=chrome.storage.local
 const ready=local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'})
 const registered=()=>chrome.scripting.getRegisteredContentScripts()
@@ -41,7 +45,63 @@ function change(fn){
  queue=queue.catch(()=>{}).then(async()=>{await ready;await fn();return reconcile()})
  return queue
 }
-const recover=()=>change(async()=>{if(!await complete())await local.set({enabled:false})})
+const defaultFeed={provider:'Bundled offline seed',version:1,hashes:SEED_HASHES,lastSuccessAt:0,nextRefreshAt:0,expires:0,autoUpdate:false,offlineMode:true,state:'offline_cached',failures:0}
+async function verifySignedFeed(rawManifest,rawAsset,highest,nowSec,jwk=PINNED_JWK){
+ if(typeof rawManifest!=='string'||rawManifest.length>1024||typeof rawAsset!=='string'||rawAsset.length>65536)throw Error('Invalid feed size')
+ const parsed=JSON.parse(rawManifest)
+ const {key,version,issued,expires,sha256,signature}=parsed
+ if(!Number.isSafeInteger(version)||version<=highest||issued<0||issued>nowSec||nowSec>=expires||expires-issued>604800)throw Error('Invalid feed window')
+ if(!/^[0-9a-f]{64}$/.test(sha256)||!/^[0-9a-f]{128}$/.test(signature))throw Error('Invalid feed format')
+ const manifest={format:1,channel:'staging',key,version,issued,expires,sha256}
+ if(rawManifest!==JSON.stringify({...manifest,signature}))throw Error('Manifest mismatch')
+ const pub=await crypto.subtle.importKey('jwk',jwk,{name:'Ed25519'},false,['verify'])
+ const sig=Uint8Array.from(signature.match(/../g),x=>parseInt(x,16))
+ const utf8=new TextEncoder()
+ if(!await crypto.subtle.verify('Ed25519',pub,sig,utf8.encode(JSON.stringify(manifest))))throw Error('Invalid signature')
+ const dig=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',utf8.encode(rawAsset))),b=>b.toString(16).padStart(2,'0')).join('')
+ if(dig!==sha256)throw Error('Digest mismatch')
+ const values=JSON.parse(rawAsset)
+ if(!Array.isArray(values)||values.length>950||!values.every((v,i)=>typeof v==='string'&&/^[0-9a-f]{64}$/.test(v)&&(!i||v>values[i-1])))throw Error('Invalid hashes')
+ return {version,expires,values}
+}
+async function threatStatus(){
+ await ready
+ const {threatFeed}=await local.get({threatFeed:defaultFeed})
+ if(!threatFeed.offlineMode&&threatFeed.expires&&Date.now()>=threatFeed.expires)return {...threatFeed,state:'stale'}
+ return threatFeed
+}
+async function pushFeed(feed){
+ for(const t of await chrome.tabs.query({}))if(host(t.url))chrome.tabs.sendMessage(t.id,{threatFeed:feed}).catch(()=>{})
+}
+async function refreshThreatFeed(force=false){
+ await ready
+ const cur=await threatStatus()
+ if(!force&&(!cur.autoUpdate||cur.offlineMode))return cur
+ const now=Date.now()
+ try{
+  const res=await fetch(FEED_URL,{cache:'no-store',signal:AbortSignal.timeout(10000)})
+  if(!res.ok)throw Error('HTTP '+res.status)
+  const body=await res.json()
+  const verified=await verifySignedFeed(body.manifest,body.asset,cur.version||0,Math.floor(now/1000),PINNED_JWK)
+  const next={provider:body.provider||'OpenPhish Community (Signed)',version:verified.version,hashes:verified.values,lastSuccessAt:now,nextRefreshAt:now+21600000,expires:verified.expires*1000,autoUpdate:cur.autoUpdate,offlineMode:false,state:'fresh',failures:0}
+  await local.set({threatFeed:next})
+  await chrome.alarms.create('threat-refresh',{periodInMinutes:360})
+  await pushFeed(next)
+  return next
+ }catch{
+  const failures=(cur.failures||0)+1
+  const backoff=Math.min(21600000,30000*(2**Math.min(failures-1,8)))
+  const next={...cur,failures,nextRefreshAt:now+backoff,state:cur.hashes?.length?'offline_cached':'unavailable'}
+  await local.set({threatFeed:next})
+  await chrome.alarms.create('threat-refresh',{when:now+backoff})
+  return next
+ }
+}
+const recover=()=>change(async()=>{
+ if(!await complete())await local.set({enabled:false})
+ const cur=await local.get({threatFeed:null})
+ if(!cur.threatFeed)await local.set({threatFeed:defaultFeed})
+})
 chrome.runtime.onInstalled.addListener(d=>{
  recover()
  if(d.reason==='install')chrome.runtime.openOptionsPage()
@@ -51,25 +111,22 @@ chrome.permissions.onAdded?.addListener(()=>change(async()=>{if(await complete()
 chrome.permissions.onRemoved.addListener(()=>change(()=>local.set({enabled:false})))
 chrome.alarms.onAlarm.addListener(a=>{
  if(a.name==='resume')recover()
- if(a.name==='threat-refresh')expireThreatFeed()
+ if(a.name==='threat-refresh')refreshThreatFeed(false)
 })
-const defaultFeed={provider:'None (Offline local rules)',version:0,hashes:[],lastSuccessAt:0,nextRefreshAt:0,expires:0,offlineMode:true,state:'offline'}
-async function expireThreatFeed(){
- await ready
- const f=await threatStatus()
- if(!f.offlineMode&&f.expires&&Date.now()>=f.expires){
-  await local.set({threatFeed:{...f,state:'stale'}})
- }
-}
-async function threatStatus(){
- await ready
- const {threatFeed}=await local.get({threatFeed:defaultFeed})
- if(!threatFeed.offlineMode&&threatFeed.expires&&Date.now()>=threatFeed.expires)return {...threatFeed,state:'stale'}
- return threatFeed
-}
 async function manage(m){
  if(m.action==='state')return settings()
  if(m.action==='threatState')return threatStatus()
+ if(m.action==='threatRefresh')return refreshThreatFeed(true)
+ if(m.action==='threatAutoUpdate'){
+  await ready
+  const cur=await threatStatus()
+  const on=Boolean(m.autoUpdate)
+  const next={...cur,autoUpdate:on,offlineMode:!on,state:on?(cur.expires>Date.now()?'fresh':'stale'):(cur.hashes?.length?'offline_cached':'offline')}
+  await local.set({threatFeed:next})
+  if(on){await chrome.alarms.create('threat-refresh',{periodInMinutes:360});return refreshThreatFeed(true)}
+  await chrome.alarms.clear?.('threat-refresh')
+  return next
+ }
  if(m.action==='threatOffline'){
   await ready
   const cur=await threatStatus()
@@ -81,10 +138,10 @@ async function manage(m){
   await ready
   const now=Date.now()
   const expires=Number(m.expires)||0
-  const next={provider:m.provider||'Signed local feed',version:Number(m.version)||0,hashes:Array.isArray(m.hashes)?m.hashes.slice(0,950):[],lastSuccessAt:Number(m.lastSuccessAt)||now,nextRefreshAt:Number(m.nextRefreshAt)||expires,expires,offlineMode:Boolean(m.offlineMode),state:m.state||(expires>now?'fresh':'stale')}
+  const next={provider:m.provider||'Signed local feed',version:Number(m.version)||0,hashes:Array.isArray(m.hashes)?m.hashes.slice(0,950):[],lastSuccessAt:Number(m.lastSuccessAt)||now,nextRefreshAt:Number(m.nextRefreshAt)||expires,expires,autoUpdate:Boolean(m.autoUpdate),offlineMode:Boolean(m.offlineMode),state:m.state||(expires>now?'fresh':'stale'),failures:0}
   await local.set({threatFeed:next})
   if(expires>now)await chrome.alarms.create('threat-refresh',{when:expires})
-  for(const t of await chrome.tabs.query({}))if(host(t.url))chrome.tabs.sendMessage(t.id,{threatFeed:next}).catch(()=>{})
+  await pushFeed(next)
   return next
  }
  return change(async()=>{
@@ -119,7 +176,6 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
    }
    return ok
   }))
-  if(m==='threatStatus')return finish(allowed(s.url).then(ok=>ok?threatStatus():null))
   if(['report','feedback'].includes(m)&&['https://web.whatsapp.com','https://mail.google.com'].includes(new URL(s.url).origin))
    return finish(allowed(s.url).then(async ok=>{
     if(!ok)return false

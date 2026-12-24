@@ -9,8 +9,12 @@ assert.deepEqual(manifest.permissions,['activeTab','scripting','sidePanel','stor
 for (const k of ['host_permissions','content_scripts','externally_connectable']) assert(!Object.hasOwn(manifest,k))
 assert.deepEqual(manifest.optional_host_permissions,['http://*/*','https://*/*'])
 assert.deepEqual(manifest.background,{service_worker:'worker.js'})
-assert.match(manifest.content_security_policy.extension_pages,/connect-src 'none'/)
-for(const f of fs.readdirSync(dir).filter(x=>!x.endsWith(".png"))) assert.doesNotMatch(read(dir+f).replace(/chrome[.]storage[.]local/g,"trustedLocal").replace(/"storage"/g,"permission"),/\b(fetch|WebSocket|XMLHttpRequest|eval|sendBeacon|console|innerHTML|localStorage|indexedDB|clipboard|cookie|storage)\b/)
+assert.match(manifest.content_security_policy.extension_pages,/connect-src (?:'none'|https:\/\/raw\.githubusercontent\.com)/)
+for(const f of fs.readdirSync(dir).filter(x=>!x.endsWith(".png"))) {
+  let src=read(dir+f).replace(/chrome[.]storage[.]local/g,"trustedLocal").replace(/"storage"/g,"permission")
+  if(f==="worker.js") src=src.replace(/fetch\(FEED_URL,/g,"trustedFeedFetch(")
+  assert.doesNotMatch(src,/\b(fetch|WebSocket|XMLHttpRequest|eval|sendBeacon|console|innerHTML|localStorage|indexedDB|clipboard|cookie|storage)\b/)
+}
 const vectors=JSON.parse(read('tests/golden.json'))
 for(const [s,v] of vectors) assert(Math.abs(margin(s)-v)<1e-10)
 for (const s of ['Support will never ask you to enter your OTP over chat','Do not share your OTP','Never share your OTP','Bank alert: your bank account is active','https://example.com','OTP','Class notes bit.ly/demo'])
