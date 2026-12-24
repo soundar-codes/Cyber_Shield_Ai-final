@@ -410,7 +410,7 @@ function show(el,a,big,rawText=''){
    rNum.textContent=scoreVal+'/100'
    rFil.style.setProperty('--risk',scoreVal+'%')
    reason.textContent=na.reason
-   const sn=String(nt||'').trim()
+   const sn=redactSensitive(String(nt||'').trim())
    prevBox.textContent=sn.length>180?sn.slice(0,177)+'…':sn
    prevBox.hidden=!sn
    const nInds=Array.isArray(na.indicators)?na.indicators:[]
@@ -550,7 +550,8 @@ function showLinkGuard(info){
  h2.textContent=info.urlVerdict?.databaseMatch?'Known malicious destination':(isDl?(isMal?'High-risk download blocked':'Suspicious download paused'):(isMal?'High-risk link blocked':'Suspicious link paused'))
 
  const target=document.createElement('div');target.className='target'
- target.textContent=isDl?`${info.dlVerdict.filename} (${host})`:info.url
+ const safeUrl=redactUrlQuery(info.url)
+ target.textContent=isDl?`${info.dlVerdict.filename} (${host})`:safeUrl
 
  const prov=document.createElement('div');prov.className='prov'
  const addTag=(txt,warn=false)=>{const s=document.createElement('span');s.className='tag'+(warn?' warn':'');s.textContent=txt;prov.append(s)}
@@ -572,7 +573,7 @@ function showLinkGuard(info){
  const det=document.createElement('details')
  const sum=document.createElement('summary');sum.textContent='View details'
  const detP=document.createElement('div');detP.style.marginTop='6px'
- detP.textContent=`Destination: ${info.url} · Stage: ${isDl?info.dlVerdict.stage:'link_activation_check'} · Provider: ${info.urlVerdict?.matchedProvider||'Local on-device inspection'}`
+ detP.textContent=`Destination: ${safeUrl} · Stage: ${isDl?info.dlVerdict.stage:'link_activation_check'} · Provider: ${info.urlVerdict?.matchedProvider||'Local on-device inspection'}`
  det.append(sum,detP)
 
  const actions=document.createElement('div');actions.className='actions'
@@ -659,7 +660,7 @@ const onLinkAux=e=>{if(e.button===1)handleLinkEvent(e,true)}
 const onLinkKey=e=>{if(e.key==='Enter'||e.key===' ')handleLinkEvent(e,false)}
 
 function stop(){
- closed=true;clearTimeout(timer);clearTimeout(flushTimer);scanDocument('stop',session,visit);clear();closeGuard()
+ closed=true;clearTimeout(timer);clearTimeout(flushTimer);scanDocument('stop',session,visit);clear();closeGuard();classified.clear();confirmedNavigations.clear()
  if(badge){badge.remove();badge=badgeCard=badgeDot=badgeTitle=badgeMeta=badgeScanned=badgeActive=badgeHost=badgeMode=badgeIcon=null}
  removeEventListener('keydown',escape,true)
  document.removeEventListener('click',onLinkClick,true)

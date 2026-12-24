@@ -282,3 +282,38 @@ export function analyzeQrPayload(payload,threatHashes=null){
  const beh=analyzeBehavior(raw,[],threatHashes)
  return {kind:'text',risk:beh.length?'suspicious':'unknown',reasons:beh,urls:[]}
 }
+
+const sensitiveParams=new Set(['token','otp','code','pin','cvv','password','passwd','pwd','secret','key','api_key','apikey','auth','session','sid','access_token','refresh_token','id_token','aadhaar','pan'])
+
+export function redactUrlQuery(rawUrl){
+ try{
+  const u=new URL(rawUrl)
+  let changed=false
+  for(const [k] of u.searchParams){
+   if(sensitiveParams.has(k.toLowerCase())){u.searchParams.set(k,'[REDACTED]');changed=true}
+  }
+  return changed?u.href:rawUrl
+ }catch{return rawUrl}
+}
+
+export function redactSensitive(raw){
+ if(typeof raw!=='string'||!raw)return ''
+ let s=raw
+ s=s.replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g,'[REDACTED_PRIVATE_KEY]')
+ s=s.replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,'Bearer [REDACTED_TOKEN]')
+ s=s.replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{6,}\b/g,'[REDACTED_TOKEN]')
+ s=s.replace(/\b(?:sk_live|sk_test|pk_live|ghp|github_pat|AIza|AKIA)[A-Za-z0-9_-]{8,}\b/g,'[REDACTED_TOKEN]')
+ s=s.replace(/\b(api[_-]?key|token|session[_-]?id|auth[_-]?token|secret)\s*([:=])\s*['"]?[A-Za-z0-9._~+/=-]{6,}['"]?/gi,'$1$2[REDACTED_TOKEN]')
+ s=s.replace(/https?:\/\/[^\s<>"')\]]+/gi,m=>redactUrlQuery(m))
+ s=s.replace(/\b(?:\d[ -]?){13,18}\d\b/g,'[REDACTED_CARD]')
+ s=s.replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g,'[REDACTED_PAN]')
+ s=s.replace(/\b\d{4}[\s-]\d{4}[\s-]\d{4}\b/g,'[REDACTED_AADHAAR]')
+ s=s.replace(/\b(aadhaar|uidai)\b([^\d]{0,12})\d{12}\b/gi,'$1$2[REDACTED_AADHAAR]')
+ s=s.replace(/\b(account|a\/c|acct)\b(\s*(?:no\.?|number|#|:)?\s*)\d{9,18}\b/gi,'$1$2[REDACTED_ACCOUNT]')
+ s=s.replace(/\b(otp|o t p|pin|cvv|password|passcode|verification code)\b(\s*(?:is|was|:|=|#)?\s*)([A-Za-z0-9@#$_-]{3,16})\b/gi,(m,lbl,sep,val)=>{
+  if(!/\d/.test(val)&&!/[:=]|\bis\b|\bwas\b/i.test(sep))return m
+  if(/^(?:immediately|now|urgent|today|please|here|before|after|unless|with|from|for|and|or|to)$/i.test(val))return m
+  return lbl+sep+'[REDACTED]'
+ })
+ return s
+}

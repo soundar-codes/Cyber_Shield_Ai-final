@@ -1,4 +1,4 @@
-import {analyzeBehavior,extractUrls,inspectUrl,notice,requestsCode} from './context.js'
+import {analyzeBehavior,extractUrls,inspectUrl,notice,redactSensitive,requestsCode} from './context.js'
 import model from './model.js'
 
 export function margin(text, data=model) {
@@ -38,13 +38,14 @@ export function instantKeywordCheck(raw){
 export function review(raw, data=model, opts={}) {
   if (typeof raw !== 'string' || raw.length > 2048 || !raw.trim()) return uncertain()
   try {
-    const text=raw.normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'')
-      .toLowerCase().replace(/\s+/g,' ').replace(/\d{4,}/g,'#')
+    const safeRaw=redactSensitive(raw)
+    const text=safeRaw.normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'')
+      .toLowerCase().replace(/\s+/g,' ').replace(/\[redacted(?:_[a-z]+)?\]/g,'#').replace(/\d{4,}/g,'#')
     const score=margin(text,data)
     if(/^(?:example|scam awareness|phishing example|training example|this is an example of a phishing message)[: ]+[“"].+[”"][.!]?$/.test(text))return uncertain()
-    const allUrls=new Set(extractUrls(raw))
+    const allUrls=new Set(extractUrls(safeRaw))
     if(Array.isArray(opts?.links))for(const l of opts.links)allUrls.add(l)
-    const indicators=analyzeBehavior(raw,[...allUrls],opts?.threatHashes,opts?.linkPairs||[])
+    const indicators=analyzeBehavior(safeRaw,[...allUrls],opts?.threatHashes,opts?.linkPairs||[])
     const w=(family,reason)=>warn(family,reason,indicators)
     if(requestsCode(text)) return w('credentials','Someone appears to be asking for a private code. Verify independently and never share the code.')
     if (/\bverify now\b.*\b(?:bit\.ly|tinyurl\.com)\//.test(text))

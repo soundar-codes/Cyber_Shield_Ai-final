@@ -1,4 +1,4 @@
-import { analyzeQrPayload, inspectDownloadCandidate } from './context.js'
+import { analyzeQrPayload, inspectDownloadCandidate, redactSensitive, redactUrlQuery } from './context.js'
 import { analyzeDocumentContext } from './detect.js'
 import { decodeQrFromRgba } from './qr.js'
 
@@ -419,7 +419,7 @@ export async function inspectFileBuffer({ buffer, filename = '', mime = '', thre
     reason: hashMatched ? 'SHA-256 hash matches known malicious file.' : (qrRisky && analysis.status !== 'SUSPICIOUS' ? qrPayloads[0].reasons[0] : analysis.reason),
     indicators,
     riskScore: hashMatched ? 96 : Math.max(analysis.riskScore || 0, qrRisky ? 76 : 0),
-    excerpt: analysis.excerpt || extractedText.slice(0, 220),
+    excerpt: redactSensitive(analysis.excerpt || extractedText.slice(0, 220)),
     educationalContext: Boolean(analysis.educationalContext),
     filename, ext, sha256, sizeBytes: bytes.byteLength,
     metadataChecked: true,
@@ -430,7 +430,7 @@ export async function inspectFileBuffer({ buffer, filename = '', mime = '', thre
     qrScanned,
     qrPayloads,
     ocrStatus,
-    links: links.slice(0, 20),
+    links: links.slice(0, 20).map(redactUrlQuery),
     durationMs: Math.round((performance.now() - t0) * 100) / 100
   }
 }

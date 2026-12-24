@@ -13,8 +13,13 @@
 <label for="sample">Built-in examples only</label>
 <select id="sample"><option>Never share your OTP.</option><option>Refund ke liye abhi OTP bhejo.</option><option>OTP share pannatheenga.</option><option>पासवर्ड किसी को मत भेजें।</option><option>ஓடிபியை அனுப்புங்கள்.</option><option>Please do it</option><option>Your payment was processed.</option><option>Pay a registration fee now to secure the job.</option><option>The police safety workshop is tomorrow.</option></select>
 <p id="example" role="status"></p></section>
-<section><small>03 / PRIVACY</small><h2>Settings</h2><label><input type="checkbox" id="size"> Larger dashboard text</label>
-<p>Applies until you close this page. Telemetry, background monitoring and online updates are disabled.</p>
+<section><small>03 / PRIVACY</small><h2>Privacy &amp; Local AI Status</h2>
+<p>On-device AI: <strong id="priv-ai">Active (local weights &amp; rules)</strong></p>
+<p>Local processing: <strong id="priv-local">Messages, documents &amp; QR decoded on-device</strong></p>
+<p>Sensitive redaction: <strong id="priv-redact">Active (OTP, PIN, card, Aadhaar, PAN, tokens, URL query params)</strong></p>
+<p>External communication: <strong id="priv-egress">None (offline mode)</strong></p>
+<label><input type="checkbox" id="size"> Larger dashboard text</label>
+<p>Telemetry and automatic message uploads are disabled.</p>
 <button id="clear">Reset this view</button></section>
 <section><small>04 / LIMITS</small><h2>Read results cautiously</h2>
 <p>Routine wording cannot verify a sender. A warning points to a pattern. If uncertain, contact the organization independently.</p>

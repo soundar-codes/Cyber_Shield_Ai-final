@@ -546,6 +546,41 @@ function analyzeQrPayload(payload,threatHashes=null){
  return {kind:'text',risk:beh.length?'suspicious':'unknown',reasons:beh,urls:[]}
 }
 
+const sensitiveParams=new Set(['token','otp','code','pin','cvv','password','passwd','pwd','secret','key','api_key','apikey','auth','session','sid','access_token','refresh_token','id_token','aadhaar','pan'])
+
+function redactUrlQuery(rawUrl){
+ try{
+  const u=new URL(rawUrl)
+  let changed=false
+  for(const [k] of u.searchParams){
+   if(sensitiveParams.has(k.toLowerCase())){u.searchParams.set(k,'[REDACTED]');changed=true}
+  }
+  return changed?u.href:rawUrl
+ }catch{return rawUrl}
+}
+
+function redactSensitive(raw){
+ if(typeof raw!=='string'||!raw)return ''
+ let s=raw
+ s=s.replace(/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g,'[REDACTED_PRIVATE_KEY]')
+ s=s.replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,'Bearer [REDACTED_TOKEN]')
+ s=s.replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{6,}\b/g,'[REDACTED_TOKEN]')
+ s=s.replace(/\b(?:sk_live|sk_test|pk_live|ghp|github_pat|AIza|AKIA)[A-Za-z0-9_-]{8,}\b/g,'[REDACTED_TOKEN]')
+ s=s.replace(/\b(api[_-]?key|token|session[_-]?id|auth[_-]?token|secret)\s*([:=])\s*['"]?[A-Za-z0-9._~+/=-]{6,}['"]?/gi,'$1$2[REDACTED_TOKEN]')
+ s=s.replace(/https?:\/\/[^\s<>"')\]]+/gi,m=>redactUrlQuery(m))
+ s=s.replace(/\b(?:\d[ -]?){13,18}\d\b/g,'[REDACTED_CARD]')
+ s=s.replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g,'[REDACTED_PAN]')
+ s=s.replace(/\b\d{4}[\s-]\d{4}[\s-]\d{4}\b/g,'[REDACTED_AADHAAR]')
+ s=s.replace(/\b(aadhaar|uidai)\b([^\d]{0,12})\d{12}\b/gi,'$1$2[REDACTED_AADHAAR]')
+ s=s.replace(/\b(account|a\/c|acct)\b(\s*(?:no\.?|number|#|:)?\s*)\d{9,18}\b/gi,'$1$2[REDACTED_ACCOUNT]')
+ s=s.replace(/\b(otp|o t p|pin|cvv|password|passcode|verification code)\b(\s*(?:is|was|:|=|#)?\s*)([A-Za-z0-9@#$_-]{3,16})\b/gi,(m,lbl,sep,val)=>{
+  if(!/\d/.test(val)&&!/[:=]|\bis\b|\bwas\b/i.test(sep))return m
+  if(/^(?:immediately|now|urgent|today|please|here|before|after|unless|with|from|for|and|or|to)$/i.test(val))return m
+  return lbl+sep+'[REDACTED]'
+ })
+ return s
+}
+
 
 
 
@@ -586,13 +621,14 @@ function instantKeywordCheck(raw){
 function review(raw, data=model, opts={}) {
   if (typeof raw !== 'string' || raw.length > 2048 || !raw.trim()) return uncertain()
   try {
-    const text=raw.normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'')
-      .toLowerCase().replace(/\s+/g,' ').replace(/\d{4,}/g,'#')
+    const safeRaw=redactSensitive(raw)
+    const text=safeRaw.normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'')
+      .toLowerCase().replace(/\s+/g,' ').replace(/\[redacted(?:_[a-z]+)?\]/g,'#').replace(/\d{4,}/g,'#')
     const score=margin(text,data)
     if(/^(?:example|scam awareness|phishing example|training example|this is an example of a phishing message)[: ]+[“"].+[”"][.!]?$/.test(text))return uncertain()
-    const allUrls=new Set(extractUrls(raw))
+    const allUrls=new Set(extractUrls(safeRaw))
     if(Array.isArray(opts?.links))for(const l of opts.links)allUrls.add(l)
-    const indicators=analyzeBehavior(raw,[...allUrls],opts?.threatHashes,opts?.linkPairs||[])
+    const indicators=analyzeBehavior(safeRaw,[...allUrls],opts?.threatHashes,opts?.linkPairs||[])
     const w=(family,reason)=>warn(family,reason,indicators)
     if(requestsCode(text)) return w('credentials','Someone appears to be asking for a private code. Verify independently and never share the code.')
     if (/\bverify now\b.*\b(?:bit\.ly|tinyurl\.com)\//.test(text))
@@ -1256,7 +1292,7 @@ function show(el,a,big,rawText=''){
    rNum.textContent=scoreVal+'/100'
    rFil.style.setProperty('--risk',scoreVal+'%')
    reason.textContent=na.reason
-   const sn=String(nt||'').trim()
+   const sn=redactSensitive(String(nt||'').trim())
    prevBox.textContent=sn.length>180?sn.slice(0,177)+'…':sn
    prevBox.hidden=!sn
    const nInds=Array.isArray(na.indicators)?na.indicators:[]
@@ -1396,7 +1432,8 @@ function showLinkGuard(info){
  h2.textContent=info.urlVerdict?.databaseMatch?'Known malicious destination':(isDl?(isMal?'High-risk download blocked':'Suspicious download paused'):(isMal?'High-risk link blocked':'Suspicious link paused'))
 
  const target=document.createElement('div');target.className='target'
- target.textContent=isDl?`${info.dlVerdict.filename} (${host})`:info.url
+ const safeUrl=redactUrlQuery(info.url)
+ target.textContent=isDl?`${info.dlVerdict.filename} (${host})`:safeUrl
 
  const prov=document.createElement('div');prov.className='prov'
  const addTag=(txt,warn=false)=>{const s=document.createElement('span');s.className='tag'+(warn?' warn':'');s.textContent=txt;prov.append(s)}
@@ -1418,7 +1455,7 @@ function showLinkGuard(info){
  const det=document.createElement('details')
  const sum=document.createElement('summary');sum.textContent='View details'
  const detP=document.createElement('div');detP.style.marginTop='6px'
- detP.textContent=`Destination: ${info.url} · Stage: ${isDl?info.dlVerdict.stage:'link_activation_check'} · Provider: ${info.urlVerdict?.matchedProvider||'Local on-device inspection'}`
+ detP.textContent=`Destination: ${safeUrl} · Stage: ${isDl?info.dlVerdict.stage:'link_activation_check'} · Provider: ${info.urlVerdict?.matchedProvider||'Local on-device inspection'}`
  det.append(sum,detP)
 
  const actions=document.createElement('div');actions.className='actions'
@@ -1505,7 +1542,7 @@ const onLinkAux=e=>{if(e.button===1)handleLinkEvent(e,true)}
 const onLinkKey=e=>{if(e.key==='Enter'||e.key===' ')handleLinkEvent(e,false)}
 
 function stop(){
- closed=true;clearTimeout(timer);clearTimeout(flushTimer);scanDocument('stop',session,visit);clear();closeGuard()
+ closed=true;clearTimeout(timer);clearTimeout(flushTimer);scanDocument('stop',session,visit);clear();closeGuard();classified.clear();confirmedNavigations.clear()
  if(badge){badge.remove();badge=badgeCard=badgeDot=badgeTitle=badgeMeta=badgeScanned=badgeActive=badgeHost=badgeMode=badgeIcon=null}
  removeEventListener('keydown',escape,true)
  document.removeEventListener('click',onLinkClick,true)

@@ -51,6 +51,10 @@ async function controls(action='state',host){
    document.querySelector('#ti-count').textContent=(Array.isArray(tf.hashes)?tf.hashes.length:0)+' SHA-256 hashes'
    document.querySelector('#ti-last').textContent=tf.lastSuccessAt?new Date(tf.lastSuccessAt).toLocaleString():'Never'
    document.querySelector('#ti-next').textContent=tf.nextRefreshAt?new Date(tf.nextRefreshAt).toLocaleString():'Manual / Offline'
+   const egressEl=document.querySelector('#priv-egress')
+   if(egressEl){
+    egressEl.textContent=(tf.autoUpdate&&!tf.offlineMode)?'Signed threat-feed sync only (raw.githubusercontent.com) · no message/file egress':'None (offline / local seed)'
+   }
    const autoBox=document.querySelector('#ti-auto')
    if(autoBox){
     autoBox.checked=Boolean(tf.autoUpdate)

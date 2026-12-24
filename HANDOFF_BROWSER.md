@@ -87,3 +87,15 @@
 - **Remaining Limitations:**
   - **System-wide file opening / native download manager:** Within the strict MV3 permission boundary (`activeTab`, `scripting`, `sidePanel`, `storage`, `alarms`; no `downloads`/`nativeMessaging` permission), CyberShield intercepts in-page download/navigation links and inspects user-selected files locally. Protecting files opened directly from the OS file manager requires a separate desktop companion service.
   - **Offline raster OCR:** `BarcodeDetector` is unavailable on Linux headless Chromium; `qr.js` handles QR codes offline, while raster pixel OCR for English/Tamil requires bundling local `tesseract` / `eng`+`tam` traineddata (not bundled to keep extension size small; `ocrStatus: 'unavailable_offline'` is reported honestly when no local OCR hook is present).
+
+
+## 7. Privacy-Preserving AI Architecture & Canary Verification
+
+- **Sensitive Information Redaction (`apps/browser-extension/context.js`, `detect.js`, `monitor.js`, `docscan.js`):**
+  - `redactSensitive()` and `redactUrlQuery()` redact OTPs, PINs, CVVs, passwords, bank account numbers, card numbers, Aadhaar, PAN, private keys, Bearer/JWT/API tokens, and sensitive URL query parameters (`token`, `otp`, `password`, `secret`, etc.) **before** classification, warning previews, link-guard dialogs, and document excerpts while preserving surrounding scam context (`"Share your OTP 929182 immediately."` → `"Share your OTP [REDACTED] immediately."`, still classified `SUSPICIOUS` / `credentials`).
+- **Memory & Storage Protection (`apps/browser-extension/monitor.js`):**
+  - Transient in-memory classification cache (`classified`) is bounded to 256 entries and cleared alongside `confirmedNavigations` on `stop()`. Zero raw messages are persisted to `chrome.storage`, `localStorage`, `sessionStorage`, `indexedDB`, or `console.log`.
+- **Privacy Dashboard (`apps/browser-extension/dashboard.html`, `dashboard.js`):**
+  - `03 / PRIVACY` displays live on-device AI status, local processing status, sensitive redaction status, and accurate external communication status (`None (offline / local seed)` vs `Signed threat-feed sync only (raw.githubusercontent.com) · no message/file egress`).
+- **Canary Verification (`tests/privacy_e2e.py` in installed Brave):**
+  - Tested 7 synthetic canaries (`929182`, `ABCDE1234F`, `4321 8765 1234`, `sk_live_canary998877`, `secretCanaryXYZ`, `884422`, `CS_DRAFT_CANARY_7766` in password/draft fields) across offline mode, `threatRefresh` failure, and page reload: **0 outbound leaks, 0 storage leaks, 0 console leaks, 0 diagnostic leaks**.
