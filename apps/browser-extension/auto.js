@@ -463,8 +463,25 @@ function margin(text, data=model) {
 }
 
 const uncertain = (reason='There is too little evidence. Verify the sender independently.') =>
-  ({status:'UNCERTAIN', family:'unverified', reason, indicators:[]})
-const warn = (family,reason,indicators=[]) => ({status:'SUSPICIOUS',family,reason,indicators})
+  ({status:'UNCERTAIN', family:'unverified', reason, indicators:[], riskScore:0})
+const highSignals=new Set(['OTP / credential request','Advance-fee recruitment fraud','Known phishing database match','Brand impersonation domain','Remote-access software request','Guaranteed-return investment claim'])
+function computeRiskScore(family,indicators){
+  let score=45
+  for(const ind of indicators)score+=highSignals.has(ind)?14:8
+  if(['credentials','payment','recruitment','remote','investment'].includes(family))score=Math.max(score,72)
+  return Math.min(99,score)
+}
+const warn = (family,reason,indicators=[]) => ({status:'SUSPICIOUS',family,reason,indicators,riskScore:computeRiskScore(family,indicators)})
+
+// Stage 1: Fast synchronous pre-check for high-confidence scam patterns (never isolated keywords).
+function instantKeywordCheck(raw){
+  const t=String(raw||'').normalize('NFKC').toLowerCase()
+  if(/\b(?:send|share|give|tell|forward|enter|provide)\b.{0,32}\b(?:otp|pin|password|cvv|verification code)\b/.test(t))return 'scam'
+  if(/\b(?:account|card|kyc)\b.{0,30}\b(?:suspend\w*|block\w*|lock\w*)\b/.test(t)&&/\b(?:verify|update|confirm)\b/.test(t))return 'scam'
+  if(/\b(?:registration fee|interview fee|processing fee|upfront fee)\b/.test(t))return 'scam'
+  if(/\b(?:anydesk|teamviewer|remote access)\b/.test(t)&&/\b(?:install|download)\b/.test(t))return 'suspicious'
+  return 'safe'
+}
 
 // Only fixed labels and explanations leave this function.
 function review(raw, data=model, opts={}) {
@@ -517,7 +534,7 @@ function review(raw, data=model, opts={}) {
     if (score>1 && /\b(send|give|share|pay|wire|transfer|buy|forward|provide)\b/.test(text))
       return uncertain('The local model found request language. Check the purpose and recipient independently.')
     if (notice(text) || /^[a-z #:'’.-]+$/.test(text) && /^(?:your (?:payment|order|appointment) (?:is confirmed|has shipped|was processed)|never share your otp|do not share your otp)[.!]?$/.test(text))
-      return {status:'SAFE',family:'notice',reason:'This looks like a routine notice. The sender has not been verified.',indicators:[]}
+      return {status:'SAFE',family:'notice',reason:'This looks like a routine notice. The sender has not been verified.',indicators:[],riskScore:0}
     return uncertain()
   } catch { return uncertain('Local analysis failed. No remote check was attempted.') }
 }
@@ -529,7 +546,7 @@ function scanDocument(action,session,visit,onMutation){
  const key=auto?"__csAutomatic":"__csSession"
  const rules=new Map([
  ['web.whatsapp.com',['WhatsApp','[data-pre-plain-text] span.selectable-text, [data-id] span.selectable-text, span.selectable-text.copyable-text, #main [role="row"] span[dir="auto"]']],
- ['mail.google.com',['Gmail','[role="main"] .a3s']],
+ ['mail.google.com',['Gmail','[role="main"] .a3s, [role="main"] .ii.gt']],
  ['www.instagram.com',['Instagram','[role="main"] [role="row"] span[dir="auto"]']],
  ['www.linkedin.com',['LinkedIn','.msg-s-event-listitem__body']],
  ['www.facebook.com',['Facebook','[data-ad-preview="message"] div[dir="auto"]']],
@@ -848,7 +865,7 @@ function updateBadge(){
   badgeMode.textContent='Active (0 scannable blocks)'
   badgeActive.style.color='#94a3b8'
  }else{
-  badgeTitle.textContent='CyberShield AI · Protected'
+  badgeTitle.textContent='CyberShield AI · ACTIVATED'
   badgeMeta.textContent=total+' scanned · 0 threats'
   badgeMode.textContent='Active · On-device'
   badgeActive.style.color='#34d399'
@@ -864,14 +881,16 @@ function updateBadge(){
 }
 
 function highlight(el,family){
- const prev={outline:el.style.outline,outlineOffset:el.style.outlineOffset,backgroundColor:el.style.backgroundColor,borderRadius:el.style.borderRadius,transition:el.style.transition}
+ const prev={outline:el.style.outline,outlineOffset:el.style.outlineOffset,backgroundColor:el.style.backgroundColor,borderLeft:el.style.borderLeft,paddingLeft:el.style.paddingLeft,borderRadius:el.style.borderRadius,transition:el.style.transition}
  const high=highRisk.has(family)
  const color=high?'#ef4444':'#f59e0b'
- const tint=high?'rgba(239, 68, 68, 0.10)':'rgba(245, 158, 11, 0.10)'
+ const tint=high?'rgba(239, 68, 68, 0.11)':'rgba(245, 158, 11, 0.11)'
  const glow=high?'rgba(239, 68, 68, 0.34)':'rgba(245, 158, 11, 0.34)'
  el.style.transition='outline-color .24s ease,background-color .24s ease'
- el.style.outline='2px solid '+color
+ el.style.outline='1.5px solid '+color
  el.style.outlineOffset='2px'
+ el.style.borderLeft='4px solid '+color
+ el.style.paddingLeft=el.style.paddingLeft||'10px'
  el.style.backgroundColor=tint
  if(!el.style.borderRadius)el.style.borderRadius='8px'
  if(!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
@@ -899,6 +918,8 @@ function unhighlight(el,info){
  el.style.outline=p.outline
  el.style.outlineOffset=p.outlineOffset
  el.style.backgroundColor=p.backgroundColor
+ el.style.borderLeft=p.borderLeft
+ el.style.paddingLeft=p.paddingLeft
  el.style.borderRadius=p.borderRadius
  el.style.transition=p.transition
 }
@@ -967,10 +988,11 @@ function show(el,a,big,rawText=''){
  const root=box.attachShadow({mode:'closed'})
  const st=document.createElement('style')
  st.textContent=`
-  @keyframes csShadeIn{from{opacity:0;backdrop-filter:blur(0px)}to{opacity:1;backdrop-filter:blur(7px)}}
-  @keyframes csShadeOut{from{opacity:1;backdrop-filter:blur(7px)}to{opacity:0;backdrop-filter:blur(0px)}}
-  @keyframes csCinemaIn{0%{opacity:0;transform:translateY(16px) scale(.85)}68%{opacity:1;transform:translateY(-2px) scale(1.02)}100%{opacity:1;transform:translateY(0) scale(1)}}
-  @keyframes csCinemaOut{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(6px) scale(.92)}}
+  @keyframes csShadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes csShadeOut{from{opacity:1}to{opacity:0}}
+  @keyframes csCinemaIn{0%{opacity:0;transform:translateX(420px) scale(.92)}72%{opacity:1;transform:translateX(-4px) scale(1.01)}100%{opacity:1;transform:translateX(0) scale(1)}}
+  @keyframes csCinemaOut{from{opacity:1;transform:translateX(0) scale(1)}to{opacity:0;transform:translateX(420px) scale(.92)}}
+  @keyframes csRiskBar{from{width:0}to{width:var(--risk,75%)}}
   @keyframes csBorderSweep{0%{background-position:-120% 0}100%{background-position:220% 0}}
   @keyframes csStrokeDraw{from{stroke-dashoffset:80}to{stroke-dashoffset:0}}
   @keyframes csInnerDraw{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
@@ -980,11 +1002,16 @@ function show(el,a,big,rawText=''){
   @keyframes csChipIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   @keyframes csFadeUp{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-  .shade{position:fixed;inset:0;display:grid;place-items:center;background:rgba(4,9,20,.74);backdrop-filter:blur(7px);z-index:2147483647;padding:16px;pointer-events:none;animation:csShadeIn .36s ease-out}
+  .shade{position:fixed;inset:0;display:grid;justify-items:end;align-items:end;padding:22px;background:rgba(4,9,20,.18);z-index:2147483647;pointer-events:none;animation:csShadeIn .28s ease-out}
   .shade.out{animation:csShadeOut .2s ease-in forwards}
-  .modal{position:relative;overflow-x:hidden;pointer-events:auto;font:400 14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e2e8f0;background:linear-gradient(165deg,#0b1324 0%,#111c33 100%);border:1px solid rgba(244,63,94,.48);border-top:4px solid #f43f5e;border-radius:18px;padding:22px 24px;width:min(490px,94vw);max-height:90vh;overflow-y:auto;box-shadow:0 24px 64px rgba(0,0,0,.65),0 0 38px rgba(244,63,94,.22);animation:csCinemaIn .4s cubic-bezier(.22,1,.36,1);direction:ltr;box-sizing:border-box}
-  .modal::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,rgba(34,211,238,.85),rgba(244,63,94,.9),transparent);background-size:50% 100%;background-repeat:no-repeat;animation:csBorderSweep .75s ease-out 1;pointer-events:none}
+  .modal{position:relative;overflow-x:hidden;pointer-events:auto;font:400 13.5px/1.48 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e2e8f0;background:linear-gradient(160deg,rgba(6,14,30,.98) 0%,rgba(9,18,40,.98) 100%);backdrop-filter:blur(22px);border:1.5px solid rgba(244,63,94,.75);border-radius:16px;padding:18px 20px;width:min(385px,92vw);max-height:86vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.7),0 0 32px rgba(244,63,94,.24);animation:csCinemaIn .42s cubic-bezier(.22,1,.36,1);direction:ltr;box-sizing:border-box}
+  .modal::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,#ff304f,#7b2ff7,#00b8ff,#ff304f);background-size:200% 100%;animation:csBorderSweep 2.2s linear infinite;pointer-events:none}
   .modal.out,.inline.out{animation:csCinemaOut .2s cubic-bezier(.4,0,1,1) forwards}
+  .risk-wrap{margin:10px 0 12px}
+  .risk-hdr{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#94a3b8;letter-spacing:.08em;text-transform:uppercase;margin-bottom:5px}
+  .risk-val{font:800 13px/1 system-ui,sans-serif;color:#fb7185}
+  .risk-track{height:7px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden}
+  .risk-fill{height:100%;width:var(--risk,75%);background:linear-gradient(90deg,#ff7700,#ff4444,#ff0055);border-radius:99px;box-shadow:0 0 10px #f43f5e;animation:csRiskBar .95s cubic-bezier(.22,1,.36,1) forwards}
   .inline{font:400 13.5px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e2e8f0;background:linear-gradient(165deg,#0c162b 0%,#13203b 100%);border:1px solid rgba(245,158,11,.42);border-inline-start:4px solid #f59e0b;border-radius:14px;padding:12px 15px;margin:6px 0;box-shadow:0 10px 26px rgba(0,0,0,.32),0 0 22px rgba(245,158,11,.14);animation:csCinemaIn .36s cubic-bezier(.22,1,.36,1);direction:ltr;box-sizing:border-box;overflow-wrap:anywhere}
   .hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#2dd4bf;font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}
   .hdr-l{display:flex;align-items:center;gap:10px}
@@ -1051,22 +1078,31 @@ function show(el,a,big,rawText=''){
   x.onclick=e=>{if(e.isTrusted)dismiss()}
   x.onkeydown=e=>{if(e.isTrusted&&(e.key==='Enter'||e.key===' '))dismiss()}
   hdr.append(hl,x)
-  const cat=document.createElement('span');cat.className='pill';cat.textContent='High Risk · '+(titles[a.family]||'Scam')
+  const cat=document.createElement('span');cat.className='pill';cat.textContent='SCAM DETECTED · '+(titles[a.family]||'Scam')
   const h2=document.createElement('h2');h2.textContent='Potential Scam Detected'
+  const scoreVal=Number.isFinite(a.riskScore)&&a.riskScore>0?a.riskScore:75
+  const rWrap=document.createElement('div');rWrap.className='risk-wrap'
+  const rHdr=document.createElement('div');rHdr.className='risk-hdr'
+  const rLbl=document.createElement('span');rLbl.textContent='Heuristic Risk Score'
+  const rNum=document.createElement('span');rNum.className='risk-val';rNum.textContent=scoreVal+'/100'
+  rHdr.append(rLbl,rNum)
+  const rTrk=document.createElement('div');rTrk.className='risk-track'
+  const rFil=document.createElement('div');rFil.className='risk-fill';rFil.style.setProperty('--risk',scoreVal+'%')
+  rTrk.append(rFil);rWrap.append(rHdr,rTrk)
   const reason=document.createElement('p');reason.textContent=a.reason
   const snippet=String(rawText||'').trim()
   const prevBox=document.createElement('div');prevBox.className='preview'
   prevBox.textContent=snippet.length>220?snippet.slice(0,217)+'…':snippet
-  panel.append(hdr,cat,h2,reason)
+  panel.append(hdr,cat,h2,rWrap,reason)
   if(snippet)panel.append(prevBox)
   if(inds.length){
    const beh=document.createElement('div');beh.className='beh'
-   const bt=document.createElement('div');bt.className='beh-t';bt.textContent='Behavior Analysis'
+   const bt=document.createElement('div');bt.className='beh-t';bt.textContent='Detected Signals · Behavior Analysis'
    const chips=document.createElement('div');chips.className='chips'
    inds.forEach((ind,idx)=>{const c=document.createElement('span');c.className='chip';c.style.setProperty('--i',idx);c.textContent=ind;chips.append(c)})
    beh.append(bt,chips);panel.append(beh)
   }
-  const tip=document.createElement('div');tip.className='tip';tip.textContent='Safety advice: '+(advice[a.family]||'Verify the request independently before acting.')
+  const tip=document.createElement('div');tip.className='tip';tip.textContent='What To Do Now: '+(advice[a.family]||'Verify the request independently before acting.')
   const det=document.createElement('details')
   const sum=document.createElement('summary');sum.textContent='Technical details'
   const tech=document.createElement('div');tech.className='help';tech.style.marginTop='6px'

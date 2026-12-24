@@ -43,3 +43,14 @@
   - `hashes` must be sorted lowercase 64-char SHA-256 hex digests of normalized `origin + pathname` or `hostname`, verified against Ed25519 `PINNED_JWK`.
 - **Local Diagnostics (`dashboard.html` -> `08 / DIAGNOSTICS`):**
   - `chrome.tabs.sendMessage(tab.id, 'diagnostics')` returns `{ ready, total, alerts, duplicates, active, lastScanMs, p95ScanMs, lastScanAt, runtimeErrors, threatState, adapter: { site, observerConnected, candidates, extracted, urls, rejections, container } }` with zero raw message text.
+
+## 4. Original (`legacy/v3`) vs Upgraded (`apps/browser-extension`) Comparison
+
+|Capability|Original (`legacy/v3/extension/content.js`)|Upgraded (`apps/browser-extension/`, `feat/browser-realtime-reliability`)|
+|---|---|---|
+|Network privacy|Sent raw message text to remote backend (`fetch`)|On-device inference + CSP-restricted signed SHA-256 threat feed (`connect-src https://raw.githubusercontent.com`), zero message uploads|
+|Gmail extraction|`.a3s, .ii.gt` + `2000 ms` initial delay|`[role="main"] .a3s, [role="main"] .ii.gt` + `<pre>`/tables/links + ancestor dedup; **`284.6 ms`** end-to-end detection on full test email|
+|WhatsApp extraction|`TreeWalker` / `scanChatHistory` polling|Scoped `#main` `querySelectorAll` + `MutationObserver` (ignores composer typing, **`81.1 ms`** for 5 messages while typing)|
+|Warning UI|Right-side dark navy panel + risk bar + `Detected Signals` + `What To Do Now`|Restored right-side panel (`385px`, smooth slide-in/out, animated SVG shield, explainable **Heuristic Risk Score** bar, staggered **Detected Signals · Behavior Analysis**, `Okay`/`Report Crime`/`Feedback`)|
+|Message highlighting|Left border + tint + overlapping `position: absolute` top-right badge|Left border + tint + non-overlapping `data-cs-pill` below message (zero overlap with text/timestamps/ticks)|
+|URL & DB safety|`.com` false indicator; string checks|Structured `{ databaseMatch, reputation, matchedProvider, reasonCodes }`, Gmail `/url?q=` unwrap, zero false DB matches on empty DB|

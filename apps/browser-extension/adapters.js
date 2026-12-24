@@ -5,7 +5,7 @@ export function scanDocument(action,session,visit,onMutation){
  const key=auto?"__csAutomatic":"__csSession"
  const rules=new Map([
  ['web.whatsapp.com',['WhatsApp','[data-pre-plain-text] span.selectable-text, [data-id] span.selectable-text, span.selectable-text.copyable-text, #main [role="row"] span[dir="auto"]']],
- ['mail.google.com',['Gmail','[role="main"] .a3s']],
+ ['mail.google.com',['Gmail','[role="main"] .a3s, [role="main"] .ii.gt']],
  ['www.instagram.com',['Instagram','[role="main"] [role="row"] span[dir="auto"]']],
  ['www.linkedin.com',['LinkedIn','.msg-s-event-listitem__body']],
  ['www.facebook.com',['Facebook','[data-ad-preview="message"] div[dir="auto"]']],

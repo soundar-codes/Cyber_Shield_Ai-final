@@ -14,8 +14,25 @@ export function margin(text, data=model) {
 }
 
 const uncertain = (reason='There is too little evidence. Verify the sender independently.') =>
-  ({status:'UNCERTAIN', family:'unverified', reason, indicators:[]})
-const warn = (family,reason,indicators=[]) => ({status:'SUSPICIOUS',family,reason,indicators})
+  ({status:'UNCERTAIN', family:'unverified', reason, indicators:[], riskScore:0})
+const highSignals=new Set(['OTP / credential request','Advance-fee recruitment fraud','Known phishing database match','Brand impersonation domain','Remote-access software request','Guaranteed-return investment claim'])
+function computeRiskScore(family,indicators){
+  let score=45
+  for(const ind of indicators)score+=highSignals.has(ind)?14:8
+  if(['credentials','payment','recruitment','remote','investment'].includes(family))score=Math.max(score,72)
+  return Math.min(99,score)
+}
+const warn = (family,reason,indicators=[]) => ({status:'SUSPICIOUS',family,reason,indicators,riskScore:computeRiskScore(family,indicators)})
+
+// Stage 1: Fast synchronous pre-check for high-confidence scam patterns (never isolated keywords).
+export function instantKeywordCheck(raw){
+  const t=String(raw||'').normalize('NFKC').toLowerCase()
+  if(/\b(?:send|share|give|tell|forward|enter|provide)\b.{0,32}\b(?:otp|pin|password|cvv|verification code)\b/.test(t))return 'scam'
+  if(/\b(?:account|card|kyc)\b.{0,30}\b(?:suspend\w*|block\w*|lock\w*)\b/.test(t)&&/\b(?:verify|update|confirm)\b/.test(t))return 'scam'
+  if(/\b(?:registration fee|interview fee|processing fee|upfront fee)\b/.test(t))return 'scam'
+  if(/\b(?:anydesk|teamviewer|remote access)\b/.test(t)&&/\b(?:install|download)\b/.test(t))return 'suspicious'
+  return 'safe'
+}
 
 // Only fixed labels and explanations leave this function.
 export function review(raw, data=model, opts={}) {
@@ -68,7 +85,7 @@ export function review(raw, data=model, opts={}) {
     if (score>1 && /\b(send|give|share|pay|wire|transfer|buy|forward|provide)\b/.test(text))
       return uncertain('The local model found request language. Check the purpose and recipient independently.')
     if (notice(text) || /^[a-z #:'’.-]+$/.test(text) && /^(?:your (?:payment|order|appointment) (?:is confirmed|has shipped|was processed)|never share your otp|do not share your otp)[.!]?$/.test(text))
-      return {status:'SAFE',family:'notice',reason:'This looks like a routine notice. The sender has not been verified.',indicators:[]}
+      return {status:'SAFE',family:'notice',reason:'This looks like a routine notice. The sender has not been verified.',indicators:[],riskScore:0}
     return uncertain()
   } catch { return uncertain('Local analysis failed. No remote check was attempted.') }
 }
