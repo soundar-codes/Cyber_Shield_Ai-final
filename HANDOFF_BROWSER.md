@@ -70,3 +70,20 @@
 - **Verified Regression & Installed-Extension Checks:**
   - `npm test`, `node tests/threat-intel.mjs`, `tests/adapters.py`, `tests/dashboard.py`, `tests/automatic.py`, `tests/alerts.py` (13/13 platforms), and `tests/lifecycle.py` (Tests A–J in Brave) all passed after the final edit.
   - Brave installed-extension verification confirmed `activeIdWhileAlertVisible: "composer"`, uninterrupted typing (`"Checking the schedule now"`), clickable page controls (`"Clicked!"`), single consolidated panel (`alertCountAfterSecondThreat: 1`), and captured `whatsapp-compact-right-panel.png` + WebM recording.
+
+## 6. Active Link Protection, Pre-Download & Local File/QR Inspector
+
+- **Real-Time Click Interception (`apps/browser-extension/monitor.js`):**
+  - Capturing-phase `click`, `auxclick` (middle-click), and `keydown` (`Enter`/`Space`) listeners re-evaluate the live `href` (`unwrapGmailUrl`), surrounding context, and download metadata at activation time.
+  - Dismissing an earlier message warning never authorizes a future risky navigation; `confirmedNavigations` only records explicit per-URL overrides from the protective guard dialog (`[data-cs-guard]`).
+- **Pre-Download File Risk Analysis (`apps/browser-extension/context.js`):**
+  - `inspectDownloadCandidate()` checks filename, extension, double extensions (e.g. `.pdf.exe`), risky executable/archive types, source URL reputation, and surrounding text while reporting exact provenance (`urlChecked`, `metadataChecked`, `contentScanned: false`).
+- **Isolated Local Document & QR Inspector (`apps/browser-extension/docscan.js`, `qr.js`, `docworker.js`, `dashboard.html`, `dashboard.js`):**
+  - Runs in a CSP-isolated Web Worker (`worker-src 'self'`) with `15 MB` file-size limit, `20 MB` archive decompression limit, `100` entry limit, `8 s` timeout, and user cancellation (`Cancel scan`).
+  - Supports PDF (`/FlateDecode`, `/Encrypt`, corrupted PDF detection, `/URI` links), DOCX/XLSX/PPTX/ZIP (encrypted archive & `vbaProject.bin` macro flags without executing), TXT/CSV/HTML (tag/script stripped without loading external resources), PNG/JPEG metadata, and pure-JS QR code decoding (`qr.js` Versions 1–6 + `BarcodeDetector` fast path) + UPI payload parsing (`upi://pay`).
+  - Opt-in SHA-256 hash reputation check is disabled by default; zero file bytes or filenames are uploaded.
+- **Measured Acceptance Results (`tests/active_protection.py`, 15/15 PASS, 0 outbound requests):**
+  - PDF recruitment scam: `3.8 ms`, DOCX OTP scam: `1.3 ms`, QR code (`https://paypa1-secure.example/login`): `14.7 ms`, Educational cybersecurity PDF: `0.9 ms` (`SAFE`), Real Brave Web Worker PDF scan: `8.1 ms`.
+- **Remaining Limitations:**
+  - **System-wide file opening / native download manager:** Within the strict MV3 permission boundary (`activeTab`, `scripting`, `sidePanel`, `storage`, `alarms`; no `downloads`/`nativeMessaging` permission), CyberShield intercepts in-page download/navigation links and inspects user-selected files locally. Protecting files opened directly from the OS file manager requires a separate desktop companion service.
+  - **Offline raster OCR:** `BarcodeDetector` is unavailable on Linux headless Chromium; `qr.js` handles QR codes offline, while raster pixel OCR for English/Tamil requires bundling local `tesseract` / `eng`+`tam` traineddata (not bundled to keep extension size small; `ocrStatus: 'unavailable_offline'` is reported honestly when no local OCR hook is present).

@@ -183,3 +183,102 @@ export function analyzeBehavior(raw,links=[],threatHashes=null,linkPairs=[]){
  }
  return out
 }
+
+const riskyExts=new Set(['exe','msi','bat','cmd','scr','ps1','vbs','vbe','js','jse','jar','apk','dmg','pkg','iso','hta','lnk','com','pif','reg'])
+const archiveExts=new Set(['zip','rar','7z','tar','gz','tgz'])
+const docExts=new Set(['pdf','docx','xlsx','pptx','txt','csv','html','htm'])
+
+export function isDownloadUrl(rawUrl,hasDownloadAttr=false){
+ if(hasDownloadAttr)return true
+ try{
+  const u=new URL(unwrapGmailUrl(rawUrl))
+  const base=(u.pathname.split('/').pop()||'').toLowerCase()
+  const dot=base.lastIndexOf('.')
+  if(dot<=0)return false
+  const ext=base.slice(dot+1)
+  return riskyExts.has(ext)||archiveExts.has(ext)||docExts.has(ext)
+ }catch{return false}
+}
+
+export function inspectDownloadCandidate({url='',filename='',mime='',surroundingText='',threatHashes=null}={}){
+ const unwrapped=url?unwrapGmailUrl(url):''
+ let derivedName=String(filename||'').trim()
+ if(!derivedName&&unwrapped){
+  try{derivedName=decodeURIComponent(new URL(unwrapped).pathname.split('/').pop()||'')}catch{}
+ }
+ const lowerName=derivedName.toLowerCase()
+ const parts=lowerName.split('.').filter(Boolean)
+ const ext=parts.length>=2?parts[parts.length-1]:''
+ const prevExt=parts.length>=3?parts[parts.length-2]:''
+ const doubleExt=Boolean(prevExt&&riskyExts.has(ext)&&(docExts.has(prevExt)||archiveExts.has(prevExt)||['jpg','jpeg','png','webp'].includes(prevExt)))
+ const urlVerdict=unwrapped?inspectUrl(unwrapped,threatHashes):{risk:'unknown',family:'unverified',reason:'No source URL provided.',databaseMatch:false,reputation:'unknown',matchedProvider:null,reasonCodes:[]}
+ const reasons=[]
+ let risk='unknown',family='download'
+ if(urlVerdict.databaseMatch){
+  risk='high';family='link';reasons.push('Known malicious download source in local threat database')
+ }
+ if(doubleExt){
+  risk='high';reasons.push(`Misleading double extension (.${prevExt}.${ext})`)
+ }else if(riskyExts.has(ext)){
+  risk='high';reasons.push(`Executable or installable file type (.${ext})`)
+ }else if(archiveExts.has(ext)){
+  risk='suspicious';reasons.push(`Compressed archive (.${ext}) — contents cannot be verified before extraction`)
+ }
+ if(/\b(?:otp|kyc|urgent|verify|suspend|offer.?letter|invoice|refund|prize|lottery|tax|arrest)\b/i.test(lowerName)&&(riskyExts.has(ext)||archiveExts.has(ext))){
+  if(risk==='unknown')risk='suspicious'
+  reasons.push('Suspicious lure keyword in filename')
+ }
+ if(urlVerdict.risk==='high'&&risk!=='high'){risk='high';family=urlVerdict.family;reasons.push(urlVerdict.reason)}
+ else if(urlVerdict.risk==='suspicious'&&risk==='unknown'){risk='suspicious';family=urlVerdict.family;reasons.push(urlVerdict.reason)}
+ if(surroundingText){
+  const beh=analyzeBehavior(surroundingText,unwrapped?[unwrapped]:[],threatHashes)
+  for(const b of beh)if(!reasons.includes(b))reasons.push(b)
+  if(beh.length&&risk==='unknown')risk='suspicious'
+ }
+ if(mime&&/application\/(?:x-msdownload|x-dosexec|vnd\.android\.package-archive|x-sh)/i.test(mime)){
+  risk='high'
+  if(!reasons.some(r=>r.includes('Executable')))reasons.push('Executable MIME type: '+mime)
+ }
+ const hasHashes=Boolean(threatHashes&&((typeof threatHashes.size==='number'&&threatHashes.size>0)||(Array.isArray(threatHashes)&&threatHashes.length>0)))
+ return {
+  stage:'metadata_and_url_checked',
+  urlChecked:Boolean(unwrapped),
+  metadataChecked:Boolean(derivedName||ext||mime),
+  contentScanned:false,
+  reputationChecked:hasHashes,
+  risk,
+  family,
+  reasons:reasons.length?reasons:['Metadata and source URL checked; file contents have not been scanned.'],
+  filename:derivedName||'unknown',
+  ext,
+  doubleExt,
+  urlVerdict
+ }
+}
+
+export function analyzeQrPayload(payload,threatHashes=null){
+ const raw=String(payload||'').trim()
+ if(!raw)return {kind:'empty',risk:'unknown',reasons:[],urls:[]}
+ if(/^upi:\/\/pay\b/i.test(raw)){
+  let pa='',pn='',am='',tn=''
+  try{
+   const u=new URL(raw)
+   pa=u.searchParams.get('pa')||''
+   pn=u.searchParams.get('pn')||''
+   am=u.searchParams.get('am')||''
+   tn=u.searchParams.get('tn')||''
+  }catch{}
+  const reasons=[`UPI payment request${pn?' to '+pn:''}${pa?' ('+pa+')':''}${am?' for ₹'+am:''}`]
+  const beh=analyzeBehavior(`${pn} ${tn}`,[],threatHashes)
+  const risk=beh.length?'suspicious':'info'
+  for(const b of beh)reasons.push(b)
+  return {kind:'upi_payment',risk,pa,pn,am,tn,reasons,urls:[]}
+ }
+ const urls=extractUrls(raw)
+ if(urls.length){
+  const v=inspectUrl(urls[0],threatHashes)
+  return {kind:'url',risk:v.risk,reasons:[v.reason],urls,urlVerdict:v}
+ }
+ const beh=analyzeBehavior(raw,[],threatHashes)
+ return {kind:'text',risk:beh.length?'suspicious':'unknown',reasons:beh,urls:[]}
+}

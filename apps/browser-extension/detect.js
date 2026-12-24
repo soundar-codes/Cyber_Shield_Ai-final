@@ -89,3 +89,43 @@ export function review(raw, data=model, opts={}) {
     return uncertain()
   } catch { return uncertain('Local analysis failed. No remote check was attempted.') }
 }
+
+const awarenessRe=/\b(?:cybersecurity awareness|security training|how to spot (?:phishing|scams)|phishing awareness|educational guide|example of a scam|never share your otp|protect yourself from fraud|fraud prevention guide)\b/i
+
+export function analyzeDocumentContext(rawText,{filename='',links=[],threatHashes=null}={}){
+ const text=String(rawText||'').trim()
+ if(!text)return {status:'UNCERTAIN',family:'unverified',reason:'No readable text extracted from document.',indicators:[],riskScore:0,segmentsChecked:0,educationalContext:false}
+ const educationalContext=awarenessRe.test(text.slice(0,2500))
+ const allLinks=[...new Set([...extractUrls(text),...(Array.isArray(links)?links:[])])]
+ const linkRisky=allLinks.some(u=>{const v=inspectUrl(u,threatHashes);return v.risk==='high'||v.risk==='suspicious'})
+ // Segment into <= 1800-char chunks on paragraph/line boundaries (bounded to 60 chunks).
+ const rawParts=text.split(/\n{2,}|(?<=[.!?])\s+(?=[A-Z0-9])/).filter(Boolean)
+ const chunks=[]
+ let buf=''
+ for(const p of rawParts){
+  if(buf.length+p.length+1>1800){
+   if(buf)chunks.push(buf)
+   buf=p.slice(0,1800)
+  }else buf=buf?buf+'\n'+p:p
+  if(chunks.length>=60)break
+ }
+ if(buf&&chunks.length<60)chunks.push(buf)
+ const indicators=new Set()
+ let best=null,excerpt=''
+ for(const chunk of chunks){
+  const v=review(chunk,model,{links:allLinks,threatHashes})
+  for(const ind of v.indicators||[])indicators.add(ind)
+  if(v.status==='SUSPICIOUS'&&(!best||v.riskScore>best.riskScore)){
+   best=v
+   excerpt=chunk.slice(0,220)
+  }
+ }
+ // If educational/awareness document has no malicious/suspicious links and no active demand, treat as safe educational content.
+ if(educationalContext&&!linkRisky&&(!best||best.riskScore<85)){
+  return {status:'SAFE',family:'notice',reason:'Cybersecurity awareness or educational material detected; no active malicious links or credential harvesting demands found.',indicators:[],riskScore:0,segmentsChecked:chunks.length,educationalContext:true,excerpt:''}
+ }
+ if(best){
+  return {...best,indicators:[...indicators],segmentsChecked:chunks.length,educationalContext,excerpt}
+ }
+ return {status:'SAFE',family:'notice',reason:'No scam indicators detected in the extracted document text.',indicators:[...indicators],riskScore:0,segmentsChecked:chunks.length,educationalContext,excerpt:''}
+}

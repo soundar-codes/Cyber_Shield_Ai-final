@@ -79,3 +79,58 @@ async function controls(action='state',host){
 }
 controls()
 addEventListener('focus',()=>controls())
+
+const byId=id=>document.getElementById(id)
+const fileInput=byId('file-input'),fileCancel=byId('file-cancel'),fileStatus=byId('file-status'),fileResult=byId('file-result'),hashConsent=byId('hash-consent')
+let activeWorker=null,workerTimer=null
+function stopFileWorker(msg){
+ if(workerTimer){clearTimeout(workerTimer);workerTimer=null}
+ if(activeWorker){activeWorker.terminate();activeWorker=null}
+ if(fileCancel)fileCancel.disabled=true
+ if(msg&&fileStatus)fileStatus.textContent=msg
+}
+if(fileCancel)fileCancel.onclick=()=>stopFileWorker('Scan cancelled')
+if(fileInput)fileInput.onchange=async()=>{
+ const file=fileInput.files?.[0]
+ if(!file)return
+ stopFileWorker()
+ fileResult.replaceChildren()
+ fileStatus.textContent='Analyzing document…'
+ fileCancel.disabled=false
+ try{
+  const buf=await file.arrayBuffer()
+  fileStatus.textContent='Extracting text…'
+  let threatHashes=[],fileHashes=null
+  try{
+   const feed=await chrome.runtime.sendMessage({action:'threatState'})
+   if(Array.isArray(feed?.hashes))threatHashes=feed.hashes
+   if(hashConsent?.checked)fileHashes=threatHashes
+  }catch{}
+  if(hashConsent?.checked)fileStatus.textContent='Checking reputation…'
+  const worker=new Worker(chrome.runtime?.getURL?chrome.runtime.getURL('docworker.js'):'docworker.js',{type:'module'})
+  activeWorker=worker
+  workerTimer=setTimeout(()=>stopFileWorker('Scan timed out after 8s'),8000)
+  worker.onmessage=ev=>{
+   const d=ev.data
+   stopFileWorker()
+   if(!d?.ok){fileStatus.textContent='Scan incomplete';fileResult.textContent=d?.error||'Inspection error';return}
+   const r=d.result
+   fileStatus.textContent=`Analysis completed · ${r.status} (${r.durationMs} ms)`
+   const summary=document.createElement('p')
+   summary.textContent=`${r.filename} · ${r.reason}`
+   const prov=document.createElement('p')
+   prov.textContent=`Provenance: Metadata=${r.metadataChecked} | Content=${r.contentScanned} | Reputation=${r.reputationChecked} | QR=${r.qrScanned} | OCR=${r.ocrStatus}`
+   fileResult.append(summary,prov)
+   if(r.indicators?.length){
+    const ul=document.createElement('ul')
+    for(const ind of r.indicators){const li=document.createElement('li');li.textContent=ind;ul.append(li)}
+    fileResult.append(ul)
+   }
+   if(r.excerpt){
+    const pre=document.createElement('pre');pre.textContent=r.excerpt;fileResult.append(pre)
+   }
+  }
+  worker.onerror=()=>{stopFileWorker('Scan incomplete · worker error')}
+  worker.postMessage({id:1,buffer:buf,filename:file.name,mime:file.type,threatHashes,fileHashes},[buf])
+ }catch{stopFileWorker('Unable to inspect file')}
+}
