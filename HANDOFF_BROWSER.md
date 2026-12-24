@@ -122,3 +122,16 @@
   - Combined daily earnings / WFH / no-experience lures with claimed brands and shortened URLs / non-official sender domains (distinguishing `Forwarded message` headers) to surface `Work-from-home / daily earnings lure`, `Potential brand impersonation (unverified sender/link)`, `Suspicious recruitment / registration lure`, and `Shortened URL`.
 - **20-Email Gmail SPA Acceptance (`tests/gmail_spa.py` in installed Brave):**
   - `gmail20SpaEmails: "PASS"` across 20 consecutive inbox/search/sent/spam/forwarded/plain-text/HTML emails without `page.reload()`, with `#search` focused and private drafts excluded; `maxDetectionMsIncluding90msAsyncRender: 133.0 ms`, `p95DetectionMsIncluding90msAsyncRender: 110.1 ms`, `duplicatePillsObserved: 0`.
+
+## 10. Website Reputation & Unauthorized Redirect Protection
+
+- **Website Reputation & Category Engine (`apps/browser-extension/context.js`):**
+  - `assessWebsiteReputation()` classifies websites using evidence-based indicators (`Phishing website`, `Malware distribution website`, `High-risk download website`, `Deceptive advertisement website`, `Suspicious redirect network`, `Unknown reputation`) and separates copyright/streaming suspicion (`Suspected unauthorized streaming`, `Suspected unauthorized content distribution`) from technical malware/phishing.
+  - `classifyNavigationIntent()` & `isLegitimateAuthOrPaymentFlow()` preserve legitimate OAuth, banking, payment, educational, and embedded media flows while blocking fake play-button hijacks, deceptive download buttons, fake browser/player updates, and ad-redirect chains.
+- **Proactive Interception & Popup Tab Protection (`apps/browser-extension/monitor.js`, `worker.js`):**
+  - Content-script capturing listeners (`click`, `auxclick`, `keydown`, `submit`) prevent risky navigations and deceptive downloads **before connection**.
+  - `worker.js` uses existing `chrome.tabs.onCreated` / `chrome.tabs.onUpdated` APIs (zero new manifest permissions) to close unwanted cross-domain ad/popup/pop-under tabs (`popupClosed`) and notify the opener tab.
+  - Displays **"Potentially Unsafe Website"** (`Leave Website`, `View Analysis`, `Dismiss`, `Report Incorrect Classification`) and auto-collapsing (`5s`), grouped **"Unauthorized Redirect Blocked"** notifications stacked cleanly above any active site warning, plus expanded widget counters (`Reputation`, `Redirects blocked`, `Popups blocked`, `Risky downloads`, and clickable security events).
+- **14-Scenario Automated Acceptance (`tests/redirect_protection.py` in installed Brave):**
+  - `redirectProtection14Scenarios: "PASS"`, `preventedBeforeConnection: 4`, `detectedAfterNavigation: 0`, `unwantedTabsClosed: 3`, `legitimateAllowed: 4`, `falsePositives: 0`.
+  - Documented limitation: `page_script_location_replace_without_dnr` (direct same-tab `window.location.replace(...)` from page JS without a click/submit or `declarativeNetRequest` permission cannot be blocked before connection under the strict MV3 permission set).

@@ -165,18 +165,48 @@ async function manage(m){
   }else throw Error()
  })
 }
+const tabRep=new Map()
+const authPayHostRe=/^(?:accounts\.google\.com|login\.microsoftonline\.com|appleid\.apple\.com|github\.com|checkout\.stripe\.com|api\.razorpay\.com|www\.paypal\.com|paypal\.com|paytm\.com|phonepe\.com)$/i
+const adPopupHostRe=/\b(?:ad|ads|pop|popunder|click|track|promo|bet|casino|offer|redirect)\b|\.(?:tk|ml|ga|cf|gq|xyz|top|click)$/i
+
+async function checkPopupTab(tab,fromUpdate=false){
+ if(!tab?.id||!tab.openerTabId)return
+ const rep=tabRep.get(tab.openerTabId)
+ const rawUrl=tab.pendingUrl||tab.url||''
+ if(!rawUrl||!/^https?:\/\//i.test(rawUrl))return
+ let srcHost='',dstHost=''
+ try{srcHost=new URL(rep?.url||'').hostname.toLowerCase()}catch{}
+ try{dstHost=new URL(rawUrl).hostname.toLowerCase()}catch{return}
+ if(!dstHost||dstHost===srcHost||authPayHostRe.test(dstHost))return
+ const isAdHost=adPopupHostRe.test(dstHost)
+ const openerRisky=rep&&(rep.risk==='high'||rep.risk==='suspicious')
+ if(fromUpdate?!isAdHost:(!isAdHost&&!openerRisky))return
+ if(!await allowed(rep?.url||rawUrl))return
+ await chrome.tabs.remove(tab.id).catch(()=>{})
+ chrome.tabs.sendMessage(tab.openerTabId,{popupClosed:{dstHost,url:rawUrl,reason:isAdHost?'Suspicious advertising/popup domain':'Unwanted popup from high-risk website'}}).catch(()=>{})
+}
+
+chrome.tabs?.onCreated?.addListener?.(t=>{checkPopupTab(t,false).catch(()=>{})})
+chrome.tabs?.onUpdated?.addListener?.((_id,_chg,t)=>{if(t?.openerTabId)checkPopupTab(t,true).catch(()=>{})})
+chrome.tabs?.onRemoved?.addListener?.(id=>{tabRep.delete(id)})
+
 chrome.runtime.onMessage.addListener((m,s,reply)=>{
  if(s.id!==chrome.runtime.id)return
  const finish=p=>{p.then(reply,()=>reply(false));return true}
  if(s.tab&&s.frameId===0&&host(s.url)){
   if(m==='lease')return finish(allowed(s.url).then(async ok=>{
    if(ok){
+    tabRep.set(s.tab.id,{url:s.url,risk:tabRep.get(s.tab.id)?.risk||'unknown'})
     const feed=await threatStatus()
     if(feed?.version||feed?.hashes?.length)chrome.tabs.sendMessage(s.tab.id,{threatFeed:feed}).catch(()=>{})
    }
    return ok
   }))
-  if(['report','feedback'].includes(m)&&['https://web.whatsapp.com','https://mail.google.com'].includes(new URL(s.url).origin))
+  if(m?.siteReputation){
+   tabRep.set(s.tab.id,{url:s.url,risk:m.siteReputation.risk||'unknown',category:m.siteReputation.category||'Unknown reputation'})
+   reply(true);return
+  }
+  if(['report','feedback'].includes(m))
    return finish(allowed(s.url).then(async ok=>{
     if(!ok)return false
     await chrome.tabs.create({url:m==='report'?'https://cybercrime.gov.in/':chrome.runtime.getURL('feedback.html')})

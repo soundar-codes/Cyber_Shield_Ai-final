@@ -37,8 +37,10 @@ function icon(kind){
  return s
 }
 let closed=false,timer=null,flushTimer=null,flushScheduled=false,ready=false,reconnecting=false,gmailRetry=0,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false,threatHashes=null,threatState='Offline · Local rules',pageThreat=null,leaseOkUntil=0,flushing=false,lastActiveCount=0,lastScanMs=0,lastScanAt=0,runtimeErrors=0
-const scanLatencies=[]
-let badge=null,badgeCard=null,badgeDot=null,badgeTitle=null,badgeMeta=null,badgeScanned=null,badgeActive=null,badgeScam=null,badgeSusp=null,badgeLink=null,badgeLast=null,badgeList=null,badgeHost=null,badgeMode=null,badgeIcon=null
+let redirectsBlocked=0,popupsBlocked=0,downloadsIntercepted=0,unsafeSiteDismissed=false,repScanned=false,siteWarnBox=null,redirToastBox=null,redirToastTimer=null
+let siteRep={category:'Unknown reputation',technicalCategory:'Unknown reputation',copyrightCategory:null,risk:'unknown',indicators:[],domain:location.hostname||''}
+const scanLatencies=[],securityEvents=[]
+let badge=null,badgeCard=null,badgeDot=null,badgeTitle=null,badgeMeta=null,badgeScanned=null,badgeActive=null,badgeScam=null,badgeSusp=null,badgeLink=null,badgeRep=null,badgeRedir=null,badgePopup=null,badgeDl=null,badgeLast=null,badgeList=null,badgeHost=null,badgeMode=null,badgeIcon=null
 const categories={},classified=new Map(),instances=new Map(),activePopupHashes=new Set(),convAutoPopups=new Map(),cards=new Map(),closingBoxes=new Set(),pending=[]
 const seen=new WeakMap()
 
@@ -142,11 +144,15 @@ function ensureBadge(){
  }
  badgeMode=addRow('Monitoring')
  badgeHost=addRow('Website')
+ badgeRep=addRow('Reputation')
  badgeScanned=addRow('Scanned')
  badgeActive=addRow('Active threats')
  badgeScam=addRow('High-risk / Scam')
  badgeSusp=addRow('Suspicious')
  badgeLink=addRow('Suspicious links')
+ badgeRedir=addRow('Redirects blocked')
+ badgePopup=addRow('Popups blocked')
+ badgeDl=addRow('Risky downloads')
  badgeLast=addRow('Last scan')
  badgeList=document.createElement('div')
  badgeList.className='tlist'
@@ -197,17 +203,21 @@ function updateBadge(){
   badgeActive.style.color='#34d399'
  }
  badgeHost.textContent=location.hostname||'Local page'
+ if(badgeRep)badgeRep.textContent=siteRep.category||'Unknown reputation'
  badgeScanned.textContent=String(total)
  badgeActive.textContent=String(count)
  if(badgeScam)badgeScam.textContent=String(highCount)
  if(badgeSusp)badgeSusp.textContent=String(suspCount)
  if(badgeLink)badgeLink.textContent=String(linkCount)
+ if(badgeRedir)badgeRedir.textContent=String(redirectsBlocked)
+ if(badgePopup)badgePopup.textContent=String(popupsBlocked)
+ if(badgeDl)badgeDl.textContent=String(downloadsIntercepted)
  if(badgeLast)badgeLast.textContent=lastScanAt?new Date(lastScanAt).toLocaleTimeString():'Pending'
  if(badgeList){
   badgeList.replaceChildren()
   let idx=0
   for(const [el,item] of instances){
-   if(idx++>=8)break
+   if(idx++>=6)break
    const b=document.createElement('button')
    b.type='button';b.className='titem'
    b.title='Click to view threat analysis'
@@ -218,6 +228,18 @@ function updateBadge(){
    act.style.color='#22d3ee'
    b.append(lbl,act)
    b.onclick=ev=>{ev.preventDefault();ev.stopPropagation();if(el.isConnected)show(el,item.result,true,item.text||'',{manual:true})}
+   badgeList.append(b)
+  }
+  for(const evItem of securityEvents.slice(0,4)){
+   const b=document.createElement('button')
+   b.type='button';b.className='titem'
+   b.title='Click to review blocked event'
+   const lbl=document.createElement('span')
+   lbl.textContent=`${evItem.title} (${evItem.dstHost})`
+   const act=document.createElement('span')
+   act.textContent='Info';act.style.color='#fbbf24'
+   b.append(lbl,act)
+   b.onclick=ev=>{ev.preventDefault();ev.stopPropagation();showRedirectNotice(evItem,true)}
    badgeList.append(b)
   }
   badgeList.hidden=!badgeList.childElementCount
@@ -708,12 +730,133 @@ function showLinkGuard(info){
  })
 }
 
+function recordSecurityEvent(ev){
+ const existing=securityEvents.find(x=>x.kind===ev.kind&&x.dstHost===ev.dstHost)
+ if(existing){existing.count=(existing.count||1)+1;existing.ts=Date.now()}
+ else{
+  securityEvents.unshift({...ev,count:1,ts:Date.now()})
+  if(securityEvents.length>12)securityEvents.pop()
+ }
+ updateBadge()
+}
+
+function showRedirectNotice(ev,persistent=false){
+ if(redirToastTimer){clearTimeout(redirToastTimer);redirToastTimer=null}
+ if(redirToastBox){redirToastBox.remove();redirToastBox=null}
+ const box=document.createElement('div')
+ box.setAttribute('data-cs-redirect-notice','')
+ const bottomOffset=siteWarnBox?.isConnected?320:20
+ box.style.cssText=`all:initial!important;position:fixed!important;bottom:${bottomOffset}px!important;right:20px!important;z-index:2147483647!important;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif!important`
+ const root=box.attachShadow({mode:'closed'})
+ const st=document.createElement('style')
+ st.textContent=`@keyframes csRedIn{from{opacity:0;transform:translateX(24px) scale(.97)}to{opacity:1;transform:none}}
+ .c{width:min(340px,92vw);background:#080F1C;color:#F8FAFC;border:1px solid rgba(34,211,238,.5);border-radius:12px;padding:13px 14px;box-shadow:0 16px 40px rgba(0,0,0,.55);animation:csRedIn .24s cubic-bezier(.16,1,.3,1)}
+ .h{display:flex;align-items:center;justify-content:space-between;gap:8px;font:700 12px/1.2 system-ui,sans-serif;color:#22D3EE;margin-bottom:6px}
+ .p{font:400 12.5px/1.45 system-ui,sans-serif;color:#CBD5E1;margin:0 0 8px}
+ .kv{font:500 11.5px/1.4 ui-monospace,monospace;background:#111C30;border-radius:8px;padding:7px 9px;color:#E2E8F0;margin-bottom:8px;word-break:break-all}
+ .x{all:unset;cursor:pointer;color:#94A3B8;font-size:15px;padding:0 4px}
+ .x:hover{color:#F8FAFC}`
+ const c=document.createElement('div');c.className='c'
+ const h=document.createElement('div');h.className='h'
+ const title=document.createElement('span')
+ title.textContent=(ev.title||'Unauthorized Redirect Blocked')+(ev.count>1?` (×${ev.count})`:'')
+ const x=document.createElement('button');x.className='x';x.type='button';x.textContent='×'
+ x.onclick=()=>{box.remove();if(redirToastBox===box)redirToastBox=null}
+ h.append(title,x)
+ const p=document.createElement('p');p.className='p'
+ p.textContent=ev.summary||'CyberShield prevented this website from redirecting you to a suspicious external destination.'
+ const kv=document.createElement('div');kv.className='kv'
+ kv.textContent=`From: ${ev.srcHost||location.hostname}\nTo: ${ev.dstHost}\nReason: ${ev.reason}\nAction: ${ev.actionTaken}`
+ c.append(h,p,kv)
+ root.append(st,c)
+ document.documentElement.append(box)
+ redirToastBox=box
+ if(!persistent){
+  redirToastTimer=setTimeout(()=>{if(redirToastBox===box){box.remove();redirToastBox=null}},5000)
+ }
+}
+
+function showSiteWarning(){
+ if(unsafeSiteDismissed||siteWarnBox?.isConnected||modal)return
+ const box=document.createElement('div')
+ box.setAttribute('data-cs-site-warn','')
+ box.style.cssText='all:initial!important;position:fixed!important;bottom:20px!important;right:20px!important;z-index:2147483646!important;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif!important'
+ const root=box.attachShadow({mode:'closed'})
+ const st=document.createElement('style')
+ st.textContent=`@keyframes csSiteIn{from{opacity:0;transform:translateX(26px) scale(.96)}to{opacity:1;transform:none}}
+ .c{width:min(345px,92vw);background:#080F1C;color:#F8FAFC;border:1px solid ${siteRep.risk==='high'?'rgba(255,54,95,.55)':'rgba(245,158,11,.55)'};border-radius:14px;padding:15px;box-shadow:0 20px 50px rgba(0,0,0,.6);animation:csSiteIn .26s cubic-bezier(.16,1,.3,1)}
+ .top{display:flex;align-items:center;justify-content:space-between;font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.06em;color:${siteRep.risk==='high'?'#FF365F':'#F59E0B'};margin-bottom:6px}
+ h3{margin:0 0 6px;font:700 16px/1.25 system-ui,sans-serif;color:#F8FAFC}
+ p{margin:0 0 10px;font:400 12.5px/1.45 system-ui,sans-serif;color:#CBD5E1}
+ .meta{font:500 11.5px/1.45 system-ui,sans-serif;background:#111C30;border-radius:8px;padding:8px 10px;margin-bottom:10px;color:#E2E8F0}
+ ul{margin:0 0 10px;padding-left:16px;font-size:12px;color:#CBD5E1}
+ .acts{display:flex;flex-wrap:wrap;gap:6px}
+ button{cursor:pointer;border-radius:8px;padding:7px 10px;font:600 12px/1.2 system-ui,sans-serif;border:1px solid rgba(148,163,184,.28);background:#111C30;color:#E2E8F0}
+ .leave{background:#2DD4BF;color:#080F1C;border-color:transparent;flex:1}`
+ const c=document.createElement('div');c.className='c'
+ const top=document.createElement('div');top.className='top'
+ top.textContent=`WEBSITE REPUTATION · ${siteRep.risk.toUpperCase()}`
+ const h3=document.createElement('h3');h3.textContent='Potentially Unsafe Website'
+ const p=document.createElement('p')
+ p.textContent='This website shows indicators associated with deceptive advertising, risky downloads, or unwanted redirects. CyberShield is monitoring navigation attempts.'
+ const meta=document.createElement('div');meta.className='meta'
+ meta.textContent=`Domain: ${siteRep.domain}\nCategory: ${siteRep.category}\nBlocked redirects: ${redirectsBlocked} · Popups: ${popupsBlocked} · Downloads: ${downloadsIntercepted}`
+ const det=document.createElement('details')
+ const sum=document.createElement('summary');sum.textContent='View Analysis';sum.style.cursor='pointer';sum.style.color='#22D3EE';sum.style.fontSize='12px'
+ const ul=document.createElement('ul')
+ for(const ind of siteRep.indicators){const li=document.createElement('li');li.textContent=ind;ul.append(li)}
+ det.append(sum,ul)
+ const acts=document.createElement('div');acts.className='acts';acts.style.marginTop='10px'
+ const leave=document.createElement('button');leave.className='leave';leave.type='button';leave.textContent='Leave Website'
+ leave.onclick=()=>{if(history.length>1)history.back();else location.assign('about:blank')}
+ const dis=document.createElement('button');dis.type='button';dis.textContent='Dismiss'
+ dis.onclick=()=>{unsafeSiteDismissed=true;box.remove();siteWarnBox=null}
+ const rep=document.createElement('button');rep.type='button';rep.textContent='Report Incorrect Classification'
+ rep.onclick=()=>{api.sendMessage('feedback').catch(()=>{});unsafeSiteDismissed=true;box.remove();siteWarnBox=null}
+ acts.append(leave,dis,rep)
+ c.append(top,h3,p,meta,det,acts)
+ root.append(st,c)
+ document.documentElement.append(box)
+ siteWarnBox=box
+}
+
+function scanPageReputation(){
+ if(special||!document.body)return
+ const links=document.querySelectorAll('a[href],button,[role="button"]')
+ let downloadButtonCount=0,hasFakePlay=false,hasFakeDownload=false,hasFakeUpdate=false
+ for(let i=0;i<Math.min(links.length,120);i++){
+  const el=links[i]
+  if(el.closest('[data-cs-alert],[data-cs-badge],[data-cs-guard],[data-cs-site-warn],[data-cs-redirect-notice]'))continue
+  const txt=(el.textContent||el.getAttribute('aria-label')||'').trim()
+  const cls=(el.className&&typeof el.className==='string'?el.className:'')
+  if(/\b(?:download|mirror|server\s*\d|get file)\b/i.test(txt))downloadButtonCount++
+  if(el.hasAttribute('data-fake-play')||/fake-play/i.test(cls))hasFakePlay=true
+  if(el.hasAttribute('data-fake-download')||/fake-download/i.test(cls))hasFakeDownload=true
+  if(/\b(?:update (?:browser|flash|player)|device is infected|virus detected)\b/i.test(txt))hasFakeUpdate=true
+ }
+ const bodyText=(document.body.innerText||'').slice(0,2000)
+ siteRep=assessWebsiteReputation({
+  url:location.href,
+  title:document.title||'',
+  text:bodyText,
+  hasFakePlay,
+  hasFakeDownload,
+  hasFakeUpdate,
+  downloadButtonCount,
+  popupAttempts:popupsBlocked,
+  redirectAttempts:redirectsBlocked,
+  threatHashes
+ })
+ api.sendMessage({siteReputation:siteRep}).catch(()=>{})
+ if(siteRep.risk==='high')showSiteWarning()
+}
+
 function handleLinkEvent(e,newTabHint=false){
  if(closed)return
  const t=e.target
  if(!t||typeof t.closest!=='function')return
- if(t.closest('[data-cs-alert],[data-cs-guard],[data-cs-badge]'))return
- const link=t.closest('a[href],area[href],[role="link"][data-href]')
+ if(t.closest('[data-cs-alert],[data-cs-guard],[data-cs-badge],[data-cs-site-warn],[data-cs-redirect-notice]'))return
+ const link=t.closest('a[href],area[href],[role="link"][data-href],button[data-href]')
  if(!link)return
  const rawHref=link.getAttribute('href')||link.getAttribute('data-href')||link.href||''
  if(!rawHref||rawHref.startsWith('#')||/^javascript:/i.test(rawHref))return
@@ -722,22 +865,47 @@ function handleLinkEvent(e,newTabHint=false){
  const unwrapped=unwrapGmailUrl(liveUrl)
  if(!/^https?:/i.test(unwrapped))return
  if(confirmedNavigations.has(unwrapped))return
- const urlVerdict=inspectUrl(unwrapped,threatHashes)
+
+ const lTxt=(link.textContent||link.getAttribute('aria-label')||'').trim()
+ const lCls=typeof link.className==='string'?link.className:''
  const dlAttr=link.hasAttribute('download')
  const dlName=link.getAttribute('download')||''
  const isDl=isDownloadUrl(unwrapped,dlAttr)
+ const isPlay=link.hasAttribute('data-fake-play')||/play/i.test(lCls)||/^(?:play|watch now|stream hd|play movie)$/i.test(lTxt)
+ const isFakeDl=link.hasAttribute('data-fake-download')||/fake-download/i.test(lCls)
+ const isFakeUpd=/\b(?:update (?:browser|flash|player)|install codec|antivirus update)\b/i.test(lTxt)
+ const userIntent=isDl?'download':(isPlay?'play_video':(isFakeDl?'fake_download':(isFakeUpd?'fake_update':'link_click')))
+
+ const intent=classifyNavigationIntent({sourceUrl:location.href,targetUrl:unwrapped,userIntent,linkText:lTxt,reputation:siteRep,threatHashes})
+ const urlVerdict=intent.urlVerdict||inspectUrl(unwrapped,threatHashes)
  const ctxEl=link.closest('[data-id],[data-message-id],[role="row"],.a3s,.ii.gt,article,p,div')
  const ctxText=ctxEl?(ctxEl.innerText||ctxEl.textContent||'').slice(0,600):''
- const dlVerdict=isDl?inspectDownloadCandidate({url:unwrapped,filename:dlName,surroundingText:ctxText,threatHashes}):null
- const behReasons=analyzeBehavior(ctxText,[unwrapped],threatHashes,[{text:link.textContent||'',href:unwrapped}])
+ const dlVerdict=isDl?(intent.dlVerdict||inspectDownloadCandidate({url:unwrapped,filename:dlName,surroundingText:ctxText,threatHashes})):null
+ const behReasons=analyzeBehavior(ctxText,[unwrapped],threatHashes,[{text:lTxt,href:unwrapped}])
  const flaggedParent=Boolean(ctxEl&&instances.has(ctxEl))
- const riskyUrl=urlVerdict.risk==='high'||urlVerdict.risk==='suspicious'||urlVerdict.databaseMatch===true
- const riskyDl=Boolean(dlVerdict&&(dlVerdict.risk==='high'||dlVerdict.risk==='suspicious'))
- const deceptiveOrFlagged=behReasons.includes('Deceptive hyperlink text')||(flaggedParent&&urlVerdict.risk==='unknown')
- if(!riskyUrl&&!riskyDl&&!deceptiveOrFlagged)return
+ const shouldBlock=intent.action==='block'||intent.action==='warn'||urlVerdict.risk==='high'||urlVerdict.risk==='suspicious'||urlVerdict.databaseMatch===true||Boolean(dlVerdict&&(dlVerdict.risk==='high'||dlVerdict.risk==='suspicious'))||behReasons.includes('Deceptive hyperlink text')||(flaggedParent&&urlVerdict.risk==='unknown')
+ if(!shouldBlock)return
+
  e.preventDefault()
  e.stopPropagation()
  e.stopImmediatePropagation()
+
+ let dstHost=''
+ try{dstHost=new URL(unwrapped).hostname}catch{dstHost=unwrapped}
+
+ if(isDl||dlVerdict){
+  downloadsIntercepted++
+  recordSecurityEvent({kind:'download',title:'Risky Download Intercepted',srcHost:location.hostname,dstHost,reason:dlVerdict?.reasons?.[0]||intent.reason,actionTaken:'Prevented before download started'})
+  showLinkGuard({url:unwrapped,rawUrl:liveUrl,newTab:true,urlVerdict,dlVerdict,behReasons})
+  return
+ }
+ if(userIntent==='play_video'||userIntent==='fake_download'||userIntent==='fake_update'){
+  redirectsBlocked++
+  const evObj={kind:'redirect',title:'Unauthorized Redirect Blocked',srcHost:location.hostname,dstHost,reason:intent.reason,actionTaken:'Prevented before connection'}
+  recordSecurityEvent(evObj)
+  showRedirectNotice(evObj)
+  return
+ }
  showLinkGuard({
   url:unwrapped,
   rawUrl:liveUrl,
@@ -748,17 +916,38 @@ function handleLinkEvent(e,newTabHint=false){
  })
 }
 
+function onFormSubmit(e){
+ if(closed)return
+ const form=e.target
+ if(!form||form.tagName!=='FORM')return
+ const act=form.getAttribute('action')||''
+ if(!act)return
+ let targetUrl=''
+ try{targetUrl=new URL(act,location.href).href}catch{return}
+ const intent=classifyNavigationIntent({sourceUrl:location.href,targetUrl,userIntent:'auto_redirect',reputation:siteRep,threatHashes})
+ if(intent.action==='block'){
+  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()
+  redirectsBlocked++
+  let dstHost=''
+  try{dstHost=new URL(targetUrl).hostname}catch{dstHost=targetUrl}
+  const evObj={kind:'redirect',title:'Unauthorized Redirect Blocked',srcHost:location.hostname,dstHost,reason:intent.reason,actionTaken:'Prevented form redirect before connection'}
+  recordSecurityEvent(evObj)
+  showRedirectNotice(evObj)
+ }
+}
+
 const onLinkClick=e=>{if(e.button===0)handleLinkEvent(e,false)}
 const onLinkAux=e=>{if(e.button===1)handleLinkEvent(e,true)}
 const onLinkKey=e=>{if(e.key==='Enter'||e.key===' ')handleLinkEvent(e,false)}
 
 function stop(){
- closed=true;clearTimeout(timer);clearTimeout(flushTimer);scanDocument('stop',session,visit);clear();closeGuard();classified.clear();confirmedNavigations.clear();convAutoPopups.clear()
- if(badge){badge.remove();badge=badgeCard=badgeDot=badgeTitle=badgeMeta=badgeScanned=badgeActive=badgeScam=badgeSusp=badgeLink=badgeLast=badgeList=badgeHost=badgeMode=badgeIcon=null}
+ closed=true;clearTimeout(timer);clearTimeout(flushTimer);clearTimeout(redirToastTimer);scanDocument('stop',session,visit);clear();closeGuard();if(siteWarnBox){siteWarnBox.remove();siteWarnBox=null};if(redirToastBox){redirToastBox.remove();redirToastBox=null};classified.clear();confirmedNavigations.clear();convAutoPopups.clear()
+ if(badge){badge.remove();badge=badgeCard=badgeDot=badgeTitle=badgeMeta=badgeScanned=badgeActive=badgeScam=badgeSusp=badgeLink=badgeRep=badgeRedir=badgePopup=badgeDl=badgeLast=badgeList=badgeHost=badgeMode=badgeIcon=null}
  removeEventListener('keydown',escape,true)
  document.removeEventListener('click',onLinkClick,true)
  document.removeEventListener('auxclick',onLinkAux,true)
  document.removeEventListener('keydown',onLinkKey,true)
+ document.removeEventListener('submit',onFormSubmit,true)
  document.removeEventListener('visibilitychange',onVisible)
  removeEventListener('focus',onFocus)
  removeEventListener('pageshow',onPageShow)
@@ -775,6 +964,13 @@ function message(m,s,reply){
  if(m?.threatFeed){
   threatHashes=Array.isArray(m.threatFeed.hashes)?new Set(m.threatFeed.hashes):null
   threatState=m.threatFeed.provider&&m.threatFeed.version?(m.threatFeed.provider+' · v'+m.threatFeed.version):'Offline · Local rules'
+  return
+ }
+ if(m?.popupClosed){
+  popupsBlocked++
+  const evObj={kind:'popup',title:'Unauthorized Popup Blocked',srcHost:location.hostname,dstHost:m.popupClosed.dstHost,reason:m.popupClosed.reason,actionTaken:'Unwanted tab closed after creation'}
+  recordSecurityEvent(evObj)
+  showRedirectNotice(evObj)
   return
  }
  if(s.tab&&s.url!==api.getURL('dashboard.html'))return
@@ -842,6 +1038,7 @@ async function flush(){
    lastScanAt=Date.now()
    if(scanLatencies.length>=64)scanLatencies.shift()
    scanLatencies.push(lastScanMs)
+   if(!special&&(!repScanned||batch?.length)){repScanned=true;scanPageReputation()}
    updateBadge()
    next()
    if(batch?.length===12||globalThis.__csAutomatic?.dirty)scheduleFlush()
@@ -888,5 +1085,6 @@ addEventListener('keydown',escape,true)
 document.addEventListener('click',onLinkClick,true)
 document.addEventListener('auxclick',onLinkAux,true)
 document.addEventListener('keydown',onLinkKey,true)
+document.addEventListener('submit',onFormSubmit,true)
 tick()
 })()

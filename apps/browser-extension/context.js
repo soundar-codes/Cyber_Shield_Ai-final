@@ -328,3 +328,100 @@ export function redactSensitive(raw){
  })
  return s
 }
+
+const trustedAuthPayHosts=new Set([
+ 'accounts.google.com','login.microsoftonline.com','appleid.apple.com','github.com',
+ 'checkout.stripe.com','js.stripe.com','api.razorpay.com','checkout.razorpay.com',
+ 'www.paypal.com','paypal.com','securegw.paytm.in','paytm.com','phonepe.com',
+ 'www.youtube.com','youtube.com','player.vimeo.com'
+])
+
+export function isLegitimateAuthOrPaymentFlow(targetUrl){
+ try{
+  const u=new URL(unwrapGmailUrl(targetUrl))
+  const h=u.hostname.toLowerCase()
+  if(trustedAuthPayHosts.has(h)||/\.(?:edu|ac\.in|gov|gov\.in)$/i.test(h))return true
+  if(/\/(?:oauth2?|authorize|sso|saml|checkout|payment|pay)\b/i.test(u.pathname)&&!/paypa1|sbi-kyc|login-secure/i.test(h))return true
+ }catch{}
+ return false
+}
+
+export function assessWebsiteReputation({url='',title='',text='',hasFakePlay=false,hasFakeDownload=false,hasFakeUpdate=false,downloadButtonCount=0,popupAttempts=0,redirectAttempts=0,threatHashes=null}={}){
+ let host=''
+ try{host=new URL(url).hostname.toLowerCase()}catch{}
+ const urlVerdict=url?inspectUrl(url,threatHashes):{risk:'unknown',databaseMatch:false,reasonCodes:[]}
+ const indicators=[]
+ const add=s=>{if(!indicators.includes(s))indicators.push(s)}
+ const combined=`${title} ${text}`.toLowerCase()
+
+ if(urlVerdict.databaseMatch){add('Known malicious domain in local threat database');return {category:'Phishing website',technicalCategory:'Phishing website',copyrightCategory:null,risk:'high',indicators,domain:host}}
+ if(urlVerdict.reasonCodes?.includes('brand_impersonation')||urlVerdict.reasonCodes?.includes('homograph_or_userinfo')){
+  add('Domain impersonation or homograph characters')
+  return {category:'Phishing website',technicalCategory:'Phishing website',copyrightCategory:null,risk:'high',indicators,domain:host}
+ }
+
+ const fakeSystemAlert=/\b(?:your (?:device|system|pc|browser) is infected|critical security warning|flash player.*outdated|update your browser to watch|virus detected.*download)\b/i.test(combined)
+ if(hasFakeUpdate||fakeSystemAlert)add('Fake browser/player update or system security warning')
+ if(hasFakePlay)add('Deceptive video play overlay / hijacked player')
+ if(hasFakeDownload||downloadButtonCount>=3)add('Multiple misleading or deceptive download buttons')
+ if(popupAttempts>=2)add(`Repeated unwanted popup attempts (${popupAttempts})`)
+ if(redirectAttempts>=1)add(`Unauthorized cross-domain redirect attempts (${redirectAttempts})`)
+ if(urlVerdict.reasonCodes?.includes('suspicious_tld_path')||urlVerdict.reasonCodes?.includes('raw_ip'))add('Suspicious domain or TLD structure')
+
+ const streamingCue=/\b(?:free movies|hdcam|dvdrip|1080p download|watch online free|full movie download|tamilrockers|kuttymovies|netmirror|moviesda|filmyzilla|vegamovies)\b/i.test(`${host} ${combined}`)
+ const distCue=/\b(?:crack|keygen|serial key|mod apk|unlocked apk|torrent magnet|pirated)\b/i.test(`${host} ${combined}`)
+ const hasTechRisk=indicators.length>0
+
+ let copyrightCategory=null
+ if(streamingCue&&hasTechRisk)copyrightCategory='Suspected unauthorized streaming'
+ else if(distCue&&hasTechRisk)copyrightCategory='Suspected unauthorized content distribution'
+
+ let technicalCategory='Unknown reputation'
+ let risk='unknown'
+ if(hasFakeUpdate||fakeSystemAlert){technicalCategory='Malware distribution website';risk='high'}
+ else if(hasFakeDownload||downloadButtonCount>=3){technicalCategory='High-risk download website';risk='high'}
+ else if(redirectAttempts>=2||(redirectAttempts>=1&&popupAttempts>=1)){technicalCategory='Suspicious redirect network';risk='high'}
+ else if(hasFakePlay||popupAttempts>=2){technicalCategory='Deceptive advertisement website';risk='suspicious'}
+ else if(hasTechRisk){technicalCategory='Deceptive advertisement website';risk='suspicious'}
+
+ if(copyrightCategory)add(copyrightCategory+' indicators (separate from malware/phishing)')
+ const category=technicalCategory!=='Unknown reputation'?technicalCategory:(copyrightCategory||'Unknown reputation')
+ return {category,technicalCategory,copyrightCategory,risk,indicators,domain:host}
+}
+
+export function classifyNavigationIntent({sourceUrl='',targetUrl='',userIntent='link_click',linkText='',reputation=null,threatHashes=null}={}){
+ let srcHost='',dstHost=''
+ try{srcHost=new URL(sourceUrl).hostname.toLowerCase()}catch{}
+ try{dstHost=new URL(unwrapGmailUrl(targetUrl)).hostname.toLowerCase()}catch{return {action:'allow',reason:'Non-HTTP or malformed target'}}
+ if(!dstHost)return {action:'allow',reason:''}
+ const unwrapped=unwrapGmailUrl(targetUrl)
+ const targetVerdict=inspectUrl(unwrapped,threatHashes)
+ if(targetVerdict.databaseMatch||targetVerdict.risk==='high'){
+  return {action:'block',severity:'high',reason:targetVerdict.reason,urlVerdict:targetVerdict}
+ }
+ if(isLegitimateAuthOrPaymentFlow(unwrapped)){
+  return {action:'allow',severity:'safe',reason:'Legitimate authentication, payment, or embedded media flow',urlVerdict:targetVerdict}
+ }
+ const crossDomain=Boolean(srcHost&&dstHost&&dstHost!==srcHost&&!dstHost.endsWith('.'+srcHost)&&!srcHost.endsWith('.'+dstHost))
+ if(userIntent==='play_video'&&crossDomain){
+  return {action:'block',severity:'high',reason:`Clicking the video player attempted to redirect to an unrelated external domain (${dstHost}).`,urlVerdict:targetVerdict}
+ }
+ if((userIntent==='popup'||userIntent==='auto_redirect')&&crossDomain){
+  if(targetVerdict.risk==='suspicious'||reputation?.risk==='high'||reputation?.risk==='suspicious'||/\b(?:ad|ads|pop|click|track|promo|bet|casino|offer)\b/i.test(dstHost)){
+   return {action:'block',severity:'high',reason:`Unauthorized cross-domain ${userIntent==='popup'?'popup':'redirect'} to ${dstHost}.`,urlVerdict:targetVerdict}
+  }
+ }
+ if(userIntent==='download'){
+  const dl=inspectDownloadCandidate({url:unwrapped,filename:linkText,threatHashes})
+  if(dl.risk==='high'||dl.risk==='suspicious'){
+   return {action:'block',severity:dl.risk,reason:dl.reasons[0],urlVerdict:targetVerdict,dlVerdict:dl}
+  }
+ }
+ if(targetVerdict.risk==='suspicious'){
+  return {action:'warn',severity:'suspicious',reason:targetVerdict.reason,urlVerdict:targetVerdict}
+ }
+ if(crossDomain&&reputation?.risk==='high'&&(userIntent==='fake_download'||userIntent==='fake_update')){
+  return {action:'block',severity:'high',reason:`Deceptive ${userIntent.replace('_',' ')} attempted external navigation to ${dstHost}.`,urlVerdict:targetVerdict}
+ }
+ return {action:'allow',severity:'safe',reason:'Normal user-initiated navigation',urlVerdict:targetVerdict}
+}
