@@ -4,7 +4,7 @@ export function scanDocument(action,session,visit,onMutation){
  const auto=typeof visit==="function"
  const key=auto?"__csAutomatic":"__csSession"
  const rules=new Map([
- ['web.whatsapp.com',['WhatsApp','[data-pre-plain-text] span.selectable-text']],
+ ['web.whatsapp.com',['WhatsApp','[data-pre-plain-text] span.selectable-text, [data-id] span.selectable-text, span.selectable-text.copyable-text']],
  ['mail.google.com',['Gmail','[role="main"] .a3s div']],
  ['www.instagram.com',['Instagram','[role="main"] [role="row"] span[dir="auto"]']],
  ['www.linkedin.com',['LinkedIn','.msg-s-event-listitem__body']],
@@ -114,10 +114,11 @@ export function scanDocument(action,session,visit,onMutation){
      const [node,depth]=stack.pop()
      if(--budget<0||depth>6){ok=false;break}
      if(node.nodeType===1){
-       if(node!==el&&!node.matches('div,p,span,b,strong,i,em,u,s,small,mark,br,bdi,a,ul,ol,li,blockquote,font')){ok=false;break}
+       if(node!==el&&!node.matches('div,p,span,b,strong,i,em,u,s,small,mark,br,bdi,a,ul,ol,li,blockquote,font,img')){ok=false;break}
        if(node.matches(denied)||node.isContentEditable||node.childNodes.length>budget||
           !node.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})){ok=false;break}
        if(node.tagName==='BR'){nodes.push(null);continue}
+       if(node.tagName==='IMG'){if(node.alt)nodes.push({data:node.alt});continue}
        for(let i=node.childNodes.length-1;i>=0;i--)stack.push([node.childNodes[i],depth+1])
      }else if(node.nodeType===3){
        remaining-=node.length
