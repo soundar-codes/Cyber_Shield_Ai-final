@@ -54,3 +54,19 @@
 |Warning UI|Right-side dark navy panel + risk bar + `Detected Signals` + `What To Do Now`|Restored right-side panel (`385px`, smooth slide-in/out, animated SVG shield, explainable **Heuristic Risk Score** bar, staggered **Detected Signals · Behavior Analysis**, `Okay`/`Report Crime`/`Feedback`)|
 |Message highlighting|Left border + tint + overlapping `position: absolute` top-right badge|Left border + tint + non-overlapping `data-cs-pill` below message (zero overlap with text/timestamps/ticks)|
 |URL & DB safety|`.com` false indicator; string checks|Structured `{ databaseMatch, reputation, matchedProvider, reasonCodes }`, Gmail `/url?q=` unwrap, zero false DB matches on empty DB|
+
+## 5. Compact Bottom-Right Warning Panel & Microtask Flush Update
+
+- **Non-Blocking Floating Panel (`apps/browser-extension/monitor.js`):**
+  - Removed full-screen `.shade` backdrop/blur and `ok.focus()` focus stealing.
+  - Positioned compact warning card at bottom-right (`min(340px, 92vw)`, `max-height: 78vh`) with `#080F1C`/`#111C30`/`#22D3EE`/`#2DD4BF`/`#FF365F`/`#F59E0B`/`#F8FAFC` palette, `260 ms` slide-in (`translateX(30px) scale(0.96)` -> `1`), `180 ms` slide-out, 1-cycle shield ripple, and `updateFn` so simultaneous threats update the existing panel instead of stacking.
+- **0 ms Microtask Flush (`scheduleFlush()`):**
+  - Replaced `8 ms` timer delay with `queueMicrotask` when `!flushing && Date.now() < leaseOkUntil`.
+- **Visible Warning Latency Benchmark (`performance.now()` to `[data-cs-alert]` first animation frame in Chrome 159, 5 trials per workload, 0 missed):**
+  - `n = 10`: p50 `18.0 ms`, p95 `61.8 ms`, p99 `61.8 ms`
+  - `n = 100`: p50 `20.8 ms`, p95 `58.8 ms`, p99 `58.8 ms`
+  - `n = 500`: p50 `19.2 ms`, p95 `72.4 ms`, p99 `72.4 ms`
+  - `n = 1,000`: p50 `23.2 ms`, p95 `87.1 ms`, p99 `87.1 ms`
+- **Verified Regression & Installed-Extension Checks:**
+  - `npm test`, `node tests/threat-intel.mjs`, `tests/adapters.py`, `tests/dashboard.py`, `tests/automatic.py`, `tests/alerts.py` (13/13 platforms), and `tests/lifecycle.py` (Tests A–J in Brave) all passed after the final edit.
+  - Brave installed-extension verification confirmed `activeIdWhileAlertVisible: "composer"`, uninterrupted typing (`"Checking the schedule now"`), clickable page controls (`"Clicked!"`), single consolidated panel (`alertCountAfterSecondThreat: 1`), and captured `whatsapp-compact-right-panel.png` + WebM recording.
