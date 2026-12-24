@@ -50,8 +50,21 @@ chrome.runtime.onStartup.addListener(recover)
 chrome.permissions.onAdded?.addListener(()=>change(async()=>{if(await complete())await local.set({enabled:true,until:0})}))
 chrome.permissions.onRemoved.addListener(()=>change(()=>local.set({enabled:false})))
 chrome.alarms.onAlarm.addListener(a=>{if(a.name==='resume')recover()})
+async function threatStatus(){
+ await ready
+ const {threatFeed}=await local.get({threatFeed:{version:0,hashes:[],lastSuccessAt:0,expires:0,offlineMode:true,state:'offline'}})
+ return threatFeed
+}
 async function manage(m){
  if(m.action==='state')return settings()
+ if(m.action==='threatState')return threatStatus()
+ if(m.action==='threatInstall'){
+  await ready
+  const next={version:Number(m.version)||0,hashes:Array.isArray(m.hashes)?m.hashes.slice(0,950):[],lastSuccessAt:Date.now(),expires:Number(m.expires)||0,offlineMode:Boolean(m.offlineMode),state:m.state||'fresh'}
+  await local.set({threatFeed:next})
+  for(const t of await chrome.tabs.query({}))if(host(t.url))chrome.tabs.sendMessage(t.id,{threatFeed:next}).catch(()=>{})
+  return next
+ }
  return change(async()=>{
   if(m.action==='enable'){
    if(!await complete())throw Error()
@@ -77,7 +90,14 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
  if(s.id!==chrome.runtime.id)return
  const finish=p=>{p.then(reply,()=>reply(false));return true}
  if(s.tab&&s.frameId===0&&host(s.url)){
-  if(m==='lease')return finish(allowed(s.url))
+  if(m==='lease')return finish(allowed(s.url).then(async ok=>{
+   if(ok){
+    const feed=await threatStatus()
+    if(feed?.version||feed?.hashes?.length)chrome.tabs.sendMessage(s.tab.id,{threatFeed:feed}).catch(()=>{})
+   }
+   return ok
+  }))
+  if(m==='threatStatus')return finish(allowed(s.url).then(ok=>ok?threatStatus():null))
   if(['report','feedback'].includes(m)&&['https://web.whatsapp.com','https://mail.google.com'].includes(new URL(s.url).origin))
    return finish(allowed(s.url).then(async ok=>{
     if(!ok)return false

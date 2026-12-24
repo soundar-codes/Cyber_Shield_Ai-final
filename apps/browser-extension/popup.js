@@ -21,10 +21,12 @@ button.onclick=async()=>{
     const {review}=await import('./detect.js')
     const [tab]=await chrome.tabs.query({active:true,currentWindow:true})
     if (id!==generation) return
-    const [{result}]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:selection})
+    const [{result}]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:selection,args:[Boolean(document.querySelector('#allowEditor')?.checked)]})
     if (id!==generation) return
     if (!result) return show('No eligible selection','Choose one visible text passage outside forms and editors.')
-    const answer=review(result)
+    const feed=await Promise.resolve().then(()=>send('threatState')).catch(()=>null)
+    const threatHashes=Array.isArray(feed?.hashes)?new Set(feed.hashes):null
+    const answer=review(result,undefined,{threatHashes})
     show(({SAFE:'Routine wording',UNCERTAIN:'Unverified',SUSPICIOUS:'Review carefully'})[answer.status],answer.reason,answer.status)
   } catch {
     if (id===generation) show('Check unavailable','The page or local model was unavailable. No online check was made.')

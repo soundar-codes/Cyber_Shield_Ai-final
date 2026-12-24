@@ -34,7 +34,7 @@ function icon(kind){
  s.append(p1,p2)
  return s
 }
-let closed=false,timer,ready=false,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false
+let closed=false,timer,ready=false,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false,threatHashes=null,threatState='Offline · Local rules',pageThreat=null
 let badge=null,badgeCard=null,badgeDot=null,badgeTitle=null,badgeMeta=null,badgeScanned=null,badgeActive=null,badgeHost=null,badgeMode=null,badgeIcon=null,styleTag=null
 const categories={},classified=new Map(),instances=new Map(),activePopupHashes=new Set(),cards=new Map(),pending=[]
 const seen=new WeakMap()
@@ -130,7 +130,7 @@ function ensureBadge(){
  badgeActive=addRow('Active threats')
  const priv=document.createElement('div')
  priv.className='priv'
- priv.textContent='On-device AI · Zero uploads · Telemetry off'
+ priv.textContent='On-device AI · Zero uploads · '+threatState
  panel.append(priv)
 
  det.append(sum,panel)
@@ -142,8 +142,8 @@ function ensureBadge(){
 function updateBadge(){
  ensureBadge()
  if(!badgeCard)return
- const count=instances.size
- let top=null,red=false
+ const count=instances.size+(pageThreat?1:0)
+ let top=pageThreat,red=pageThreat?.risk==='high'
  for(const item of instances.values()){
   top=item.result
   if(highRisk.has(item.result.family))red=true
@@ -155,9 +155,14 @@ function updateBadge(){
   badgeMeta.textContent=count+' active '+(count===1?'threat':'threats')+' · '+total+' scanned'
   badgeMode.textContent=red?'High-risk threat':'Suspicious content'
   badgeActive.style.color=red?'#fda4af':'#fcd34d'
+ }else if(total===0){
+  badgeTitle.textContent='CyberShield AI · No scannable text'
+  badgeMeta.textContent='0 scanned · Use Scan selection'
+  badgeMode.textContent='Active (0 scannable blocks)'
+  badgeActive.style.color='#94a3b8'
  }else{
   badgeTitle.textContent='CyberShield AI · Protected'
-  badgeMeta.textContent=total?total+' scanned · 0 threats':'Real-time guard'
+  badgeMeta.textContent=total+' scanned · 0 threats'
   badgeMode.textContent='Active · On-device'
   badgeActive.style.color='#34d399'
  }
@@ -320,22 +325,25 @@ function show(el,a,big,rawText=''){
  cards.set(el,{box,previous})
 }
 
-function classify(h,text){
- if(classified.has(h))return classified.get(h)
- const result=review(text)
- if(classified.size>=256)classified.delete(classified.keys().next().value)
- classified.set(h,result)
+function classify(h,text,links){
+ if(!links?.length&&classified.has(h))return classified.get(h)
+ const result=review(text,undefined,{links,threatHashes})
+ if(!links?.length){
+  if(classified.size>=256)classified.delete(classified.keys().next().value)
+  classified.set(h,result)
+ }
  return result
 }
 
-function visit(el,text){
+function visit(el,text,links=[]){
+ const sig=links.length?text+'\0'+links.join('\0'):text
  let h=2166136261
- for(let i=0;i<text.length;i++)h=Math.imul(h^text.charCodeAt(i),16777619)
+ for(let i=0;i<sig.length;i++)h=Math.imul(h^sig.charCodeAt(i),16777619)
  if(seen.get(el)===h)return
  seen.set(el,h)
  remove(el)
  total++
- const a=classify(h,text)
+ const a=classify(h,text,links)
  if(a.status!=='SUSPICIOUS')return
  const prev=highlight(el,a.family)
  instances.set(el,{hash:h,result:a,prev})
@@ -366,6 +374,11 @@ function stop(){
 function message(m,s,reply){
  if(s.id!==api.id)return
  if(m?.stop===true){stop();return}
+ if(m?.threatFeed){
+  threatHashes=Array.isArray(m.threatFeed.hashes)?new Set(m.threatFeed.hashes):null
+  threatState=m.threatFeed.version?('Threat DB v'+m.threatFeed.version):'Offline · Local rules'
+  return
+ }
  if(s.tab&&s.url!==api.getURL('dashboard.html'))return
  if(m==='reset'){total=alerts=duplicates=0;for(const k in categories)delete categories[k]}
  if(m==='status'||m==='reset')reply({ready,total,alerts,duplicates,active:instances.size,categories})
@@ -389,6 +402,8 @@ async function tick(){
   if(!document.hidden&&document.body){
    margin('health check')
    ready=true
+   const urlCheck=inspectUrl(location.href,threatHashes)
+   pageThreat=(urlCheck.risk==='high'||urlCheck.risk==='suspicious')?urlCheck:null
    if(!globalThis.__csAutomatic){clear();scanDocument('start',session,visit)}
    prune()
    scanDocument('read',session,visit)

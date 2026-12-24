@@ -17,7 +17,7 @@ export function scanDocument(action,session,visit){
  ['x.com',['X','[data-testid="tweetText"] span']],
  ['www.reddit.com',['Reddit','shreddit-post [slot="text-body"] p']]
  ])
- const [site,selector]=rules.get(location.hostname)??['Generic article',auto?'article p,main p,[role=article] p,.message,.msg,[data-message],body > p,body > div':'article p']
+ const [site,selector]=rules.get(location.hostname)??['Generic article',auto?'article p,main p,section p,[role=article] p,[role=listitem],.message,.msg,[data-message],.comment,.post-content,body > p,body > div':'article p']
  const old=globalThis[key]
  if(action==='stop'){
    if(old?.session===session)old.stop()
@@ -129,7 +129,8 @@ export function scanDocument(action,session,visit){
    old.seen.add(el)
    const text=nodes.map(node=>node?node.data:' ').join('')
    if(!text.trim()||/(?:bearer\s|[a-z0-9_-]{24,}|[?&](?:token|session|auth|key)=)/i.test(text))continue
-   if(auto)visit(el,text)
+   const links=auto?Array.from(el.querySelectorAll('a[href]')).map(a=>a.href).filter(u=>/^https?:\/\//i.test(u)):[]
+   if(auto)visit(el,text,links)
    results.push(auto?1:text)
  }
  return results

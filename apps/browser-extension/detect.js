@@ -1,4 +1,4 @@
-import {notice,requestsCode} from './context.js'
+import {extractUrls,inspectUrl,notice,requestsCode} from './context.js'
 import model from './model.js'
 
 export function margin(text, data=model) {
@@ -18,7 +18,7 @@ const uncertain = (reason='There is too little evidence. Verify the sender indep
 const warn = (family,reason) => ({status:'SUSPICIOUS',family,reason})
 
 // Only fixed labels and explanations leave this function.
-export function review(raw, data=model) {
+export function review(raw, data=model, opts={}) {
   if (typeof raw !== 'string' || raw.length > 2048 || !raw.trim()) return uncertain()
   try {
     const text=raw.normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'')
@@ -30,18 +30,19 @@ export function review(raw, data=model) {
       return warn('link','An urgent verification request uses a shortened address. Use the official app.')
     if (/\b(?:won|winner)\b.*\b(?:reward|prize)\b.*\bclaim\b/.test(text))
       return warn('reward','An unexpected prize includes a claim request. Check the offer independently.')
-    for (const match of text.matchAll(/https?:\/\/[^\s<>]+/g)) {
-      let url
-      try { url=new URL(match[0]) } catch { return uncertain() }
-      if (url.username || url.password || /(^|\.)xn--/.test(url.hostname))
-        return warn('link','The address contains login details or an internationalized domain. Check the spelling independently.')
-      if (/\.(exe|scr|bat|apk|vbs|msi|jar)$/i.test(url.pathname))
-        return warn('download','The link points to an installable file. Confirm its source before opening.')
+    const allUrls=new Set(extractUrls(raw))
+    if(Array.isArray(opts?.links))for(const l of opts.links)allUrls.add(l)
+    const hasUrgentContext=/\b(?:verify|urgent\w*|suspend\w*|block\w*|lock\w*|kyc|login|password|otp|claim|refund|pay|fee|reward)\b/i.test(text)
+    for (const rawUrl of allUrls) {
+      const verdict=inspectUrl(rawUrl,opts?.threatHashes)
+      if(verdict.risk==='high'||verdict.risk==='suspicious') return warn(verdict.family,verdict.reason)
+      if(verdict.risk==='unknown'&&hasUrgentContext&&/https?:\/\//i.test(rawUrl)&&!/^https:\/\/(?:127\.0\.0\.1|localhost)\b/i.test(rawUrl)){
+        if(/\bverify (?:your )?account\b/.test(text)&&/\b(?:suspend\w*|block\w*|lock\w*)\b/.test(text))
+          return warn('link','A link is paired with an account threat. Check your account from the official app.')
+      }
     }
     if (/\b(?:open|run)\s+\S+\.(?:exe|scr|bat|vbs)\b/.test(text) && /\bdisable (?:your )?antivirus\b/.test(text))
       return warn('download','Someone asks you to turn off protection and run a file. Keep protection enabled.')
-    if (/https?:\/\//.test(text) && /\bverify (?:your )?account\b/.test(text) && /\b(?:suspend\w*|block\w*|lock\w*)\b/.test(text))
-      return warn('link','A link is paired with an account threat. Check your account from the official app.')
     for (const part of text.split(/[.!?;,\n]|\b(?:but|instead|then|however)\b/)) {
       if(/\b(?:never|do not|don't|avoid) (?:install|download|scan|pay|send|transfer|invest)\b/.test(part)&&! /\band\b/.test(part))continue
       if(/\b(?:pay|transfer|send|deposit)\b/.test(part)&&/\b(?:registration fee|interview fee|job offer|appointment letter)\b/.test(part)&&/\b(?:fee|before|secure|receive)\b/.test(part))return warn('recruitment','Payment is requested for employment. Verify the employer before paying.')
