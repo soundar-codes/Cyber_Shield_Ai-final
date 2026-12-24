@@ -36,11 +36,26 @@ function icon(kind){
  s.append(p1,p2)
  return s
 }
-let closed=false,timer=null,flushTimer=null,flushScheduled=false,ready=false,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false,threatHashes=null,threatState='Offline · Local rules',pageThreat=null,leaseOkUntil=0,flushing=false,lastActiveCount=0,lastScanMs=0,lastScanAt=0,runtimeErrors=0
+let closed=false,timer=null,flushTimer=null,flushScheduled=false,ready=false,reconnecting=false,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false,threatHashes=null,threatState='Offline · Local rules',pageThreat=null,leaseOkUntil=0,flushing=false,lastActiveCount=0,lastScanMs=0,lastScanAt=0,runtimeErrors=0
 const scanLatencies=[]
-let badge=null,badgeCard=null,badgeDot=null,badgeTitle=null,badgeMeta=null,badgeScanned=null,badgeActive=null,badgeHost=null,badgeMode=null,badgeIcon=null
-const categories={},classified=new Map(),instances=new Map(),activePopupHashes=new Set(),cards=new Map(),closingBoxes=new Set(),pending=[]
+let badge=null,badgeCard=null,badgeDot=null,badgeTitle=null,badgeMeta=null,badgeScanned=null,badgeActive=null,badgeScam=null,badgeSusp=null,badgeLink=null,badgeLast=null,badgeList=null,badgeHost=null,badgeMode=null,badgeIcon=null
+const categories={},classified=new Map(),instances=new Map(),activePopupHashes=new Set(),convAutoPopups=new Map(),cards=new Map(),closingBoxes=new Set(),pending=[]
 const seen=new WeakMap()
+
+function fnv1a(s){
+ let h=2166136261
+ for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619)
+ return (h>>>0).toString(36)
+}
+function getConversationId(){
+ if(location.origin==='https://web.whatsapp.com'){
+  const hdr=document.querySelector('#main header')?.innerText?.trim()||''
+  if(hdr)return 'wa:'+fnv1a(hdr.slice(0,80))
+ }
+ if(location.origin==='https://mail.google.com')return 'gm:'+fnv1a(location.hash||location.pathname)
+ return 'site:'+fnv1a(location.origin+location.pathname)
+}
+const isHighThreat=a=>highRisk.has(a.family)||Boolean(a.indicators?.some(i=>['OTP / credential request','Advance-fee recruitment fraud','Known phishing database match','Brand impersonation domain'].includes(i)))
 
 function ensureBadge(){
  if(badgeHidden||badge?.isConnected||!document.body)return
@@ -79,6 +94,10 @@ function ensureBadge(){
   .row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:11px}
   .k{color:#94a3b8}.v{color:#f1f5f9;font-weight:600;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:165px}
   .priv{margin-top:2px;padding-top:6px;border-top:1px solid rgba(148,163,184,.12);font-size:10.5px;color:#5eead4;letter-spacing:.01em}
+  .tlist{display:grid;gap:4px;max-height:110px;overflow-y:auto;margin-top:4px}
+  .titem{all:unset;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 7px;border-radius:6px;background:rgba(30,41,59,.75);border:1px solid rgba(148,163,184,.2);font-size:10.5px;color:#e2e8f0;cursor:pointer;transition:background-color .15s,border-color .15s}
+  .titem:hover{background:rgba(51,65,85,.9);border-color:#22d3ee}
+  .titem:focus-visible{outline:2px solid #22d3ee}
  `
  const det=document.createElement('details')
  det.className='wrap'
@@ -106,7 +125,7 @@ function ensureBadge(){
   if(!e.isTrusted)return
   e.preventDefault();e.stopPropagation()
   badgeHidden=true
-  if(badge){badge.remove();badge=badgeCard=badgeDot=badgeTitle=badgeMeta=badgeScanned=badgeActive=badgeHost=badgeMode=badgeIcon=null}
+  if(badge){badge.remove();badge=badgeCard=badgeDot=badgeTitle=badgeMeta=badgeScanned=badgeActive=badgeScam=badgeSusp=badgeLink=badgeLast=badgeList=badgeHost=badgeMode=badgeIcon=null}
  }
  cls.onclick=hideBadge
  cls.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){hideBadge(e)}}
@@ -125,6 +144,13 @@ function ensureBadge(){
  badgeHost=addRow('Website')
  badgeScanned=addRow('Scanned')
  badgeActive=addRow('Active threats')
+ badgeScam=addRow('High-risk / Scam')
+ badgeSusp=addRow('Suspicious')
+ badgeLink=addRow('Suspicious links')
+ badgeLast=addRow('Last scan')
+ badgeList=document.createElement('div')
+ badgeList.className='tlist'
+ panel.append(badgeList)
  const priv=document.createElement('div')
  priv.className='priv'
  priv.textContent='On-device AI · Zero uploads · '+threatState
@@ -140,32 +166,62 @@ function updateBadge(){
  ensureBadge()
  if(!badgeCard)return
  const count=instances.size+(pageThreat?1:0)
- let top=pageThreat,red=pageThreat?.risk==='high'
+ let top=pageThreat,red=pageThreat?.risk==='high',highCount=0,suspCount=0,linkCount=pageThreat?1:0
  for(const item of instances.values()){
   top=item.result
-  if(highRisk.has(item.result.family))red=true
+  if(isHighThreat(item.result)){red=true;highCount++}
+  else suspCount++
+  if(item.result.family==='link'||item.links?.length)linkCount++
  }
  badgeCard.className='wrap'+(count>0?(red?' danger':' warn'):'')
  badgeIcon.replaceChildren(icon(count>0?'warn':'ok'))
- if(count>0){
-  badgeTitle.textContent=(red?'High Risk · ':'Suspicious · ')+(titles[top?.family]||'Threat')
+ if(reconnecting&&count===0){
+  badgeTitle.textContent='CyberShield AI · RECONNECTING'
+  badgeMeta.textContent='Restoring protection…'
+  badgeMode.textContent='RECONNECTING'
+  badgeActive.style.color='#22d3ee'
+ }else if(count>0){
+  badgeTitle.textContent=(red?'THREATS DETECTED · ':'SUSPICIOUS · ')+(titles[top?.family]||'Threat')
   badgeMeta.textContent=count+' active '+(count===1?'threat':'threats')+' · '+total+' scanned'
-  badgeMode.textContent=red?'High-risk threat':'Suspicious content'
+  badgeMode.textContent='THREATS DETECTED'
   badgeActive.style.color=red?'#fda4af':'#fcd34d'
  }else if(total===0){
-  badgeTitle.textContent='CyberShield AI · No scannable text'
+  badgeTitle.textContent='CyberShield AI · NO SCANNABLE CONTENT'
   badgeMeta.textContent='0 scanned · Use Scan selection'
-  badgeMode.textContent='Active (0 scannable blocks)'
+  badgeMode.textContent='NO SCANNABLE CONTENT'
   badgeActive.style.color='#94a3b8'
  }else{
   badgeTitle.textContent='CyberShield AI · ACTIVATED'
   badgeMeta.textContent=total+' scanned · 0 threats'
-  badgeMode.textContent='Active · On-device'
+  badgeMode.textContent='ACTIVATED'
   badgeActive.style.color='#34d399'
  }
  badgeHost.textContent=location.hostname||'Local page'
  badgeScanned.textContent=String(total)
  badgeActive.textContent=String(count)
+ if(badgeScam)badgeScam.textContent=String(highCount)
+ if(badgeSusp)badgeSusp.textContent=String(suspCount)
+ if(badgeLink)badgeLink.textContent=String(linkCount)
+ if(badgeLast)badgeLast.textContent=lastScanAt?new Date(lastScanAt).toLocaleTimeString():'Pending'
+ if(badgeList){
+  badgeList.replaceChildren()
+  let idx=0
+  for(const [el,item] of instances){
+   if(idx++>=8)break
+   const b=document.createElement('button')
+   b.type='button';b.className='titem'
+   b.title='Click to view threat analysis'
+   const lbl=document.createElement('span')
+   lbl.textContent=(isHighThreat(item.result)?'SCAM · ':'SUSPICIOUS · ')+(titles[item.result.family]||'Threat')
+   const act=document.createElement('span')
+   act.textContent='View'
+   act.style.color='#22d3ee'
+   b.append(lbl,act)
+   b.onclick=ev=>{ev.preventDefault();ev.stopPropagation();if(el.isConnected)show(el,item.result,true,item.text||'',{manual:true})}
+   badgeList.append(b)
+  }
+  badgeList.hidden=!badgeList.childElementCount
+ }
  if(count!==lastActiveCount&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
   lastActiveCount=count
   badgeActive.animate?.([{transform:'scale(1)'},{transform:'scale(1.28)'},{transform:'scale(1)'}],{duration:280,easing:'cubic-bezier(.22,1,.36,1)'})
@@ -173,7 +229,7 @@ function updateBadge(){
  }
 }
 
-function highlight(el,family){
+function highlight(el,family,onReopen,hasLink=false){
  const prev={outline:el.style.outline,outlineOffset:el.style.outlineOffset,backgroundColor:el.style.backgroundColor,borderLeft:el.style.borderLeft,paddingLeft:el.style.paddingLeft,borderRadius:el.style.borderRadius,transition:el.style.transition}
  const high=highRisk.has(family)
  const color=high?'#ef4444':'#f59e0b'
@@ -192,13 +248,22 @@ function highlight(el,family){
 
  const pill=document.createElement('div')
  pill.dataset.csPill=''
- pill.style.cssText='all:initial!important;display:block!important;margin:4px 0 6px!important;pointer-events:none!important'
+ pill.style.cssText='all:initial!important;display:block!important;margin:4px 0 6px!important;pointer-events:auto!important'
  const root=pill.attachShadow({mode:'closed'})
  const pst=document.createElement('style')
- pst.textContent='@keyframes csPillIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}.t{display:inline-flex;align-items:center;gap:5px;font:700 10.5px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:999px;direction:ltr;animation:csPillIn .2s cubic-bezier(.16,1,.3,1);'+(high?'background:#7f1d1d;color:#fecaca;border:1px solid #ef4444':'background:#78350f;color:#fde68a;border:1px solid #f59e0b')+'}'
+ pst.textContent='@keyframes csPillIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){*{animation:none!important}}.t{display:inline-flex;align-items:center;gap:5px;font:700 10.5px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:999px;direction:ltr;cursor:pointer;transition:transform .14s ease,filter .14s ease;animation:csPillIn .2s cubic-bezier(.16,1,.3,1);'+(high?'background:#7f1d1d;color:#fecaca;border:1px solid #ef4444':'background:#78350f;color:#fde68a;border:1px solid #f59e0b')+'}.t:hover{transform:translateY(-1px) scale(1.03);filter:brightness(1.14)}.t:focus-visible{outline:2px solid #22d3ee;outline-offset:2px}'
  const tag=document.createElement('span')
  tag.className='t'
- tag.textContent=(high?'HIGH RISK · ':'SUSPICIOUS · ')+(titles[family]||'Warning')
+ tag.tabIndex=0
+ tag.title='Click to view threat analysis'
+ const labelPrefix=family==='link'?'SUSPICIOUS LINK':(high?'HIGH RISK':(hasLink?'SUSPICIOUS LINK':'SUSPICIOUS'))
+ tag.textContent=labelPrefix+' · '+(titles[family]||'Warning')
+ const trigger=ev=>{
+  ev.preventDefault();ev.stopPropagation();ev.stopImmediatePropagation?.()
+  onReopen?.()
+ }
+ tag.addEventListener('click',trigger,true)
+ tag.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){trigger(ev)}})
  root.append(pst,tag)
  el.after(pill)
  return {prev,pill}
@@ -237,11 +302,12 @@ function removeCard(el,animate=false){
  }
 }
 
-function removeInstance(el){
+function removeInstance(el,dropSeen=true){
  const inst=instances.get(el)
  if(!inst)return
  unhighlight(el,inst.info)
  instances.delete(el)
+ if(dropSeen)seen.delete(el)
  let stillActive=false
  for(const other of instances.values()){
   if(other.hash===inst.hash){stillActive=true;break}
@@ -273,12 +339,14 @@ function next(){
  }
 }
 
-function show(el,a,big,rawText=''){
- if(big&&modal&&cards.has(modal)){
+function show(el,a,big,rawText='',opts={}){
+ if(opts?.manual&&modal&&modal!==el){removeCard(modal,false)}
+ if(big&&modal&&cards.has(modal)&&!opts?.manual){
   // Update existing floating panel instead of stacking/queuing multiple large panels.
   const cur=cards.get(modal)
   if(cur?.update){cur.update(a,rawText);return}
  }
+ if(opts?.manual&&cards.has(el)){removeCard(el,false)}
  if(cards.size>=12)removeCard(cards.keys().next().value)
  const box=document.createElement('div')
  box.dataset.csAlert=''
@@ -465,20 +533,41 @@ function visit(el,text,links=[],linkPairs=[]){
  const sig=links.length?normText+'\0'+links.join('\0'):normText
  let h=2166136261
  for(let i=0;i<sig.length;i++)h=Math.imul(h^sig.charCodeAt(i),16777619)
- if(seen.get(el)===h)return
+ let alreadyCounted=false
+ if(seen.get(el)===h){
+  const cur=instances.get(el)
+  if(cur){
+   if(!cur.info?.pill?.isConnected||!el.style.outline){
+    cur.info?.pill?.remove()
+    cur.info=highlight(el,cur.result.family,()=>show(el,cur.result,true,cur.text||text,{manual:true}),Boolean(links?.length))
+    updateBadge()
+   }
+   return
+  }
+  const cached=(!links?.length&&!linkPairs?.length)?classified.get(h):null
+  if(cached&&cached.status!=='SUSPICIOUS')return
+  alreadyCounted=true
+ }
  seen.set(el,h)
- remove(el)
- total++
+ removeInstance(el,false)
+ if(!alreadyCounted)total++
  const a=classify(h,text,links,linkPairs)
- if(a.status!=='SUSPICIOUS')return
- const info=highlight(el,a.family)
- instances.set(el,{hash:h,result:a,info})
+ if(a.status!=='SUSPICIOUS'){updateBadge();return}
+ const info=highlight(el,a.family,()=>show(el,a,true,text,{manual:true}),Boolean(links?.length))
+ instances.set(el,{hash:h,result:a,info,text,links})
  updateBadge()
+ if(alreadyCounted)return
  if(activePopupHashes.has(h)){duplicates++;return}
  activePopupHashes.add(h)
  alerts++
  categories[a.family]=(categories[a.family]||0)+1
- const isHigh=highRisk.has(a.family)||a.indicators?.some(i=>['OTP / credential request','Advance-fee recruitment fraud','Known phishing database match','Brand impersonation domain'].includes(i))
+ const isHigh=isHighThreat(a)
+ const convId=getConversationId()
+ const convState=convAutoPopups.get(convId)||{suspicious:false,high:false}
+ const tier=isHigh?'high':'suspicious'
+ if(special&&convState[tier])return
+ convState[tier]=true
+ convAutoPopups.set(convId,convState)
  const big=special&&isHigh
  if(big&&modal&&pending.length<8)pending.push([el,a,h,text])
  else show(el,a,big&&!modal,text)
@@ -487,7 +576,8 @@ function visit(el,text,links=[],linkPairs=[]){
 function escape(e){
  if(e.isTrusted&&e.key==='Escape'){
   if(guardBox){closeGuard();return}
-  if(modal){removeCard(modal,true);next()}
+  if(modal){removeCard(modal,true);next();return}
+  if(cards.size){for(const k of [...cards.keys()])removeCard(k,true)}
  }
 }
 
@@ -660,13 +750,16 @@ const onLinkAux=e=>{if(e.button===1)handleLinkEvent(e,true)}
 const onLinkKey=e=>{if(e.key==='Enter'||e.key===' ')handleLinkEvent(e,false)}
 
 function stop(){
- closed=true;clearTimeout(timer);clearTimeout(flushTimer);scanDocument('stop',session,visit);clear();closeGuard();classified.clear();confirmedNavigations.clear()
- if(badge){badge.remove();badge=badgeCard=badgeDot=badgeTitle=badgeMeta=badgeScanned=badgeActive=badgeHost=badgeMode=badgeIcon=null}
+ closed=true;clearTimeout(timer);clearTimeout(flushTimer);scanDocument('stop',session,visit);clear();closeGuard();classified.clear();confirmedNavigations.clear();convAutoPopups.clear()
+ if(badge){badge.remove();badge=badgeCard=badgeDot=badgeTitle=badgeMeta=badgeScanned=badgeActive=badgeScam=badgeSusp=badgeLink=badgeLast=badgeList=badgeHost=badgeMode=badgeIcon=null}
  removeEventListener('keydown',escape,true)
  document.removeEventListener('click',onLinkClick,true)
  document.removeEventListener('auxclick',onLinkAux,true)
  document.removeEventListener('keydown',onLinkKey,true)
- removeEventListener('pagehide',stop)
+ document.removeEventListener('visibilitychange',onVisible)
+ removeEventListener('focus',onFocus)
+ removeEventListener('pageshow',onPageShow)
+ removeEventListener('pagehide',onPageHide)
  try{api.onMessage.removeListener(message)}catch{}
  delete globalThis.__shieldMonitor
 }
@@ -716,28 +809,53 @@ async function flush(){
  try{
   const now=Date.now()
   if(now>=leaseOkUntil){
-   if(!await api.sendMessage('lease')){stop();return}
+   reconnecting=true;updateBadge()
+   if(!await api.sendMessage('lease')){reconnecting=false;stop();return}
    leaseOkUntil=now+2000
+   reconnecting=false
   }
   if(closed)return
   if(!document.hidden&&document.body){
    if(!ready){margin('health check');ready=true}
    const urlCheck=inspectUrl(location.href,threatHashes)
    pageThreat=(urlCheck.risk==='high'||urlCheck.risk==='suspicious')?urlCheck:null
-   if(!globalThis.__csAutomatic){clear();scanDocument('start',session,visit,scheduleFlush)}
+   if(!globalThis.__csAutomatic){scanDocument('start',session,visit,scheduleFlush)}
    prune()
+   for(const [el,inst] of instances){
+    if(el.isConnected&&(!inst.info?.pill?.isConnected||!el.style.outline)){
+     inst.info?.pill?.remove()
+     inst.info=highlight(el,inst.result.family,()=>show(el,inst.result,true,inst.text||'',{manual:true}),Boolean(inst.links?.length))
+    }
+   }
    const t0=performance.now()
    const batch=scanDocument('read',session,visit,scheduleFlush)
    lastScanMs=performance.now()-t0
    lastScanAt=Date.now()
    if(scanLatencies.length>=64)scanLatencies.shift()
    scanLatencies.push(lastScanMs)
+   updateBadge()
    next()
    if(batch?.length===12||globalThis.__csAutomatic?.dirty)scheduleFlush()
   }
- }catch{runtimeErrors++;stop()}
+ }catch{runtimeErrors++;reconnecting=false;stop()}
  finally{flushing=false}
 }
+
+function recoverAndFlush(){
+ if(closed||document.hidden)return
+ leaseOkUntil=0
+ reconnecting=true
+ updateBadge()
+ // Reconnect adapter observer in case container or observer was dropped while inactive.
+ scanDocument('start',session,visit,scheduleFlush)
+ if(globalThis.__csAutomatic)globalThis.__csAutomatic.dirty=true
+ scheduleFlush()
+}
+
+const onVisible=()=>{if(!document.hidden)recoverAndFlush()}
+const onFocus=()=>{if(!document.hidden)recoverAndFlush()}
+const onPageShow=e=>{if(e.persisted||!document.hidden)recoverAndFlush()}
+const onPageHide=e=>{if(!e.persisted)stop();else{clearTimeout(timer);clearTimeout(flushTimer)}}
 
 async function tick(){
  await flush()
@@ -745,7 +863,10 @@ async function tick(){
 }
 globalThis.__shieldMonitor=true
 api.onMessage.addListener(message)
-addEventListener('pagehide',stop,{once:true})
+addEventListener('pagehide',onPageHide)
+addEventListener('pageshow',onPageShow)
+addEventListener('focus',onFocus)
+document.addEventListener('visibilitychange',onVisible)
 addEventListener('keydown',escape,true)
 document.addEventListener('click',onLinkClick,true)
 document.addEventListener('auxclick',onLinkAux,true)

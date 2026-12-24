@@ -99,3 +99,15 @@
   - `03 / PRIVACY` displays live on-device AI status, local processing status, sensitive redaction status, and accurate external communication status (`None (offline / local seed)` vs `Signed threat-feed sync only (raw.githubusercontent.com) · no message/file egress`).
 - **Canary Verification (`tests/privacy_e2e.py` in installed Brave):**
   - Tested 7 synthetic canaries (`929182`, `ABCDE1234F`, `4321 8765 1234`, `sk_live_canary998877`, `secretCanaryXYZ`, `884422`, `CS_DRAFT_CANARY_7766` in password/draft fields) across offline mode, `threatRefresh` failure, and page reload: **0 outbound leaks, 0 storage leaks, 0 console leaks, 0 diagnostic leaks**.
+
+## 8. Persistent Tab Recovery, Smart Popup Limit & Interactive Threat Pills
+
+- **Root Causes Fixed (`apps/browser-extension/monitor.js`):**
+  - `prune()` previously removed `instances` when a container became temporarily `[hidden]` / `[aria-hidden=true]` in backgrounded React SPAs while leaving `seen.get(el)` set, causing `visit()` to skip re-highlighting on tab return (`98 scanned · 0 threats`).
+  - Added `visibilitychange`, `focus`, `pageshow`, and `bfcache`-aware `pagehide` handlers calling `recoverAndFlush()` to verify lease, reconnect `scanDocument('start', ...)`, restore stripped highlights/pills without re-counting `total`, and recalculate widget counts.
+- **Smart Automatic Popup Limit & Interactive Pills (`apps/browser-extension/monitor.js`):**
+  - Per-conversation `convAutoPopups` limits ordinary automatic popups to at most **1 `SUSPICIOUS`** and **1 `HIGH RISK/SCAM`** per logical conversation (`getConversationId()`), without suppressing detection, highlighting, or active link-guard interception.
+  - Every `[data-cs-pill]` is now keyboard/click interactive (`Click to view threat analysis`) to reopen any threat's warning popup an unlimited number of times without activating underlying links.
+  - Persistent top-right widget displays accurate states (`RECONNECTING`, `THREATS DETECTED`, `ACTIVATED`, `NO SCANNABLE CONTENT`), high-risk/suspicious/link counts, last scan timestamp, and clickable threat items.
+- **Regression Suite (`tests/tab_recovery.py`, Tests A–L in installed Brave):**
+  - `testsAtoL: "PASS"`, `initialDetectMs: 262.2 ms`, `maxTabRecoveryMs: 42.5 ms` across 20 consecutive tab switches, `pillsOn22Threats: 22` with `<= 2` automatic popups, plus verified manual pill reopening, conversation switching, active link interception after popup limit, and video evidence.
