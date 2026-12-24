@@ -4,9 +4,42 @@ const api=chrome.runtime
 const session=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
 const special=['https://web.whatsapp.com','https://mail.google.com'].includes(location.origin)
 const titles={credentials:'Credential theft',payment:'Payment pressure',remote:'Remote access',recruitment:'Recruitment fee',investment:'Investment offer',reward:'Prize claim',download:'File download',link:'Suspicious link'}
-let closed=false,timer,ready=false,total=0,alerts=0,duplicates=0,modal=null
+let closed=false,timer,ready=false,total=0,alerts=0,duplicates=0,modal=null,badge=null,badgeText=null,badgeSub=null,badgePanel=null,lastAlert=null
 const categories={},recent=new Set(),cards=new Map(),pending=[]
 const seen=new WeakMap()
+function ensureBadge(){
+ if(badge?.isConnected||!document.body)return
+ badge=document.createElement('div')
+ badge.dataset.csBadge=''
+ badge.style.cssText='all:initial!important;position:fixed!important;top:14px!important;right:14px!important;z-index:2147483647!important;pointer-events:none!important'
+ const root=badge.attachShadow({mode:'closed'})
+ badgePanel=document.createElement('div')
+ badgePanel.setAttribute('role','status')
+ badgePanel.style.cssText='font:600 12px/1.35 system-ui;color:#e6f6f2;background:#0d2238ee;border:1px solid #2b6a68;border-radius:999px;padding:7px 13px;box-shadow:0 8px 24px #0004;display:flex;align-items:center;gap:8px;direction:ltr;backdrop-filter:blur(6px)'
+ badgeText=document.createElement('span')
+ badgeSub=document.createElement('span')
+ badgeSub.style.cssText='font-weight:400;color:#9fc5d6'
+ badgePanel.append(badgeText,badgeSub)
+ root.append(badgePanel)
+ document.documentElement.append(badge)
+}
+function updateBadge(){
+ ensureBadge()
+ if(!badgePanel)return
+ if(cards.size>0&&lastAlert){
+  badgePanel.style.borderColor=modal?'#ff7279':'#ffb568'
+  badgePanel.style.background='#241322f2'
+  badgeText.style.color=modal?'#ff9ca1':'#ffd296'
+  badgeText.textContent='⚠ CyberShield · '+(titles[lastAlert.family]||'Warning')
+  badgeSub.textContent=cards.size+' active'
+ }else{
+  badgePanel.style.borderColor='#2b6a68'
+  badgePanel.style.background='#0d2238ee'
+  badgeText.style.color='#74e5cf'
+  badgeText.textContent='◈ CyberShield · Protected'
+  badgeSub.textContent=total?total+' checked':'On-device'
+ }
+}
 function remove(el){
  const item=cards.get(el)
  if(!item)return
@@ -16,6 +49,8 @@ function remove(el){
   modal=null
   if(item.previous?.isConnected)item.previous.focus({preventScroll:true})
  }
+ if(!cards.size)lastAlert=null
+ updateBadge()
 }
 function clear(){
  pending.length=0
@@ -73,6 +108,8 @@ function show(el,a,big){
   el.after(box)
  }
  cards.set(el,{box,previous})
+ lastAlert=a
+ updateBadge()
 }
 function visit(el,text){
  let h=2166136261
@@ -97,6 +134,7 @@ function escape(e){
 }
 function stop(){
  closed=true;clearTimeout(timer);scanDocument('stop',session,visit);clear()
+ if(badge){badge.remove();badge=badgePanel=badgeText=badgeSub=null}
  removeEventListener('keydown',escape,true)
  removeEventListener('pagehide',stop)
  try{api.onMessage.removeListener(message)}catch{}
@@ -117,6 +155,7 @@ async function tick(){
   if(!document.hidden&&document.body){
    margin('health check')
    ready=true
+   updateBadge()
    if(!globalThis.__csAutomatic){clear();scanDocument('start',session,visit)}
    for(const [el,item] of cards)if(!el.isConnected||!item.box.isConnected||el.closest('[hidden],[aria-hidden=true]'))remove(el)
    scanDocument('read',session,visit)

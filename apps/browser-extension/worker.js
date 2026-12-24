@@ -47,6 +47,7 @@ chrome.runtime.onInstalled.addListener(d=>{
  if(d.reason==='install')chrome.runtime.openOptionsPage()
 })
 chrome.runtime.onStartup.addListener(recover)
+chrome.permissions.onAdded?.addListener(()=>change(async()=>{if(await complete())await local.set({enabled:true,until:0})}))
 chrome.permissions.onRemoved.addListener(()=>change(()=>local.set({enabled:false})))
 chrome.alarms.onAlarm.addListener(a=>{if(a.name==='resume')recover()})
 async function manage(m){

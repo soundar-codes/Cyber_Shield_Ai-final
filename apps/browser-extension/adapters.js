@@ -66,7 +66,7 @@ export function scanDocument(action,session,visit){
  old.renew()
  if(!old.dirty)return []
  old.dirty=false
- const denied='[data-cs-alert],input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,pre,script,style,[data-private],[role="searchbox"],[role="combobox"],[data-sensitive],template,noscript'
+ const denied='[data-cs-alert],[data-cs-badge],input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,pre,script,style,[data-private],[role="searchbox"],[role="combobox"],[data-sensitive],template,noscript'
  if(document.activeElement?.closest(denied)) {old.dirty=true;return []}
  const results=[]
  // Probe a fixed viewport grid instead of traversing an arbitrarily large DOM.
@@ -103,7 +103,7 @@ export function scanDocument(action,session,visit){
      const [node,depth]=stack.pop()
      if(--budget<0||depth>6){ok=false;break}
      if(node.nodeType===1){
-       if(node!==el&&!node.matches('span,b,strong,i,em,u,s,small,mark,br,bdi,a')){ok=false;break}
+       if(node!==el&&!node.matches('div,p,span,b,strong,i,em,u,s,small,mark,br,bdi,a,ul,ol,li,blockquote,font')){ok=false;break}
        if(node.matches(denied)||node.isContentEditable||node.childNodes.length>budget||
           !node.checkVisibility?.({opacityProperty:true,visibilityProperty:true,contentVisibilityAuto:true})){ok=false;break}
        if(node.tagName==='BR'){nodes.push(null);continue}
@@ -113,10 +113,13 @@ export function scanDocument(action,session,visit){
        if(remaining<0){ok=false;break}
        const r=document.createRange()
        r.selectNodeContents(node)
-       const boxes=Array.from(r.getClientRects())
-       if(!boxes.length||boxes.some(b=>b.width<1||b.height<6||b.left<0||b.top<0||
-          b.right>innerWidth||b.bottom>innerHeight||
-          document.elementFromPoint((b.left+b.right)/2,(b.top+b.bottom)/2)!==node.parentElement)){
+       const boxes=Array.from(r.getClientRects()).filter(b=>b.width>=1&&b.height>=6&&b.right>0&&b.left<innerWidth&&b.bottom>0&&b.top<innerHeight)
+       if(!boxes.length||!boxes.some(b=>{
+          const x=Math.min(innerWidth-1,Math.max(0,(Math.max(0,b.left)+Math.min(innerWidth,b.right))/2))
+          const y=Math.min(innerHeight-1,Math.max(0,(Math.max(0,b.top)+Math.min(innerHeight,b.bottom))/2))
+          const hit=document.elementFromPoint(x,y)
+          return hit&&(el.contains(hit)||hit.contains(el))&&!hit.closest(denied)
+       })){
           ok=false;break
        }
        nodes.push(node)
