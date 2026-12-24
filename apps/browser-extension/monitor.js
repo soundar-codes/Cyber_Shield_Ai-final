@@ -34,7 +34,7 @@ function icon(kind){
  s.append(p1,p2)
  return s
 }
-let closed=false,timer,ready=false,total=0,alerts=0,duplicates=0,modal=null
+let closed=false,timer,ready=false,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false
 let badge=null,badgeCard=null,badgeDot=null,badgeTitle=null,badgeMeta=null,badgeScanned=null,badgeActive=null,badgeHost=null,badgeMode=null,badgeIcon=null,styleTag=null
 const categories={},classified=new Map(),instances=new Map(),activePopupHashes=new Set(),cards=new Map(),pending=[]
 const seen=new WeakMap()
@@ -51,7 +51,7 @@ function ensureHighlightStyles(){
 }
 
 function ensureBadge(){
- if(badge?.isConnected||!document.body)return
+ if(badgeHidden||badge?.isConnected||!document.body)return
  badge=document.createElement('div')
  badge.dataset.csBadge=''
  badge.style.cssText='all:initial!important;position:fixed!important;top:14px!important;right:14px!important;z-index:2147483647!important;pointer-events:auto!important;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif!important'
@@ -75,6 +75,9 @@ function ensureBadge(){
   .dot{width:8px;height:8px;border-radius:999px;background:#10b981;box-shadow:0 0 8px #10b981;animation:csPulse 2.2s infinite;flex-shrink:0}
   .warn .dot{background:#f59e0b;box-shadow:0 0 8px #f59e0b}
   .danger .dot{background:#f43f5e;box-shadow:0 0 8px #f43f5e}
+  .cls{display:grid;place-items:center;width:20px;height:20px;border-radius:6px;color:#94a3b8;font:600 14px/1 system-ui,sans-serif;cursor:pointer;flex-shrink:0;transition:background .15s ease,color .15s ease}
+  .cls:hover{background:rgba(148,163,184,.22);color:#f8fafc}
+  .cls:focus-visible{outline:2px solid #22d3ee;outline-offset:1px}
   .panel{border-top:1px solid rgba(148,163,184,.16);padding:10px 12px;display:grid;gap:6px;background:rgba(7,12,24,.55)}
   .row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:11px}
   .k{color:#94a3b8}.v{color:#f1f5f9;font-weight:600;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:165px}
@@ -96,7 +99,21 @@ function ensureBadge(){
  meta.append(badgeTitle,badgeMeta)
  badgeDot=document.createElement('span')
  badgeDot.className='dot'
- sum.append(badgeIcon,meta,badgeDot)
+ const cls=document.createElement('span')
+ cls.className='cls'
+ cls.tabIndex=0
+ cls.title='Hide protection widget'
+ cls.setAttribute('aria-label','Hide protection widget')
+ cls.textContent='×'
+ const hideBadge=e=>{
+  if(!e.isTrusted)return
+  e.preventDefault();e.stopPropagation()
+  badgeHidden=true
+  if(badge){badge.remove();badge=badgeCard=badgeDot=badgeTitle=badgeMeta=badgeScanned=badgeActive=badgeHost=badgeMode=badgeIcon=null}
+ }
+ cls.onclick=hideBadge
+ cls.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){hideBadge(e)}}
+ sum.append(badgeIcon,meta,badgeDot,cls)
 
  const panel=document.createElement('div')
  panel.className='panel'
