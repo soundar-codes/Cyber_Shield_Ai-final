@@ -24,12 +24,12 @@ git diff --exit-code -- apps/browser-extension/model.js tests/golden.json
 "$PYTHON" apps/admin-dashboard/report.py
 "$PYTHON" - <<'PY'
 from pathlib import Path
-import subprocess,json
+import subprocess,json,sys
 assert not Path('extension/manifest.json').exists()
 assert json.load(open('firebase.json'))['hosting']['public']=='public'
 assert json.load(open('vercel.json'))['outputDirectory']=='public'
 assert 'if true' not in Path('firestore.rules').read_text()
-r=subprocess.run(['python','security/release.py'],capture_output=True,text=True)
+r=subprocess.run([sys.executable,'security/release.py'],capture_output=True,text=True)
 assert r.returncode==1 and r.stderr.startswith('BLOCKED:')
 print(r.stderr.strip())
 PY
