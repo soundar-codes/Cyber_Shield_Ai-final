@@ -108,3 +108,52 @@ export function inspectUrl(rawUrl,threatHashes=null){
   return {risk:'suspicious',family:'link',reason:'Suspicious domain structure combined with account or verification keywords.'}
  return {risk:'unknown',family:'unverified',reason:'Not listed in local threat databases; absence does not guarantee safety.'}
 }
+
+export function analyzeBehavior(raw,links=[],threatHashes=null,linkPairs=[]){
+ const out=[]
+ const add=s=>{if(!out.includes(s))out.push(s)}
+ const t=String(raw||'').normalize('NFKC').toLowerCase()
+ if(/\b(?:otp|pin|password|cvv|verification code|one.time code|access code)\b/.test(t)&&/\b(?:send|share|give|tell|read|forward|reply|provide|enter|disclose|bhej|batao|anuppu|sollunga)\b/.test(t))
+  add('OTP / credential request')
+ if(/\b(?:registration fee|interview fee|upfront fee|processing fee|training fee)\b/.test(t)&&/\b(?:job|interview|employment|offer|appointment)\b/.test(t))
+  add('Advance-fee recruitment fraud')
+ if(/\b(?:pay|transfer|wire|deposit|send money|gift cards?|scan.{0,20}qr)\b/.test(t))
+  add('Financial / payment pressure')
+ if(/\b(?:immediately|urgent\w*|right now|within \d+ (?:min|hour)|today only|expires? soon)\b/.test(t))
+  add('Artificial urgency')
+ if(/\b(?:suspend\w*|block\w*|lock\w*|deactivat\w*|arrest|detention|legal action)\b/.test(t))
+  add('Account suspension or coercion threat')
+ if(/\b(?:won|winner|lottery|prize|reward|jackpot)\b/.test(t)&&/\b(?:claim|collect|unlock)\b/.test(t))
+  add('Prize / lottery claim manipulation')
+ if(/\b(?:sbi|hdfc|icici|rbi|income tax|customs|police|cyber cell|government|bank)\b/.test(t)&&/\b(?:verify|kyc|update|arrest|fine|blocked)\b/.test(t))
+  add('Bank / government impersonation')
+ if(/\b(?:anydesk|teamviewer|remote access|quicksupport)\b/.test(t))
+  add('Remote-access software request')
+ if(/\b(?:guaranteed|assured)\b.{0,24}\b(?:returns|profit|income)\b/.test(t))
+  add('Guaranteed-return investment claim')
+ if(/\b(?:in secret|do not tell|bypass|skip verification)\b/.test(t))
+  add('Secrecy / verification-bypass request')
+
+ for(const u of links){
+  const v=inspectUrl(u,threatHashes)
+  if(v.reason.includes('threat database'))add('Known phishing database match')
+  else if(v.reason.includes('impersonate'))add('Brand impersonation domain')
+  else if(v.reason.includes('homograph')||v.reason.includes('internationalized'))add('Lookalike / homograph domain')
+  else if(v.reason.includes('shortened'))add('Shortened URL')
+  else if(v.reason.includes('redirects'))add('Suspicious redirect parameter')
+  else if(v.reason.includes('installable'))add('Suspicious executable/APK download')
+  else if(v.risk==='suspicious')add('Suspicious URL structure')
+  if(/%[0-9a-f]{2}/i.test(u)&&/(?:redirect|url|next|http)/i.test(u))add('Encoded destination URL')
+ }
+ for(const pair of linkPairs){
+  const visible=(pair.text||'').trim().toLowerCase()
+  const m=visible.match(/\b([a-z0-9-]+\.[a-z]{2,})\b/)
+  if(m){
+   try{
+    const hrefHost=new URL(pair.href).hostname.toLowerCase()
+    if(hrefHost!==m[1]&&!hrefHost.endsWith('.'+m[1]))add('Deceptive hyperlink text')
+   }catch{}
+  }
+ }
+ return out
+}

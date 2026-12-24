@@ -34,21 +34,10 @@ function icon(kind){
  s.append(p1,p2)
  return s
 }
-let closed=false,timer,ready=false,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false,threatHashes=null,threatState='Offline · Local rules',pageThreat=null
-let badge=null,badgeCard=null,badgeDot=null,badgeTitle=null,badgeMeta=null,badgeScanned=null,badgeActive=null,badgeHost=null,badgeMode=null,badgeIcon=null,styleTag=null
+let closed=false,timer=null,flushTimer=null,ready=false,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false,threatHashes=null,threatState='Offline · Local rules',pageThreat=null,leaseOkUntil=0,flushing=false
+let badge=null,badgeCard=null,badgeDot=null,badgeTitle=null,badgeMeta=null,badgeScanned=null,badgeActive=null,badgeHost=null,badgeMode=null,badgeIcon=null
 const categories={},classified=new Map(),instances=new Map(),activePopupHashes=new Set(),cards=new Map(),pending=[]
 const seen=new WeakMap()
-
-function ensureHighlightStyles(){
- if(styleTag?.isConnected||!document.head)return
- styleTag=document.createElement('style')
- styleTag.dataset.csStyle=''
- styleTag.textContent=`[data-cs-threat]{position:relative!important;border-radius:10px!important;transition:box-shadow .2s ease,outline-color .2s ease!important}
-[data-cs-threat]::after{content:attr(data-cs-threat);position:absolute;top:-10px;right:10px;font:700 10px/1 system-ui,-apple-system,sans-serif;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:999px;pointer-events:none;z-index:2147483646;box-shadow:0 3px 10px rgba(0,0,0,.35)}
-[data-cs-threat^="High Risk"]::after{background:#dc2626;color:#fff;border:1px solid #fca5a5}
-[data-cs-threat^="Suspicious"]::after{background:#d97706;color:#fff;border:1px solid #fde68a}`
- document.head.append(styleTag)
-}
 
 function ensureBadge(){
  if(badgeHidden||badge?.isConnected||!document.body)return
@@ -172,27 +161,35 @@ function updateBadge(){
 }
 
 function highlight(el,family){
- ensureHighlightStyles()
- const prev={outline:el.style.outline,outlineOffset:el.style.outlineOffset,backgroundColor:el.style.backgroundColor,boxShadow:el.style.boxShadow}
+ const prev={outline:el.style.outline,outlineOffset:el.style.outlineOffset,backgroundColor:el.style.backgroundColor,borderRadius:el.style.borderRadius}
  const high=highRisk.has(family)
  const color=high?'#ef4444':'#f59e0b'
- const tint=high?'rgba(239, 68, 68, 0.14)':'rgba(245, 158, 11, 0.14)'
- const ring=high?'rgba(239, 68, 68, 0.22)':'rgba(245, 158, 11, 0.22)'
+ const tint=high?'rgba(239, 68, 68, 0.10)':'rgba(245, 158, 11, 0.10)'
  el.style.outline='2px solid '+color
  el.style.outlineOffset='2px'
  el.style.backgroundColor=tint
- el.style.boxShadow='0 0 0 4px '+ring
- el.dataset.csThreat=(high?'High Risk · ':'Suspicious · ')+(titles[family]||'Warning')
- return prev
+ if(!el.style.borderRadius)el.style.borderRadius='8px'
+
+ const pill=document.createElement('div')
+ pill.dataset.csPill=''
+ pill.style.cssText='all:initial!important;display:block!important;margin:4px 0 6px!important;pointer-events:none!important'
+ const root=pill.attachShadow({mode:'closed'})
+ const tag=document.createElement('span')
+ tag.style.cssText='display:inline-flex;align-items:center;gap:5px;font:700 10.5px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:999px;direction:ltr;'+(high?'background:#7f1d1d;color:#fecaca;border:1px solid #ef4444':'background:#78350f;color:#fde68a;border:1px solid #f59e0b')
+ tag.textContent=(high?'HIGH RISK · ':'SUSPICIOUS · ')+(titles[family]||'Warning')
+ root.append(tag)
+ el.after(pill)
+ return {prev,pill}
 }
 
-function unhighlight(el,prev){
- if(!prev)return
- el.style.outline=prev.outline
- el.style.outlineOffset=prev.outlineOffset
- el.style.backgroundColor=prev.backgroundColor
- el.style.boxShadow=prev.boxShadow
- delete el.dataset.csThreat
+function unhighlight(el,info){
+ if(!info)return
+ info.pill?.remove()
+ const p=info.prev
+ el.style.outline=p.outline
+ el.style.outlineOffset=p.outlineOffset
+ el.style.backgroundColor=p.backgroundColor
+ el.style.borderRadius=p.borderRadius
 }
 
 function removeCard(el){
@@ -209,7 +206,7 @@ function removeCard(el){
 function removeInstance(el){
  const inst=instances.get(el)
  if(!inst)return
- unhighlight(el,inst.prev)
+ unhighlight(el,inst.info)
  instances.delete(el)
  let stillActive=false
  for(const other of instances.values()){
@@ -251,20 +248,27 @@ function show(el,a,big,rawText=''){
   @keyframes csSlide{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
   @media(prefers-reduced-motion:reduce){*{animation:none!important}}
   .shade{position:fixed;inset:0;display:grid;place-items:center;background:rgba(4,9,20,.72);backdrop-filter:blur(6px);z-index:2147483647;padding:16px;pointer-events:none}
-  .modal{pointer-events:auto;font:400 14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e2e8f0;background:linear-gradient(165deg,#0b1324 0%,#111c33 100%);border:1px solid rgba(244,63,94,.45);border-top:4px solid #f43f5e;border-radius:18px;padding:24px;width:min(470px,94vw);max-height:90vh;overflow:auto;box-shadow:0 24px 64px rgba(0,0,0,.6);animation:csSlide .18s ease-out;direction:ltr;box-sizing:border-box}
-  .inline{font:400 13.5px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e2e8f0;background:linear-gradient(165deg,#0c162b 0%,#13203b 100%);border:1px solid rgba(245,158,11,.42);border-inline-start:4px solid #f59e0b;border-radius:14px;padding:13px 16px;margin:8px 0;box-shadow:0 10px 26px rgba(0,0,0,.32);animation:csSlide .16s ease-out;direction:ltr;box-sizing:border-box;overflow-wrap:anywhere}
-  .hdr{display:flex;align-items:center;gap:10px;color:#2dd4bf;font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+  .modal{pointer-events:auto;font:400 14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e2e8f0;background:linear-gradient(165deg,#0b1324 0%,#111c33 100%);border:1px solid rgba(244,63,94,.45);border-top:4px solid #f43f5e;border-radius:18px;padding:22px 24px;width:min(490px,94vw);max-height:90vh;overflow:auto;box-shadow:0 24px 64px rgba(0,0,0,.6);animation:csSlide .16s ease-out;direction:ltr;box-sizing:border-box}
+  .inline{font:400 13.5px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e2e8f0;background:linear-gradient(165deg,#0c162b 0%,#13203b 100%);border:1px solid rgba(245,158,11,.42);border-inline-start:4px solid #f59e0b;border-radius:14px;padding:12px 15px;margin:6px 0;box-shadow:0 10px 26px rgba(0,0,0,.32);animation:csSlide .14s ease-out;direction:ltr;box-sizing:border-box;overflow-wrap:anywhere}
+  .hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#2dd4bf;font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+  .hdr-l{display:flex;align-items:center;gap:8px}
+  .x{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;color:#94a3b8;font:600 16px/1 system-ui,sans-serif;cursor:pointer;text-transform:none;letter-spacing:0}
+  .x:hover{background:rgba(148,163,184,.2);color:#f8fafc}
+  .inline .hdr{text-transform:none;letter-spacing:.01em;font-size:13px;justify-content:flex-start}
   .pill{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:4px 10px;border-radius:999px;font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;background:rgba(244,63,94,.16);color:#fda4af;border:1px solid rgba(244,63,94,.35)}
-  .inline .hdr{text-transform:none;letter-spacing:.01em;font-size:13px}
-  .inline .pill{margin-top:0;background:rgba(245,158,11,.16);color:#fcd34d;border-color:rgba(245,158,11,.35)}
   h2{margin:10px 0 6px;font:700 22px/1.2 system-ui,sans-serif;color:#f8fafc;letter-spacing:-.02em}
   p{margin:8px 0;color:#cbd5e1}
-  .tip{margin:12px 0;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,.75);border:1px solid rgba(148,163,184,.18);font-size:13px;color:#cbd5e1}
+  .beh{margin:10px 0;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,.82);border:1px solid rgba(56,189,248,.2)}
+  .beh-t{font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#38bdf8;margin-bottom:6px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{font:600 11px/1.2 system-ui,sans-serif;padding:4px 8px;border-radius:999px;background:rgba(244,63,94,.14);color:#fecdd3;border:1px solid rgba(244,63,94,.3)}
+  .inline .chip{background:rgba(245,158,11,.14);color:#fde68a;border-color:rgba(245,158,11,.3)}
+  .tip{margin:10px 0;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,.75);border:1px solid rgba(148,163,184,.18);font-size:13px;color:#cbd5e1}
   details{margin:10px 0;border-radius:10px;background:rgba(15,23,42,.6);border:1px solid rgba(148,163,184,.18);padding:8px 12px}
   summary{cursor:pointer;font:600 12.5px/1.3 system-ui,sans-serif;color:#38bdf8;user-select:none}
   .preview{margin-top:8px;font:500 12.5px/1.45 ui-monospace,SFMono-Regular,monospace;color:#f8fafc;background:rgba(2,6,23,.65);padding:8px 10px;border-radius:8px;overflow-wrap:anywhere}
   .help{margin-top:10px;font-size:12px;color:#94a3b8}
-  .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
   button{font:600 13.5px/1 system-ui,sans-serif;padding:10px 15px;border:0;border-radius:10px;cursor:pointer;transition:filter .15s ease}
   button:hover{filter:brightness(1.08)}
   button:focus-visible{outline:2px solid #22d3ee;outline-offset:2px}
@@ -285,28 +289,45 @@ function show(el,a,big,rawText=''){
   return b
  }
  const previous=document.activeElement
+ const inds=Array.isArray(a.indicators)?a.indicators:[]
  if(big){
   modal=el
   const shade=document.createElement('div');shade.className='shade'
   panel.className='modal'
   const hdr=document.createElement('div');hdr.className='hdr'
-  hdr.append(icon('warn'),document.createTextNode('CYBERSHIELD AI · LOCAL THREAT GUARD'))
+  const hl=document.createElement('div');hl.className='hdr-l'
+  hl.append(icon('warn'),document.createTextNode('CYBERSHIELD AI · LOCAL THREAT GUARD'))
+  const x=document.createElement('span');x.className='x';x.tabIndex=0;x.setAttribute('aria-label','Close warning');x.textContent='×'
+  x.onclick=e=>{if(e.isTrusted)dismiss()}
+  x.onkeydown=e=>{if(e.isTrusted&&(e.key==='Enter'||e.key===' '))dismiss()}
+  hdr.append(hl,x)
   const cat=document.createElement('span');cat.className='pill';cat.textContent='High Risk · '+(titles[a.family]||'Scam')
   const h2=document.createElement('h2');h2.textContent='Potential Scam Detected'
   const reason=document.createElement('p');reason.textContent=a.reason
+  const snippet=String(rawText||'').trim()
+  const prevBox=document.createElement('div');prevBox.className='preview'
+  prevBox.textContent=snippet.length>220?snippet.slice(0,217)+'…':snippet
+  panel.append(hdr,cat,h2,reason)
+  if(snippet)panel.append(prevBox)
+  if(inds.length){
+   const beh=document.createElement('div');beh.className='beh'
+   const bt=document.createElement('div');bt.className='beh-t';bt.textContent='Behavior Analysis'
+   const chips=document.createElement('div');chips.className='chips'
+   for(const ind of inds){const c=document.createElement('span');c.className='chip';c.textContent=ind;chips.append(c)}
+   beh.append(bt,chips);panel.append(beh)
+  }
   const tip=document.createElement('div');tip.className='tip';tip.textContent='Safety advice: '+(advice[a.family]||'Verify the request independently before acting.')
   const det=document.createElement('details')
-  const sum=document.createElement('summary');sum.textContent='View details'
-  const prev=document.createElement('div');prev.className='preview'
-  const snippet=String(rawText||'').trim()
-  prev.textContent=snippet.length>160?snippet.slice(0,157)+'…':snippet
-  det.append(sum,prev)
+  const sum=document.createElement('summary');sum.textContent='Technical details'
+  const tech=document.createElement('div');tech.className='help';tech.style.marginTop='6px'
+  tech.textContent='Category: '+(titles[a.family]||'Threat')+' · Engine: On-device rules & URL checks · '+threatState
+  det.append(sum,tech)
   const help=document.createElement('div');help.className='help'
   help.textContent='India Cyber Helpline: 1930 · Report Crime opens cybercrime.gov.in. Nothing is submitted automatically.'
   const act=document.createElement('div');act.className='actions'
   const ok=action('Okay',dismiss,true)
   act.append(ok,action('Report Crime',()=>api.sendMessage('report')),action('Feedback',()=>api.sendMessage('feedback')))
-  panel.append(hdr,cat,h2,reason,tip,det,help,act)
+  panel.append(tip,det,help,act)
   shade.append(panel);root.append(shade)
   document.documentElement.append(box)
   ok.focus({preventScroll:true})
@@ -315,27 +336,34 @@ function show(el,a,big,rawText=''){
   const hdr=document.createElement('div');hdr.className='hdr';hdr.style.marginBottom='6px'
   const ttl=document.createElement('strong');ttl.textContent='CyberShield · '+(titles[a.family]||'Check unavailable')
   hdr.append(icon('warn'),ttl)
-  const reason=document.createElement('p');reason.style.margin='4px 0 8px';reason.textContent=a.reason
-  const act=document.createElement('div');act.className='actions';act.style.marginTop='8px'
+  const reason=document.createElement('p');reason.style.margin='4px 0 6px';reason.textContent=a.reason
+  panel.append(hdr,reason)
+  if(inds.length){
+   const chips=document.createElement('div');chips.className='chips';chips.style.marginBottom='6px'
+   for(const ind of inds.slice(0,4)){const c=document.createElement('span');c.className='chip';c.textContent=ind;chips.append(c)}
+   panel.append(chips)
+  }
+  const act=document.createElement('div');act.className='actions';act.style.marginTop='6px'
   act.append(action('Dismiss',dismiss))
-  panel.append(hdr,reason,act)
+  panel.append(act)
   root.append(panel)
-  el.after(box)
+  const anchor=instances.get(el)?.info?.pill
+  ;(anchor?.isConnected?anchor:el).after(box)
  }
  cards.set(el,{box,previous})
 }
 
-function classify(h,text,links){
- if(!links?.length&&classified.has(h))return classified.get(h)
- const result=review(text,undefined,{links,threatHashes})
- if(!links?.length){
+function classify(h,text,links,linkPairs){
+ if(!links?.length&&!linkPairs?.length&&classified.has(h))return classified.get(h)
+ const result=review(text,undefined,{links,linkPairs,threatHashes})
+ if(!links?.length&&!linkPairs?.length){
   if(classified.size>=256)classified.delete(classified.keys().next().value)
   classified.set(h,result)
  }
  return result
 }
 
-function visit(el,text,links=[]){
+function visit(el,text,links=[],linkPairs=[]){
  const sig=links.length?text+'\0'+links.join('\0'):text
  let h=2166136261
  for(let i=0;i<sig.length;i++)h=Math.imul(h^sig.charCodeAt(i),16777619)
@@ -343,10 +371,10 @@ function visit(el,text,links=[]){
  seen.set(el,h)
  remove(el)
  total++
- const a=classify(h,text,links)
+ const a=classify(h,text,links,linkPairs)
  if(a.status!=='SUSPICIOUS')return
- const prev=highlight(el,a.family)
- instances.set(el,{hash:h,result:a,prev})
+ const info=highlight(el,a.family)
+ instances.set(el,{hash:h,result:a,info})
  updateBadge()
  if(activePopupHashes.has(h)){duplicates++;return}
  activePopupHashes.add(h)
@@ -362,9 +390,8 @@ function escape(e){
 }
 
 function stop(){
- closed=true;clearTimeout(timer);scanDocument('stop',session,visit);clear()
+ closed=true;clearTimeout(timer);clearTimeout(flushTimer);scanDocument('stop',session,visit);clear()
  if(badge){badge.remove();badge=badgeCard=badgeDot=badgeTitle=badgeMeta=badgeScanned=badgeActive=badgeHost=badgeMode=badgeIcon=null}
- if(styleTag){styleTag.remove();styleTag=null}
  removeEventListener('keydown',escape,true)
  removeEventListener('pagehide',stop)
  try{api.onMessage.removeListener(message)}catch{}
@@ -394,23 +421,37 @@ function prune(){
  updateBadge()
 }
 
-async function tick(){
+function scheduleFlush(){
+ if(closed||flushTimer)return
+ flushTimer=setTimeout(()=>{flushTimer=null;flush()},8)
+}
+
+async function flush(){
+ if(closed||flushing)return
+ flushing=true
  try{
-  if(closed)return
-  if(!await api.sendMessage('lease')){stop();return}
+  const now=Date.now()
+  if(now>=leaseOkUntil){
+   if(!await api.sendMessage('lease')){stop();return}
+   leaseOkUntil=now+2000
+  }
   if(closed)return
   if(!document.hidden&&document.body){
-   margin('health check')
-   ready=true
+   if(!ready){margin('health check');ready=true}
    const urlCheck=inspectUrl(location.href,threatHashes)
    pageThreat=(urlCheck.risk==='high'||urlCheck.risk==='suspicious')?urlCheck:null
-   if(!globalThis.__csAutomatic){clear();scanDocument('start',session,visit)}
+   if(!globalThis.__csAutomatic){clear();scanDocument('start',session,visit,scheduleFlush)}
    prune()
-   scanDocument('read',session,visit)
+   scanDocument('read',session,visit,scheduleFlush)
    next()
   }
-  timer=setTimeout(tick,document.hidden?2500:600)
  }catch{stop()}
+ finally{flushing=false}
+}
+
+async function tick(){
+ await flush()
+ if(!closed)timer=setTimeout(tick,document.hidden?2500:2000)
 }
 globalThis.__shieldMonitor=true
 api.onMessage.addListener(message)

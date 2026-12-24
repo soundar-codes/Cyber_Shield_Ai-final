@@ -372,6 +372,55 @@ function inspectUrl(rawUrl,threatHashes=null){
  return {risk:'unknown',family:'unverified',reason:'Not listed in local threat databases; absence does not guarantee safety.'}
 }
 
+function analyzeBehavior(raw,links=[],threatHashes=null,linkPairs=[]){
+ const out=[]
+ const add=s=>{if(!out.includes(s))out.push(s)}
+ const t=String(raw||'').normalize('NFKC').toLowerCase()
+ if(/\b(?:otp|pin|password|cvv|verification code|one.time code|access code)\b/.test(t)&&/\b(?:send|share|give|tell|read|forward|reply|provide|enter|disclose|bhej|batao|anuppu|sollunga)\b/.test(t))
+  add('OTP / credential request')
+ if(/\b(?:registration fee|interview fee|upfront fee|processing fee|training fee)\b/.test(t)&&/\b(?:job|interview|employment|offer|appointment)\b/.test(t))
+  add('Advance-fee recruitment fraud')
+ if(/\b(?:pay|transfer|wire|deposit|send money|gift cards?|scan.{0,20}qr)\b/.test(t))
+  add('Financial / payment pressure')
+ if(/\b(?:immediately|urgent\w*|right now|within \d+ (?:min|hour)|today only|expires? soon)\b/.test(t))
+  add('Artificial urgency')
+ if(/\b(?:suspend\w*|block\w*|lock\w*|deactivat\w*|arrest|detention|legal action)\b/.test(t))
+  add('Account suspension or coercion threat')
+ if(/\b(?:won|winner|lottery|prize|reward|jackpot)\b/.test(t)&&/\b(?:claim|collect|unlock)\b/.test(t))
+  add('Prize / lottery claim manipulation')
+ if(/\b(?:sbi|hdfc|icici|rbi|income tax|customs|police|cyber cell|government|bank)\b/.test(t)&&/\b(?:verify|kyc|update|arrest|fine|blocked)\b/.test(t))
+  add('Bank / government impersonation')
+ if(/\b(?:anydesk|teamviewer|remote access|quicksupport)\b/.test(t))
+  add('Remote-access software request')
+ if(/\b(?:guaranteed|assured)\b.{0,24}\b(?:returns|profit|income)\b/.test(t))
+  add('Guaranteed-return investment claim')
+ if(/\b(?:in secret|do not tell|bypass|skip verification)\b/.test(t))
+  add('Secrecy / verification-bypass request')
+
+ for(const u of links){
+  const v=inspectUrl(u,threatHashes)
+  if(v.reason.includes('threat database'))add('Known phishing database match')
+  else if(v.reason.includes('impersonate'))add('Brand impersonation domain')
+  else if(v.reason.includes('homograph')||v.reason.includes('internationalized'))add('Lookalike / homograph domain')
+  else if(v.reason.includes('shortened'))add('Shortened URL')
+  else if(v.reason.includes('redirects'))add('Suspicious redirect parameter')
+  else if(v.reason.includes('installable'))add('Suspicious executable/APK download')
+  else if(v.risk==='suspicious')add('Suspicious URL structure')
+  if(/%[0-9a-f]{2}/i.test(u)&&/(?:redirect|url|next|http)/i.test(u))add('Encoded destination URL')
+ }
+ for(const pair of linkPairs){
+  const visible=(pair.text||'').trim().toLowerCase()
+  const m=visible.match(/\b([a-z0-9-]+\.[a-z]{2,})\b/)
+  if(m){
+   try{
+    const hrefHost=new URL(pair.href).hostname.toLowerCase()
+    if(hrefHost!==m[1]&&!hrefHost.endsWith('.'+m[1]))add('Deceptive hyperlink text')
+   }catch{}
+  }
+ }
+ return out
+}
+
 
 
 
@@ -388,8 +437,8 @@ function margin(text, data=model) {
 }
 
 const uncertain = (reason='There is too little evidence. Verify the sender independently.') =>
-  ({status:'UNCERTAIN', family:'unverified', reason})
-const warn = (family,reason) => ({status:'SUSPICIOUS',family,reason})
+  ({status:'UNCERTAIN', family:'unverified', reason, indicators:[]})
+const warn = (family,reason,indicators=[]) => ({status:'SUSPICIOUS',family,reason,indicators})
 
 // Only fixed labels and explanations leave this function.
 function review(raw, data=model, opts={}) {
@@ -399,51 +448,55 @@ function review(raw, data=model, opts={}) {
       .toLowerCase().replace(/\s+/g,' ').replace(/\d{4,}/g,'#')
     const score=margin(text,data)
     if(/^(?:example|scam awareness|phishing example|training example|this is an example of a phishing message)[: ]+[“"].+[”"][.!]?$/.test(text))return uncertain()
-    if(requestsCode(text)) return warn('credentials','Someone appears to be asking for a private code. Verify independently and never share the code.')
-    if (/\bverify now\b.*\b(?:bit\.ly|tinyurl\.com)\//.test(text))
-      return warn('link','An urgent verification request uses a shortened address. Use the official app.')
-    if (/\b(?:won|winner)\b.*\b(?:reward|prize)\b.*\bclaim\b/.test(text))
-      return warn('reward','An unexpected prize includes a claim request. Check the offer independently.')
     const allUrls=new Set(extractUrls(raw))
     if(Array.isArray(opts?.links))for(const l of opts.links)allUrls.add(l)
+    const indicators=analyzeBehavior(raw,[...allUrls],opts?.threatHashes,opts?.linkPairs||[])
+    const w=(family,reason)=>warn(family,reason,indicators)
+    if(requestsCode(text)) return w('credentials','Someone appears to be asking for a private code. Verify independently and never share the code.')
+    if (/\bverify now\b.*\b(?:bit\.ly|tinyurl\.com)\//.test(text))
+      return w('link','An urgent verification request uses a shortened address. Use the official app.')
+    if (/\b(?:won|winner)\b.*\b(?:reward|prize)\b.*\bclaim\b/.test(text))
+      return w('reward','An unexpected prize includes a claim request. Check the offer independently.')
+    if(indicators.includes('Deceptive hyperlink text'))
+      return w('link','The visible link text points to a different website than the actual destination.')
     const hasUrgentContext=/\b(?:verify|urgent\w*|suspend\w*|block\w*|lock\w*|kyc|login|password|otp|claim|refund|pay|fee|reward)\b/i.test(text)
     for (const rawUrl of allUrls) {
       const verdict=inspectUrl(rawUrl,opts?.threatHashes)
-      if(verdict.risk==='high'||verdict.risk==='suspicious') return warn(verdict.family,verdict.reason)
+      if(verdict.risk==='high'||verdict.risk==='suspicious') return w(verdict.family,verdict.reason)
       if(verdict.risk==='unknown'&&hasUrgentContext&&/https?:\/\//i.test(rawUrl)&&!/^https:\/\/(?:127\.0\.0\.1|localhost)\b/i.test(rawUrl)){
         if(/\bverify (?:your )?account\b/.test(text)&&/\b(?:suspend\w*|block\w*|lock\w*)\b/.test(text))
-          return warn('link','A link is paired with an account threat. Check your account from the official app.')
+          return w('link','A link is paired with an account threat. Check your account from the official app.')
       }
     }
     if (/\b(?:open|run)\s+\S+\.(?:exe|scr|bat|vbs)\b/.test(text) && /\bdisable (?:your )?antivirus\b/.test(text))
-      return warn('download','Someone asks you to turn off protection and run a file. Keep protection enabled.')
+      return w('download','Someone asks you to turn off protection and run a file. Keep protection enabled.')
     for (const part of text.split(/[.!?;,\n]|\b(?:but|instead|then|however)\b/)) {
       if(/\b(?:never|do not|don't|avoid) (?:install|download|scan|pay|send|transfer|invest)\b/.test(part)&&! /\band\b/.test(part))continue
-      if(/\b(?:pay|transfer|send|deposit)\b/.test(part)&&/\b(?:registration fee|interview fee|job offer|appointment letter)\b/.test(part)&&/\b(?:fee|before|secure|receive)\b/.test(part))return warn('recruitment','Payment is requested for employment. Verify the employer before paying.')
-      if(/\b(?:send money|invest|deposit|transfer)\b/.test(part)&&/guaranteed.{0,28}(?:returns|profit)/.test(part))return warn('investment','A payment is tied to guaranteed returns. Pause and check the investment independently.')
-      if(/scan.{0,30}qr.{0,42}(?:refund|receive money|claim)/.test(part))return warn('payment','A QR scan is requested to receive money. Check the transaction before authorizing anything.')
-      if(/\b(?:install|download)\b.{0,35}remote-access/.test(part))return warn('remote','Remote access software is requested. Do not grant control of your device.')
+      if(/\b(?:pay|transfer|send|deposit)\b/.test(part)&&/\b(?:registration fee|interview fee|job offer|appointment letter)\b/.test(part)&&/\b(?:fee|before|secure|receive)\b/.test(part))return w('recruitment','Payment is requested for employment. Verify the employer before paying.')
+      if(/\b(?:send money|invest|deposit|transfer)\b/.test(part)&&/guaranteed.{0,28}(?:returns|profit)/.test(part))return w('investment','A payment is tied to guaranteed returns. Pause and check the investment independently.')
+      if(/scan.{0,30}qr.{0,42}(?:refund|receive money|claim)/.test(part))return w('payment','A QR scan is requested to receive money. Check the transaction before authorizing anything.')
+      if(/\b(?:install|download)\b.{0,35}remote-access/.test(part))return w('remote','Remote access software is requested. Do not grant control of your device.')
       const request=/\b(?:send|share|give|tell|read|forward|reply with|provide|enter|disclose)\b.{0,48}\b(?:otp|o t p|pin|password|cvv|verification code|one.time code|access code)\b/.exec(part)
       if (request && !/\b(?:never|do not|don't|won't|cannot|must not|not to)\s+(?:ever\s+)?(?:ask you to\s+)?$/.test(part.slice(0,request.index)))
-        return warn('credentials','This looks like a request for a private code or password. Do not share it. Open the official app independently.')
+        return w('credentials','This looks like a request for a private code or password. Do not share it. Open the official app independently.')
       if (/\b(?:transfer|wire|pay|deposit|send money)\b/.test(part) &&
           /\b(?:arrest|urgent\w*|now|immediately|registration fee|redelivery fee|upfront|processing fee|secret)\b/.test(part) &&
           !/\b(?:do not|never|don't) (?:pay|transfer|wire|send|deposit)\b/.test(part))
-        return warn('payment','A payment request includes pressure or a fee. Verify it through a known contact first.')
+        return w('payment','A payment request includes pressure or a fee. Verify it through a known contact first.')
       if (/\b(?:install|download)\b.{0,35}\b(?:anydesk|teamviewer|remote access)\b/.test(part))
-        return warn('remote','A remote access tool is being requested. Do not give a stranger control of your device.')
+        return w('remote','A remote access tool is being requested. Do not give a stranger control of your device.')
     }
     if (score>1 && /\b(send|give|share|pay|wire|transfer|buy|forward|provide)\b/.test(text))
       return uncertain('The local model found request language. Check the purpose and recipient independently.')
     if (notice(text) || /^[a-z #:'’.-]+$/.test(text) && /^(?:your (?:payment|order|appointment) (?:is confirmed|has shipped|was processed)|never share your otp|do not share your otp)[.!]?$/.test(text))
-      return {status:'SAFE',family:'notice',reason:'This looks like a routine notice. The sender has not been verified.'}
+      return {status:'SAFE',family:'notice',reason:'This looks like a routine notice. The sender has not been verified.',indicators:[]}
     return uncertain()
   } catch { return uncertain('Local analysis failed. No remote check was attempted.') }
 }
 
 // Isolated main-frame function. No observers survive the session timeout.
 // Explicit panel scans use activeTab. Automatic scans require a current site lease.
-function scanDocument(action,session,visit){
+function scanDocument(action,session,visit,onMutation){
  const auto=typeof visit==="function"
  const key=auto?"__csAutomatic":"__csSession"
  const rules=new Map([
@@ -471,13 +524,23 @@ function scanDocument(action,session,visit){
  if(action==='start'){
    old?.stop()
    const state={walker:null,session,dirty:true,seen:new WeakSet(),entry:globalThis.navigation?.currentEntry?.key}
+   const isCs=n=>n?.nodeType===1&&(n.hasAttribute?.('data-cs-alert')||n.hasAttribute?.('data-cs-badge')||n.hasAttribute?.('data-cs-pill')||n.closest?.('[data-cs-alert],[data-cs-badge],[data-cs-pill]'))
    const observer=new MutationObserver(changes=>{
-     state.dirty=true;state.walker=null
-     if(changes.length>128)state.seen=new WeakSet()
-     else for(const m of changes){
+     let relevant=false
+     for(const m of changes){
+       if(isCs(m.target))continue
+       if(m.type==='childList'){
+         const nodes=[...m.addedNodes,...m.removedNodes]
+         if(nodes.length&&nodes.every(isCs))continue
+       }
+       relevant=true
        let el=m.target.nodeType===3?m.target.parentElement:m.target
        for(let i=0;i<8 && el;i++,el=el.parentElement)state.seen.delete(el)
      }
+     if(!relevant)return
+     state.dirty=true;state.walker=null
+     if(changes.length>128)state.seen=new WeakSet()
+     onMutation?.()
    })
    const resize=()=>{state.dirty=true;state.walker=null}
    addEventListener('resize',resize)
@@ -509,7 +572,7 @@ function scanDocument(action,session,visit){
  old.renew()
  if(!old.dirty)return []
  old.dirty=false
- const denied='[data-cs-alert],[data-cs-badge],input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,pre,script,style,[data-private],[role="searchbox"],[role="combobox"],[data-sensitive],template,noscript'
+ const denied='[data-cs-alert],[data-cs-badge],[data-cs-pill],input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,pre,script,style,[data-private],[role="searchbox"],[role="combobox"],[data-sensitive],template,noscript'
  if(document.activeElement?.closest(denied)) {old.dirty=true;return []}
  const results=[]
  // Probe a fixed viewport grid instead of traversing an arbitrarily large DOM.
@@ -572,8 +635,9 @@ function scanDocument(action,session,visit){
    old.seen.add(el)
    const text=nodes.map(node=>node?node.data:' ').join('')
    if(!text.trim()||/(?:bearer\s|[a-z0-9_-]{24,}|[?&](?:token|session|auth|key)=)/i.test(text))continue
-   const links=auto?Array.from(el.querySelectorAll('a[href]')).map(a=>a.href).filter(u=>/^https?:\/\//i.test(u)):[]
-   if(auto)visit(el,text,links)
+   const linkPairs=auto?Array.from(el.querySelectorAll('a[href]')).map(a=>({href:a.href,text:a.textContent||''})).filter(x=>/^https?:\/\//i.test(x.href)):[]
+   const links=linkPairs.map(x=>x.href)
+   if(auto)visit(el,text,links,linkPairs)
    results.push(auto?1:text)
  }
  return results
@@ -615,21 +679,10 @@ function icon(kind){
  s.append(p1,p2)
  return s
 }
-let closed=false,timer,ready=false,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false,threatHashes=null,threatState='Offline · Local rules',pageThreat=null
-let badge=null,badgeCard=null,badgeDot=null,badgeTitle=null,badgeMeta=null,badgeScanned=null,badgeActive=null,badgeHost=null,badgeMode=null,badgeIcon=null,styleTag=null
+let closed=false,timer=null,flushTimer=null,ready=false,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false,threatHashes=null,threatState='Offline · Local rules',pageThreat=null,leaseOkUntil=0,flushing=false
+let badge=null,badgeCard=null,badgeDot=null,badgeTitle=null,badgeMeta=null,badgeScanned=null,badgeActive=null,badgeHost=null,badgeMode=null,badgeIcon=null
 const categories={},classified=new Map(),instances=new Map(),activePopupHashes=new Set(),cards=new Map(),pending=[]
 const seen=new WeakMap()
-
-function ensureHighlightStyles(){
- if(styleTag?.isConnected||!document.head)return
- styleTag=document.createElement('style')
- styleTag.dataset.csStyle=''
- styleTag.textContent=`[data-cs-threat]{position:relative!important;border-radius:10px!important;transition:box-shadow .2s ease,outline-color .2s ease!important}
-[data-cs-threat]::after{content:attr(data-cs-threat);position:absolute;top:-10px;right:10px;font:700 10px/1 system-ui,-apple-system,sans-serif;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:999px;pointer-events:none;z-index:2147483646;box-shadow:0 3px 10px rgba(0,0,0,.35)}
-[data-cs-threat^="High Risk"]::after{background:#dc2626;color:#fff;border:1px solid #fca5a5}
-[data-cs-threat^="Suspicious"]::after{background:#d97706;color:#fff;border:1px solid #fde68a}`
- document.head.append(styleTag)
-}
 
 function ensureBadge(){
  if(badgeHidden||badge?.isConnected||!document.body)return
@@ -753,27 +806,35 @@ function updateBadge(){
 }
 
 function highlight(el,family){
- ensureHighlightStyles()
- const prev={outline:el.style.outline,outlineOffset:el.style.outlineOffset,backgroundColor:el.style.backgroundColor,boxShadow:el.style.boxShadow}
+ const prev={outline:el.style.outline,outlineOffset:el.style.outlineOffset,backgroundColor:el.style.backgroundColor,borderRadius:el.style.borderRadius}
  const high=highRisk.has(family)
  const color=high?'#ef4444':'#f59e0b'
- const tint=high?'rgba(239, 68, 68, 0.14)':'rgba(245, 158, 11, 0.14)'
- const ring=high?'rgba(239, 68, 68, 0.22)':'rgba(245, 158, 11, 0.22)'
+ const tint=high?'rgba(239, 68, 68, 0.10)':'rgba(245, 158, 11, 0.10)'
  el.style.outline='2px solid '+color
  el.style.outlineOffset='2px'
  el.style.backgroundColor=tint
- el.style.boxShadow='0 0 0 4px '+ring
- el.dataset.csThreat=(high?'High Risk · ':'Suspicious · ')+(titles[family]||'Warning')
- return prev
+ if(!el.style.borderRadius)el.style.borderRadius='8px'
+
+ const pill=document.createElement('div')
+ pill.dataset.csPill=''
+ pill.style.cssText='all:initial!important;display:block!important;margin:4px 0 6px!important;pointer-events:none!important'
+ const root=pill.attachShadow({mode:'closed'})
+ const tag=document.createElement('span')
+ tag.style.cssText='display:inline-flex;align-items:center;gap:5px;font:700 10.5px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:3px 9px;border-radius:999px;direction:ltr;'+(high?'background:#7f1d1d;color:#fecaca;border:1px solid #ef4444':'background:#78350f;color:#fde68a;border:1px solid #f59e0b')
+ tag.textContent=(high?'HIGH RISK · ':'SUSPICIOUS · ')+(titles[family]||'Warning')
+ root.append(tag)
+ el.after(pill)
+ return {prev,pill}
 }
 
-function unhighlight(el,prev){
- if(!prev)return
- el.style.outline=prev.outline
- el.style.outlineOffset=prev.outlineOffset
- el.style.backgroundColor=prev.backgroundColor
- el.style.boxShadow=prev.boxShadow
- delete el.dataset.csThreat
+function unhighlight(el,info){
+ if(!info)return
+ info.pill?.remove()
+ const p=info.prev
+ el.style.outline=p.outline
+ el.style.outlineOffset=p.outlineOffset
+ el.style.backgroundColor=p.backgroundColor
+ el.style.borderRadius=p.borderRadius
 }
 
 function removeCard(el){
@@ -790,7 +851,7 @@ function removeCard(el){
 function removeInstance(el){
  const inst=instances.get(el)
  if(!inst)return
- unhighlight(el,inst.prev)
+ unhighlight(el,inst.info)
  instances.delete(el)
  let stillActive=false
  for(const other of instances.values()){
@@ -832,20 +893,27 @@ function show(el,a,big,rawText=''){
   @keyframes csSlide{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
   @media(prefers-reduced-motion:reduce){*{animation:none!important}}
   .shade{position:fixed;inset:0;display:grid;place-items:center;background:rgba(4,9,20,.72);backdrop-filter:blur(6px);z-index:2147483647;padding:16px;pointer-events:none}
-  .modal{pointer-events:auto;font:400 14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e2e8f0;background:linear-gradient(165deg,#0b1324 0%,#111c33 100%);border:1px solid rgba(244,63,94,.45);border-top:4px solid #f43f5e;border-radius:18px;padding:24px;width:min(470px,94vw);max-height:90vh;overflow:auto;box-shadow:0 24px 64px rgba(0,0,0,.6);animation:csSlide .18s ease-out;direction:ltr;box-sizing:border-box}
-  .inline{font:400 13.5px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e2e8f0;background:linear-gradient(165deg,#0c162b 0%,#13203b 100%);border:1px solid rgba(245,158,11,.42);border-inline-start:4px solid #f59e0b;border-radius:14px;padding:13px 16px;margin:8px 0;box-shadow:0 10px 26px rgba(0,0,0,.32);animation:csSlide .16s ease-out;direction:ltr;box-sizing:border-box;overflow-wrap:anywhere}
-  .hdr{display:flex;align-items:center;gap:10px;color:#2dd4bf;font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+  .modal{pointer-events:auto;font:400 14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e2e8f0;background:linear-gradient(165deg,#0b1324 0%,#111c33 100%);border:1px solid rgba(244,63,94,.45);border-top:4px solid #f43f5e;border-radius:18px;padding:22px 24px;width:min(490px,94vw);max-height:90vh;overflow:auto;box-shadow:0 24px 64px rgba(0,0,0,.6);animation:csSlide .16s ease-out;direction:ltr;box-sizing:border-box}
+  .inline{font:400 13.5px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e2e8f0;background:linear-gradient(165deg,#0c162b 0%,#13203b 100%);border:1px solid rgba(245,158,11,.42);border-inline-start:4px solid #f59e0b;border-radius:14px;padding:12px 15px;margin:6px 0;box-shadow:0 10px 26px rgba(0,0,0,.32);animation:csSlide .14s ease-out;direction:ltr;box-sizing:border-box;overflow-wrap:anywhere}
+  .hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#2dd4bf;font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+  .hdr-l{display:flex;align-items:center;gap:8px}
+  .x{display:grid;place-items:center;width:24px;height:24px;border-radius:7px;color:#94a3b8;font:600 16px/1 system-ui,sans-serif;cursor:pointer;text-transform:none;letter-spacing:0}
+  .x:hover{background:rgba(148,163,184,.2);color:#f8fafc}
+  .inline .hdr{text-transform:none;letter-spacing:.01em;font-size:13px;justify-content:flex-start}
   .pill{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:4px 10px;border-radius:999px;font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;background:rgba(244,63,94,.16);color:#fda4af;border:1px solid rgba(244,63,94,.35)}
-  .inline .hdr{text-transform:none;letter-spacing:.01em;font-size:13px}
-  .inline .pill{margin-top:0;background:rgba(245,158,11,.16);color:#fcd34d;border-color:rgba(245,158,11,.35)}
   h2{margin:10px 0 6px;font:700 22px/1.2 system-ui,sans-serif;color:#f8fafc;letter-spacing:-.02em}
   p{margin:8px 0;color:#cbd5e1}
-  .tip{margin:12px 0;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,.75);border:1px solid rgba(148,163,184,.18);font-size:13px;color:#cbd5e1}
+  .beh{margin:10px 0;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,.82);border:1px solid rgba(56,189,248,.2)}
+  .beh-t{font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#38bdf8;margin-bottom:6px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{font:600 11px/1.2 system-ui,sans-serif;padding:4px 8px;border-radius:999px;background:rgba(244,63,94,.14);color:#fecdd3;border:1px solid rgba(244,63,94,.3)}
+  .inline .chip{background:rgba(245,158,11,.14);color:#fde68a;border-color:rgba(245,158,11,.3)}
+  .tip{margin:10px 0;padding:10px 12px;border-radius:10px;background:rgba(15,23,42,.75);border:1px solid rgba(148,163,184,.18);font-size:13px;color:#cbd5e1}
   details{margin:10px 0;border-radius:10px;background:rgba(15,23,42,.6);border:1px solid rgba(148,163,184,.18);padding:8px 12px}
   summary{cursor:pointer;font:600 12.5px/1.3 system-ui,sans-serif;color:#38bdf8;user-select:none}
   .preview{margin-top:8px;font:500 12.5px/1.45 ui-monospace,SFMono-Regular,monospace;color:#f8fafc;background:rgba(2,6,23,.65);padding:8px 10px;border-radius:8px;overflow-wrap:anywhere}
   .help{margin-top:10px;font-size:12px;color:#94a3b8}
-  .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
   button{font:600 13.5px/1 system-ui,sans-serif;padding:10px 15px;border:0;border-radius:10px;cursor:pointer;transition:filter .15s ease}
   button:hover{filter:brightness(1.08)}
   button:focus-visible{outline:2px solid #22d3ee;outline-offset:2px}
@@ -866,28 +934,45 @@ function show(el,a,big,rawText=''){
   return b
  }
  const previous=document.activeElement
+ const inds=Array.isArray(a.indicators)?a.indicators:[]
  if(big){
   modal=el
   const shade=document.createElement('div');shade.className='shade'
   panel.className='modal'
   const hdr=document.createElement('div');hdr.className='hdr'
-  hdr.append(icon('warn'),document.createTextNode('CYBERSHIELD AI · LOCAL THREAT GUARD'))
+  const hl=document.createElement('div');hl.className='hdr-l'
+  hl.append(icon('warn'),document.createTextNode('CYBERSHIELD AI · LOCAL THREAT GUARD'))
+  const x=document.createElement('span');x.className='x';x.tabIndex=0;x.setAttribute('aria-label','Close warning');x.textContent='×'
+  x.onclick=e=>{if(e.isTrusted)dismiss()}
+  x.onkeydown=e=>{if(e.isTrusted&&(e.key==='Enter'||e.key===' '))dismiss()}
+  hdr.append(hl,x)
   const cat=document.createElement('span');cat.className='pill';cat.textContent='High Risk · '+(titles[a.family]||'Scam')
   const h2=document.createElement('h2');h2.textContent='Potential Scam Detected'
   const reason=document.createElement('p');reason.textContent=a.reason
+  const snippet=String(rawText||'').trim()
+  const prevBox=document.createElement('div');prevBox.className='preview'
+  prevBox.textContent=snippet.length>220?snippet.slice(0,217)+'…':snippet
+  panel.append(hdr,cat,h2,reason)
+  if(snippet)panel.append(prevBox)
+  if(inds.length){
+   const beh=document.createElement('div');beh.className='beh'
+   const bt=document.createElement('div');bt.className='beh-t';bt.textContent='Behavior Analysis'
+   const chips=document.createElement('div');chips.className='chips'
+   for(const ind of inds){const c=document.createElement('span');c.className='chip';c.textContent=ind;chips.append(c)}
+   beh.append(bt,chips);panel.append(beh)
+  }
   const tip=document.createElement('div');tip.className='tip';tip.textContent='Safety advice: '+(advice[a.family]||'Verify the request independently before acting.')
   const det=document.createElement('details')
-  const sum=document.createElement('summary');sum.textContent='View details'
-  const prev=document.createElement('div');prev.className='preview'
-  const snippet=String(rawText||'').trim()
-  prev.textContent=snippet.length>160?snippet.slice(0,157)+'…':snippet
-  det.append(sum,prev)
+  const sum=document.createElement('summary');sum.textContent='Technical details'
+  const tech=document.createElement('div');tech.className='help';tech.style.marginTop='6px'
+  tech.textContent='Category: '+(titles[a.family]||'Threat')+' · Engine: On-device rules & URL checks · '+threatState
+  det.append(sum,tech)
   const help=document.createElement('div');help.className='help'
   help.textContent='India Cyber Helpline: 1930 · Report Crime opens cybercrime.gov.in. Nothing is submitted automatically.'
   const act=document.createElement('div');act.className='actions'
   const ok=action('Okay',dismiss,true)
   act.append(ok,action('Report Crime',()=>api.sendMessage('report')),action('Feedback',()=>api.sendMessage('feedback')))
-  panel.append(hdr,cat,h2,reason,tip,det,help,act)
+  panel.append(tip,det,help,act)
   shade.append(panel);root.append(shade)
   document.documentElement.append(box)
   ok.focus({preventScroll:true})
@@ -896,27 +981,34 @@ function show(el,a,big,rawText=''){
   const hdr=document.createElement('div');hdr.className='hdr';hdr.style.marginBottom='6px'
   const ttl=document.createElement('strong');ttl.textContent='CyberShield · '+(titles[a.family]||'Check unavailable')
   hdr.append(icon('warn'),ttl)
-  const reason=document.createElement('p');reason.style.margin='4px 0 8px';reason.textContent=a.reason
-  const act=document.createElement('div');act.className='actions';act.style.marginTop='8px'
+  const reason=document.createElement('p');reason.style.margin='4px 0 6px';reason.textContent=a.reason
+  panel.append(hdr,reason)
+  if(inds.length){
+   const chips=document.createElement('div');chips.className='chips';chips.style.marginBottom='6px'
+   for(const ind of inds.slice(0,4)){const c=document.createElement('span');c.className='chip';c.textContent=ind;chips.append(c)}
+   panel.append(chips)
+  }
+  const act=document.createElement('div');act.className='actions';act.style.marginTop='6px'
   act.append(action('Dismiss',dismiss))
-  panel.append(hdr,reason,act)
+  panel.append(act)
   root.append(panel)
-  el.after(box)
+  const anchor=instances.get(el)?.info?.pill
+  ;(anchor?.isConnected?anchor:el).after(box)
  }
  cards.set(el,{box,previous})
 }
 
-function classify(h,text,links){
- if(!links?.length&&classified.has(h))return classified.get(h)
- const result=review(text,undefined,{links,threatHashes})
- if(!links?.length){
+function classify(h,text,links,linkPairs){
+ if(!links?.length&&!linkPairs?.length&&classified.has(h))return classified.get(h)
+ const result=review(text,undefined,{links,linkPairs,threatHashes})
+ if(!links?.length&&!linkPairs?.length){
   if(classified.size>=256)classified.delete(classified.keys().next().value)
   classified.set(h,result)
  }
  return result
 }
 
-function visit(el,text,links=[]){
+function visit(el,text,links=[],linkPairs=[]){
  const sig=links.length?text+'\0'+links.join('\0'):text
  let h=2166136261
  for(let i=0;i<sig.length;i++)h=Math.imul(h^sig.charCodeAt(i),16777619)
@@ -924,10 +1016,10 @@ function visit(el,text,links=[]){
  seen.set(el,h)
  remove(el)
  total++
- const a=classify(h,text,links)
+ const a=classify(h,text,links,linkPairs)
  if(a.status!=='SUSPICIOUS')return
- const prev=highlight(el,a.family)
- instances.set(el,{hash:h,result:a,prev})
+ const info=highlight(el,a.family)
+ instances.set(el,{hash:h,result:a,info})
  updateBadge()
  if(activePopupHashes.has(h)){duplicates++;return}
  activePopupHashes.add(h)
@@ -943,9 +1035,8 @@ function escape(e){
 }
 
 function stop(){
- closed=true;clearTimeout(timer);scanDocument('stop',session,visit);clear()
+ closed=true;clearTimeout(timer);clearTimeout(flushTimer);scanDocument('stop',session,visit);clear()
  if(badge){badge.remove();badge=badgeCard=badgeDot=badgeTitle=badgeMeta=badgeScanned=badgeActive=badgeHost=badgeMode=badgeIcon=null}
- if(styleTag){styleTag.remove();styleTag=null}
  removeEventListener('keydown',escape,true)
  removeEventListener('pagehide',stop)
  try{api.onMessage.removeListener(message)}catch{}
@@ -975,23 +1066,37 @@ function prune(){
  updateBadge()
 }
 
-async function tick(){
+function scheduleFlush(){
+ if(closed||flushTimer)return
+ flushTimer=setTimeout(()=>{flushTimer=null;flush()},8)
+}
+
+async function flush(){
+ if(closed||flushing)return
+ flushing=true
  try{
-  if(closed)return
-  if(!await api.sendMessage('lease')){stop();return}
+  const now=Date.now()
+  if(now>=leaseOkUntil){
+   if(!await api.sendMessage('lease')){stop();return}
+   leaseOkUntil=now+2000
+  }
   if(closed)return
   if(!document.hidden&&document.body){
-   margin('health check')
-   ready=true
+   if(!ready){margin('health check');ready=true}
    const urlCheck=inspectUrl(location.href,threatHashes)
    pageThreat=(urlCheck.risk==='high'||urlCheck.risk==='suspicious')?urlCheck:null
-   if(!globalThis.__csAutomatic){clear();scanDocument('start',session,visit)}
+   if(!globalThis.__csAutomatic){clear();scanDocument('start',session,visit,scheduleFlush)}
    prune()
-   scanDocument('read',session,visit)
+   scanDocument('read',session,visit,scheduleFlush)
    next()
   }
-  timer=setTimeout(tick,document.hidden?2500:600)
  }catch{stop()}
+ finally{flushing=false}
+}
+
+async function tick(){
+ await flush()
+ if(!closed)timer=setTimeout(tick,document.hidden?2500:2000)
 }
 globalThis.__shieldMonitor=true
 api.onMessage.addListener(message)

@@ -1,4 +1,4 @@
-import {extractUrls,inspectUrl,notice,requestsCode} from './context.js'
+import {analyzeBehavior,extractUrls,inspectUrl,notice,requestsCode} from './context.js'
 import model from './model.js'
 
 export function margin(text, data=model) {
@@ -14,8 +14,8 @@ export function margin(text, data=model) {
 }
 
 const uncertain = (reason='There is too little evidence. Verify the sender independently.') =>
-  ({status:'UNCERTAIN', family:'unverified', reason})
-const warn = (family,reason) => ({status:'SUSPICIOUS',family,reason})
+  ({status:'UNCERTAIN', family:'unverified', reason, indicators:[]})
+const warn = (family,reason,indicators=[]) => ({status:'SUSPICIOUS',family,reason,indicators})
 
 // Only fixed labels and explanations leave this function.
 export function review(raw, data=model, opts={}) {
@@ -25,44 +25,48 @@ export function review(raw, data=model, opts={}) {
       .toLowerCase().replace(/\s+/g,' ').replace(/\d{4,}/g,'#')
     const score=margin(text,data)
     if(/^(?:example|scam awareness|phishing example|training example|this is an example of a phishing message)[: ]+[“"].+[”"][.!]?$/.test(text))return uncertain()
-    if(requestsCode(text)) return warn('credentials','Someone appears to be asking for a private code. Verify independently and never share the code.')
-    if (/\bverify now\b.*\b(?:bit\.ly|tinyurl\.com)\//.test(text))
-      return warn('link','An urgent verification request uses a shortened address. Use the official app.')
-    if (/\b(?:won|winner)\b.*\b(?:reward|prize)\b.*\bclaim\b/.test(text))
-      return warn('reward','An unexpected prize includes a claim request. Check the offer independently.')
     const allUrls=new Set(extractUrls(raw))
     if(Array.isArray(opts?.links))for(const l of opts.links)allUrls.add(l)
+    const indicators=analyzeBehavior(raw,[...allUrls],opts?.threatHashes,opts?.linkPairs||[])
+    const w=(family,reason)=>warn(family,reason,indicators)
+    if(requestsCode(text)) return w('credentials','Someone appears to be asking for a private code. Verify independently and never share the code.')
+    if (/\bverify now\b.*\b(?:bit\.ly|tinyurl\.com)\//.test(text))
+      return w('link','An urgent verification request uses a shortened address. Use the official app.')
+    if (/\b(?:won|winner)\b.*\b(?:reward|prize)\b.*\bclaim\b/.test(text))
+      return w('reward','An unexpected prize includes a claim request. Check the offer independently.')
+    if(indicators.includes('Deceptive hyperlink text'))
+      return w('link','The visible link text points to a different website than the actual destination.')
     const hasUrgentContext=/\b(?:verify|urgent\w*|suspend\w*|block\w*|lock\w*|kyc|login|password|otp|claim|refund|pay|fee|reward)\b/i.test(text)
     for (const rawUrl of allUrls) {
       const verdict=inspectUrl(rawUrl,opts?.threatHashes)
-      if(verdict.risk==='high'||verdict.risk==='suspicious') return warn(verdict.family,verdict.reason)
+      if(verdict.risk==='high'||verdict.risk==='suspicious') return w(verdict.family,verdict.reason)
       if(verdict.risk==='unknown'&&hasUrgentContext&&/https?:\/\//i.test(rawUrl)&&!/^https:\/\/(?:127\.0\.0\.1|localhost)\b/i.test(rawUrl)){
         if(/\bverify (?:your )?account\b/.test(text)&&/\b(?:suspend\w*|block\w*|lock\w*)\b/.test(text))
-          return warn('link','A link is paired with an account threat. Check your account from the official app.')
+          return w('link','A link is paired with an account threat. Check your account from the official app.')
       }
     }
     if (/\b(?:open|run)\s+\S+\.(?:exe|scr|bat|vbs)\b/.test(text) && /\bdisable (?:your )?antivirus\b/.test(text))
-      return warn('download','Someone asks you to turn off protection and run a file. Keep protection enabled.')
+      return w('download','Someone asks you to turn off protection and run a file. Keep protection enabled.')
     for (const part of text.split(/[.!?;,\n]|\b(?:but|instead|then|however)\b/)) {
       if(/\b(?:never|do not|don't|avoid) (?:install|download|scan|pay|send|transfer|invest)\b/.test(part)&&! /\band\b/.test(part))continue
-      if(/\b(?:pay|transfer|send|deposit)\b/.test(part)&&/\b(?:registration fee|interview fee|job offer|appointment letter)\b/.test(part)&&/\b(?:fee|before|secure|receive)\b/.test(part))return warn('recruitment','Payment is requested for employment. Verify the employer before paying.')
-      if(/\b(?:send money|invest|deposit|transfer)\b/.test(part)&&/guaranteed.{0,28}(?:returns|profit)/.test(part))return warn('investment','A payment is tied to guaranteed returns. Pause and check the investment independently.')
-      if(/scan.{0,30}qr.{0,42}(?:refund|receive money|claim)/.test(part))return warn('payment','A QR scan is requested to receive money. Check the transaction before authorizing anything.')
-      if(/\b(?:install|download)\b.{0,35}remote-access/.test(part))return warn('remote','Remote access software is requested. Do not grant control of your device.')
+      if(/\b(?:pay|transfer|send|deposit)\b/.test(part)&&/\b(?:registration fee|interview fee|job offer|appointment letter)\b/.test(part)&&/\b(?:fee|before|secure|receive)\b/.test(part))return w('recruitment','Payment is requested for employment. Verify the employer before paying.')
+      if(/\b(?:send money|invest|deposit|transfer)\b/.test(part)&&/guaranteed.{0,28}(?:returns|profit)/.test(part))return w('investment','A payment is tied to guaranteed returns. Pause and check the investment independently.')
+      if(/scan.{0,30}qr.{0,42}(?:refund|receive money|claim)/.test(part))return w('payment','A QR scan is requested to receive money. Check the transaction before authorizing anything.')
+      if(/\b(?:install|download)\b.{0,35}remote-access/.test(part))return w('remote','Remote access software is requested. Do not grant control of your device.')
       const request=/\b(?:send|share|give|tell|read|forward|reply with|provide|enter|disclose)\b.{0,48}\b(?:otp|o t p|pin|password|cvv|verification code|one.time code|access code)\b/.exec(part)
       if (request && !/\b(?:never|do not|don't|won't|cannot|must not|not to)\s+(?:ever\s+)?(?:ask you to\s+)?$/.test(part.slice(0,request.index)))
-        return warn('credentials','This looks like a request for a private code or password. Do not share it. Open the official app independently.')
+        return w('credentials','This looks like a request for a private code or password. Do not share it. Open the official app independently.')
       if (/\b(?:transfer|wire|pay|deposit|send money)\b/.test(part) &&
           /\b(?:arrest|urgent\w*|now|immediately|registration fee|redelivery fee|upfront|processing fee|secret)\b/.test(part) &&
           !/\b(?:do not|never|don't) (?:pay|transfer|wire|send|deposit)\b/.test(part))
-        return warn('payment','A payment request includes pressure or a fee. Verify it through a known contact first.')
+        return w('payment','A payment request includes pressure or a fee. Verify it through a known contact first.')
       if (/\b(?:install|download)\b.{0,35}\b(?:anydesk|teamviewer|remote access)\b/.test(part))
-        return warn('remote','A remote access tool is being requested. Do not give a stranger control of your device.')
+        return w('remote','A remote access tool is being requested. Do not give a stranger control of your device.')
     }
     if (score>1 && /\b(send|give|share|pay|wire|transfer|buy|forward|provide)\b/.test(text))
       return uncertain('The local model found request language. Check the purpose and recipient independently.')
     if (notice(text) || /^[a-z #:'’.-]+$/.test(text) && /^(?:your (?:payment|order|appointment) (?:is confirmed|has shipped|was processed)|never share your otp|do not share your otp)[.!]?$/.test(text))
-      return {status:'SAFE',family:'notice',reason:'This looks like a routine notice. The sender has not been verified.'}
+      return {status:'SAFE',family:'notice',reason:'This looks like a routine notice. The sender has not been verified.',indicators:[]}
     return uncertain()
   } catch { return uncertain('Local analysis failed. No remote check was attempted.') }
 }

@@ -1,6 +1,6 @@
 // Isolated main-frame function. No observers survive the session timeout.
 // Explicit panel scans use activeTab. Automatic scans require a current site lease.
-export function scanDocument(action,session,visit){
+export function scanDocument(action,session,visit,onMutation){
  const auto=typeof visit==="function"
  const key=auto?"__csAutomatic":"__csSession"
  const rules=new Map([
@@ -28,13 +28,23 @@ export function scanDocument(action,session,visit){
  if(action==='start'){
    old?.stop()
    const state={walker:null,session,dirty:true,seen:new WeakSet(),entry:globalThis.navigation?.currentEntry?.key}
+   const isCs=n=>n?.nodeType===1&&(n.hasAttribute?.('data-cs-alert')||n.hasAttribute?.('data-cs-badge')||n.hasAttribute?.('data-cs-pill')||n.closest?.('[data-cs-alert],[data-cs-badge],[data-cs-pill]'))
    const observer=new MutationObserver(changes=>{
-     state.dirty=true;state.walker=null
-     if(changes.length>128)state.seen=new WeakSet()
-     else for(const m of changes){
+     let relevant=false
+     for(const m of changes){
+       if(isCs(m.target))continue
+       if(m.type==='childList'){
+         const nodes=[...m.addedNodes,...m.removedNodes]
+         if(nodes.length&&nodes.every(isCs))continue
+       }
+       relevant=true
        let el=m.target.nodeType===3?m.target.parentElement:m.target
        for(let i=0;i<8 && el;i++,el=el.parentElement)state.seen.delete(el)
      }
+     if(!relevant)return
+     state.dirty=true;state.walker=null
+     if(changes.length>128)state.seen=new WeakSet()
+     onMutation?.()
    })
    const resize=()=>{state.dirty=true;state.walker=null}
    addEventListener('resize',resize)
@@ -66,7 +76,7 @@ export function scanDocument(action,session,visit){
  old.renew()
  if(!old.dirty)return []
  old.dirty=false
- const denied='[data-cs-alert],[data-cs-badge],input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,pre,script,style,[data-private],[role="searchbox"],[role="combobox"],[data-sensitive],template,noscript'
+ const denied='[data-cs-alert],[data-cs-badge],[data-cs-pill],input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,pre,script,style,[data-private],[role="searchbox"],[role="combobox"],[data-sensitive],template,noscript'
  if(document.activeElement?.closest(denied)) {old.dirty=true;return []}
  const results=[]
  // Probe a fixed viewport grid instead of traversing an arbitrarily large DOM.
@@ -129,8 +139,9 @@ export function scanDocument(action,session,visit){
    old.seen.add(el)
    const text=nodes.map(node=>node?node.data:' ').join('')
    if(!text.trim()||/(?:bearer\s|[a-z0-9_-]{24,}|[?&](?:token|session|auth|key)=)/i.test(text))continue
-   const links=auto?Array.from(el.querySelectorAll('a[href]')).map(a=>a.href).filter(u=>/^https?:\/\//i.test(u)):[]
-   if(auto)visit(el,text,links)
+   const linkPairs=auto?Array.from(el.querySelectorAll('a[href]')).map(a=>({href:a.href,text:a.textContent||''})).filter(x=>/^https?:\/\//i.test(x.href)):[]
+   const links=linkPairs.map(x=>x.href)
+   if(auto)visit(el,text,links,linkPairs)
    results.push(auto?1:text)
  }
  return results
