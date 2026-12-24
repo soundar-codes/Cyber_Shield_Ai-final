@@ -54,8 +54,7 @@ export function scanDocument(action,session,visit,onMutation){
      removeEventListener('resize',resize)
      removeEventListener('scroll',refresh,true)
      removeEventListener('pagehide',state.stop)
-     removeEventListener('popstate',state.stop)
-     removeEventListener('hashchange',state.stop)
+     state.stopNav?.()
      globalThis.navigation?.removeEventListener('currententrychange',state.stop)
      clearTimeout(state.timer)
      if(globalThis[key]===state)delete globalThis[key]
@@ -65,9 +64,11 @@ export function scanDocument(action,session,visit,onMutation){
    observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden","aria-hidden","inert","style","class","contenteditable","role","data-private","data-sensitive","autocomplete"]})
    addEventListener('scroll',refresh,true)
    addEventListener('pagehide',state.stop,{once:true})
-   addEventListener('popstate',state.stop)
-   addEventListener('hashchange',state.stop)
-   globalThis.navigation?.addEventListener('currententrychange',state.stop,{once:true})
+   const nav=()=>{state.stop();onMutation?.()}
+   addEventListener('popstate',nav)
+   addEventListener('hashchange',nav)
+   globalThis.navigation?.addEventListener('currententrychange',nav,{once:true})
+   state.stopNav=()=>{removeEventListener('popstate',nav);removeEventListener('hashchange',nav)}
    state.renew()
    return site
  }
@@ -77,7 +78,7 @@ export function scanDocument(action,session,visit,onMutation){
  if(!old.dirty)return []
  old.dirty=false
  const denied='[data-cs-alert],[data-cs-badge],[data-cs-pill],input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,pre,script,style,[data-private],[role="searchbox"],[role="combobox"],[data-sensitive],template,noscript'
- if(document.activeElement?.closest(denied)) {old.dirty=true;return []}
+ if(document.activeElement?.closest('input,textarea,select,option,form,[contenteditable],[role="textbox"],[role="searchbox"],[role="combobox"]')) {old.dirty=true;return []}
  const results=[]
  // Probe a fixed viewport grid instead of traversing an arbitrarily large DOM.
  const candidates=new Set()
