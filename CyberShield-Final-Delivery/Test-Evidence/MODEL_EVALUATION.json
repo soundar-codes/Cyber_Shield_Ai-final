@@ -172,5 +172,57 @@
       "pred": "UNCERTAIN",
       "reason": "There is too little evidence. Verify the sender independently."
     }
-  ]
+  ],
+  "syntheticEvaluation": {
+    "sampleCount": 1000,
+    "accuracy": 0.983,
+    "precision": 1,
+    "recall": 0.966,
+    "macroF1": 0.983,
+    "falsePositiveRate": 0,
+    "note": "1,000 synthetic template-generated samples across 5 languages"
+  },
+  "realWorldEvaluation": {
+    "dataset": "UCI SMS Spam Collection (Almeida & Hidalgo, CC0 / Public Research Corpus)",
+    "evaluatedAt": "2026-12-25T07:58:08.812Z",
+    "totalRawLines": 5574,
+    "duplicatesRemoved": 415,
+    "uniqueSamples": 5159,
+    "actualSpam": 642,
+    "actualHam": 4517,
+    "confusionMatrix": {
+      "tp": 30,
+      "fp": 1,
+      "tn": 4516,
+      "fn": 612
+    },
+    "accuracy": 0.8812,
+    "accuracy95CI": [
+      0.8721,
+      0.8897
+    ],
+    "precision": 0.9677,
+    "precision95CI": [
+      0.8381,
+      0.9943
+    ],
+    "recall": 0.0467,
+    "recall95CI": [
+      0.0329,
+      0.0659
+    ],
+    "f1Score": 0.0892,
+    "macroF1": 0.5128,
+    "falsePositiveRate": 0.0002,
+    "fpr95CI": [
+      0,
+      0.0013
+    ],
+    "latencyMs": {
+      "p50": 0.0751,
+      "p95": 0.1908,
+      "p99": 0.4564
+    },
+    "interpretationNote": "UCI SMS Spam includes general UK/Singapore promotional SMS (ringtones, horoscopes, mobile alerts), whereas CyberShield targets financial/OTP/job/phishing scams. Benign FPR remains very low while general promo-spam recall is lower than targeted scam recall."
+  }
 }

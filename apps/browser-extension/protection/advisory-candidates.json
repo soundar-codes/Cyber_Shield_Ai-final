@@ -1,0 +1,19 @@
+{
+  "generatedAt": "2026-12-25T07:58:10.916Z",
+  "policy": "Automatic advisory discovery extracts candidate phrases for human review only; no candidate is auto-activated or used for automatic model retraining.",
+  "sources": [
+    {
+      "source": "CERT-In",
+      "url": "https://www.cert-in.org.in/",
+      "httpStatus": 200,
+      "extractedCandidates": 0
+    },
+    {
+      "source": "RBI",
+      "url": "https://www.rbi.org.in/",
+      "httpStatus": 200,
+      "extractedCandidates": 0
+    }
+  ],
+  "candidates": []
+}

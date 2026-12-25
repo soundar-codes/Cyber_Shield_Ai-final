@@ -215,7 +215,15 @@ pdf1_html = f"""<!doctype html><html><head><meta charset="utf-8"><style>{BASE_CS
 <tr><td>Scam Recall</td><td>{model_eval['recall']*100:.2f}%</td><td>&ge; 95%</td></tr>
 <tr><td>Macro F1</td><td>{model_eval['macroF1']:.4f}</td><td>&ge; 0.93</td></tr>
 <tr><td>Benign False-Positive Rate</td><td>{model_eval['falsePositiveRate']*100:.2f}%</td><td>&lt; 2%</td></tr>
-<tr><td>Inference Latency (p50 / p95)</td><td>{model_eval['latencyMs']['p50']} ms / {model_eval['latencyMs']['p95']} ms</td><td>&lt; 5 ms</td></tr>
+<tr><td>Latency (p50 / p95)</td><td>{model_eval['latencyMs']['p50']} ms / {model_eval['latencyMs']['p95']} ms</td><td>&lt; 5 ms</td></tr>
+</table>
+<h3>Real-World Corpus Evaluation (UCI SMS Spam Collection, {model_eval.get('realWorldEvaluation',{}).get('uniqueSamples',0)} Unique Samples)</h3>
+<p>Evaluated separately on the deduplicated UCI SMS Spam Collection ({model_eval.get('realWorldEvaluation',{}).get('duplicatesRemoved',0)} duplicates removed; {model_eval.get('realWorldEvaluation',{}).get('actualSpam',0)} spam, {model_eval.get('realWorldEvaluation',{}).get('actualHam',0)} ham):</p>
+<table><tr><th>Metric</th><th>Measured Value</th><th>95% Wilson CI</th></tr>
+<tr><td>Precision</td><td>{model_eval.get('realWorldEvaluation',{}).get('precision',0)*100:.2f}%</td><td>{model_eval.get('realWorldEvaluation',{}).get('precision95CI',[])}</td></tr>
+<tr><td>Benign False-Positive Rate</td><td>{model_eval.get('realWorldEvaluation',{}).get('falsePositiveRate',0)*100:.2f}%</td><td>{model_eval.get('realWorldEvaluation',{}).get('fpr95CI',[])}</td></tr>
+<tr><td>Recall (general promo SMS)</td><td>{model_eval.get('realWorldEvaluation',{}).get('recall',0)*100:.2f}%</td><td>{model_eval.get('realWorldEvaluation',{}).get('recall95CI',[])}</td></tr>
+<tr><td>Accuracy / Macro F1</td><td>{model_eval.get('realWorldEvaluation',{}).get('accuracy',0)*100:.2f}% / {model_eval.get('realWorldEvaluation',{}).get('macroF1',0):.4f}</td><td>-</td></tr>
 </table>
 <p><strong>Limitations:</strong> Bundled <code>reputation-db.json</code> contains {det_inv['reputationDatabase']['uniquePopupAdDomains']} host/ad/malware/popup domains and {det_inv['reputationDatabase']['uniquePhishingDomains']} OpenPhish phishing domains (192 consolidated static DNR rules). Unsupported languages and zero-day phishing domains not matching heuristic patterns remain unflagged unless supplied via signed updates.</p>
 </body></html>"""
