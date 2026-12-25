@@ -149,3 +149,11 @@
   - `scanSearchResults()` adds non-duplicate inline SVG shields (`[data-cs-sr-shield]`: green `safe`, amber `suspicious`, red `high`, gray `unknown`) beside search results without altering ranking or text.
 - **12-Scenario Acceptance (`tests/link_hover.py` in installed Brave):**
   - `linkHover12Scenarios: "PASS"`, `googleSiteFlagged: false`, `hoverVisibleMs: 122.6`, `outboundRequests: 0`, all 9 unique search shields verified, dynamic destination change and image-link interception verified, plus screenshot and WebM recording.
+
+## 12. Two-Stage Interactive Link Protection (Hover + Click Confirmation)
+
+- **Stage 1 & Stage 2–3 Refinements (`apps/browser-extension/monitor.js`):**
+  - Applied `PROHIBITED_CURSOR` (red circle/X SVG + `not-allowed` fallback) to both `suspicious` and `high` links on hover, with `"Click to review security analysis"` in the hover tooltip.
+  - Upgraded `showLinkGuard()` to **"Potentially Dangerous Link"** (`"CyberShield has paused this navigation because the destination contains suspicious security indicators."`), displaying evidence-based heuristic risk score, Behavioral Analysis, potential consequences, **"Go Back to Safety"** (primary), **"Proceed at Your Own Risk"** (secondary, **one-time navigation only** — no persistent domain/URL whitelisting), and backdrop-click/Escape cancellation.
+- **15-Step Verification (`tests/two_stage_link.py` in installed Brave):**
+  - `twoStage15Steps: "PASS"`, `unintendedContactsBeforeConfirm: 0`, verified hover cursor + tooltip, click pause, `Go Back to Safety`, re-click protection, destination-change invalidation, dismissed-message-warning independence, legitimate link passthrough, and continuous WebM recording.

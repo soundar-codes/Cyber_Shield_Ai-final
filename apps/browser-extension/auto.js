@@ -1691,6 +1691,9 @@ function showLinkGuard(info){
  const isDl=Boolean(info.dlVerdict)
  let host=''
  try{host=new URL(info.url).hostname}catch{host=info.url}
+ const reasons=isDl?info.dlVerdict.reasons:[info.urlVerdict?.reason,...(info.behReasons||[])].filter(Boolean)
+ const uniqReasons=[...new Set(reasons)].slice(0,5)
+ const riskScore=Math.min(99,(isMal?72:52)+uniqReasons.length*7+(info.urlVerdict?.databaseMatch?15:0))
  const box=document.createElement('div')
  box.setAttribute('data-cs-guard','')
  box.setAttribute('role','dialog')
@@ -1699,40 +1702,51 @@ function showLinkGuard(info){
  const st=document.createElement('style')
  st.textContent=`:host{all:initial;font:14px/1.45 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#F8FAFC}
  @keyframes csGIn{from{opacity:0;transform:translate3d(0,14px,0) scale(.96)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
- .back{position:fixed;inset:0;z-index:2147483647;background:rgba(4,9,18,.62);display:flex;align-items:center;justify-content:center;padding:16px}
- .card{width:min(420px,94vw);background:#080F1C;border:1px solid ${isMal?'rgba(255,54,95,.55)':'rgba(245,158,11,.55)'};border-radius:14px;padding:18px;box-shadow:0 22px 54px rgba(0,0,0,.65);animation:csGIn .24s cubic-bezier(.2,.8,.2,1) both}
+ @keyframes csGRipple{0%{box-shadow:0 0 0 0 ${isMal?'rgba(255,54,95,.45)':'rgba(245,158,11,.45)'}}100%{box-shadow:0 0 0 14px rgba(0,0,0,0)}}
+ @keyframes csLiIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+ .back{position:fixed;inset:0;z-index:2147483647;background:rgba(4,9,18,.64);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px}
+ .card{width:min(430px,94vw);background:#080F1C;border:1px solid ${isMal?'rgba(255,54,95,.55)':'rgba(245,158,11,.55)'};border-radius:14px;padding:18px;box-shadow:0 22px 54px rgba(0,0,0,.65);animation:csGIn .24s cubic-bezier(.2,.8,.2,1) both}
  .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
  .brand{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;letter-spacing:.08em;color:${isMal?'#FF365F':'#F59E0B'};text-transform:uppercase}
+ .ico{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:${isMal?'rgba(255,54,95,.16)':'rgba(245,158,11,.16)'};animation:csGRipple 1s ease-out 2}
  .state{font-size:11px;padding:2px 8px;border-radius:999px;background:#111C30;color:#22D3EE;border:1px solid rgba(34,211,238,.28)}
- h2{margin:0 0 6px;font-size:17px;font-weight:700;color:#F8FAFC}
+ h2{margin:0 0 4px;font-size:17px;font-weight:700;color:#F8FAFC}
+ .sub{margin:0 0 10px;font-size:12.5px;color:#CBD5E1}
  .target{font-family:ui-monospace,monospace;font-size:12px;background:#111C30;border:1px solid rgba(148,163,184,.22);border-radius:8px;padding:8px 10px;word-break:break-all;color:#E2E8F0;margin-bottom:10px}
  .prov{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
  .tag{font-size:11px;padding:2px 7px;border-radius:6px;background:rgba(34,211,238,.1);color:#22D3EE;border:1px solid rgba(34,211,238,.22)}
  .tag.warn{background:rgba(245,158,11,.12);color:#FBBF24;border-color:rgba(245,158,11,.28)}
- ul{margin:0 0 12px;padding-left:18px;font-size:13px;color:#CBD5E1}
- li{margin:3px 0}
+ .beh-h{font-size:11px;font-weight:700;letter-spacing:.06em;color:#94A3B8;text-transform:uppercase;margin:0 0 4px}
+ ul{margin:0 0 10px;padding-left:18px;font-size:12.5px;color:#CBD5E1}
+ li{margin:3px 0;animation:csLiIn .22s ease both;animation-delay:calc(var(--i,0)*45ms)}
+ .cons{font-size:12px;color:#94A3B8;background:#0F172A;border-radius:8px;padding:7px 9px;margin-bottom:10px}
  .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
- button{cursor:pointer;border-radius:9px;padding:9px 14px;font-size:13px;font-weight:600;border:1px solid transparent;transition:transform .12s,opacity .15s}
+ button{cursor:pointer;border-radius:9px;padding:9px 14px;font-size:13px;font-weight:600;border:1px solid transparent;transition:transform .12s,opacity .15s,background-color .15s}
  button:active{transform:scale(.97)}
  .safe{background:#2DD4BF;color:#080F1C;flex:1}
+ .safe:hover{background:#5EEAD4}
  .sec{background:#111C30;color:#E2E8F0;border-color:rgba(148,163,184,.28)}
- .danger{background:transparent;color:#FCA5A5;border-color:rgba(255,54,95,.38);font-size:12px;padding:7px 10px}
+ .danger{background:transparent;color:#FCA5A5;border-color:rgba(255,54,95,.38);font-size:12px;padding:8px 11px}
  .danger:disabled{opacity:.42;cursor:not-allowed}
  .ack{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:#CBD5E1;margin-top:8px;cursor:pointer}
- details{margin-top:10px;font-size:12px;color:#94A3B8}
+ details{margin-top:8px;font-size:12px;color:#94A3B8}
  summary{cursor:pointer;color:#22D3EE}
  `
  const back=document.createElement('div');back.className='back'
+ back.onclick=e=>{if(e.target===back)closeGuard()}
  const card=document.createElement('div');card.className='card'
  const top=document.createElement('div');top.className='top'
  const brand=document.createElement('div');brand.className='brand'
- brand.append(icon(isMal?'high':'warn'),document.createTextNode(isDl?'PRE-DOWNLOAD RISK CHECK':'ACTIVE LINK PROTECTION'))
+ const ico=document.createElement('span');ico.className='ico';ico.append(icon(isMal?'high':'warn'))
+ brand.append(ico,document.createTextNode(isDl?'PRE-DOWNLOAD RISK CHECK':'TWO-STAGE LINK PROTECTION'))
  const stateEl=document.createElement('span');stateEl.className='state'
- stateEl.textContent='Checking link…'
+ stateEl.textContent=`${isMal?'High Risk':'Suspicious'} · ${riskScore}/100`
  top.append(brand,stateEl)
 
  const h2=document.createElement('h2')
- h2.textContent=info.urlVerdict?.databaseMatch?'Known malicious destination':(isDl?(isMal?'High-risk download blocked':'Suspicious download paused'):(isMal?'High-risk link blocked':'Suspicious link paused'))
+ h2.textContent=info.urlVerdict?.databaseMatch?'Known Malicious Destination':(isDl?'Potentially Dangerous Download':'Potentially Dangerous Link')
+ const sub=document.createElement('p');sub.className='sub'
+ sub.textContent='CyberShield has paused this navigation because the destination contains suspicious security indicators.'
 
  const target=document.createElement('div');target.className='target'
  const safeUrl=redactUrlQuery(info.url)
@@ -1740,30 +1754,34 @@ function showLinkGuard(info){
 
  const prov=document.createElement('div');prov.className='prov'
  const addTag=(txt,warn=false)=>{const s=document.createElement('span');s.className='tag'+(warn?' warn':'');s.textContent=txt;prov.append(s)}
+ addTag('Domain: '+(host||'unknown'))
  addTag('URL checked')
  if(isDl){
   addTag('Metadata checked')
   addTag('Content not scanned',true)
-  addTag(info.dlVerdict.reputationChecked?'Reputation checked':'Local rules only')
  }else{
   addTag(info.urlVerdict?.databaseMatch?'Reputation matched':(threatHashes?.size?'Reputation checked':'Local rules only'))
  }
 
+ const behH=document.createElement('div');behH.className='beh-h';behH.textContent='Behavioral Analysis'
  const ul=document.createElement('ul')
- const reasons=isDl?info.dlVerdict.reasons:[info.urlVerdict?.reason,...(info.behReasons||[])].filter(Boolean)
- for(const r of [...new Set(reasons)].slice(0,5)){
-  const li=document.createElement('li');li.textContent=r;ul.append(li)
- }
+ uniqReasons.forEach((r,idx)=>{
+  const li=document.createElement('li');li.style.setProperty('--i',idx);li.textContent=r;ul.append(li)
+ })
+ const cons=document.createElement('div');cons.className='cons'
+ cons.textContent=isDl
+  ?'Potential consequence: Installing or running untrusted files may compromise your device. Action: Cancel download unless independently verified.'
+  :'Potential consequence: Visiting unverified lookalike or redirected pages may expose credentials or trigger unwanted downloads. Action: Go back to safety.'
 
  const det=document.createElement('details')
- const sum=document.createElement('summary');sum.textContent='View details'
+ const sum=document.createElement('summary');sum.textContent='Technical details'
  const detP=document.createElement('div');detP.style.marginTop='6px'
- detP.textContent=`Destination: ${safeUrl} · Stage: ${isDl?info.dlVerdict.stage:'link_activation_check'} · Provider: ${info.urlVerdict?.matchedProvider||'Local on-device inspection'}`
+ detP.textContent=`Destination: ${safeUrl} · Heuristic Risk Score: ${riskScore}/100 · Stage: ${isDl?info.dlVerdict.stage:'click_time_analysis'} · Provider: ${info.urlVerdict?.matchedProvider||'Local on-device inspection'}`
  det.append(sum,detP)
 
  const actions=document.createElement('div');actions.className='actions'
  const safeBtn=document.createElement('button');safeBtn.className='safe';safeBtn.type='button'
- safeBtn.textContent=isDl?'Cancel Download':'Return to Safety'
+ safeBtn.textContent=isDl?'Cancel Download':'Go Back to Safety'
  safeBtn.onclick=()=>closeGuard()
 
  const repBtn=document.createElement('button');repBtn.className='sec';repBtn.type='button'
@@ -1771,7 +1789,7 @@ function showLinkGuard(info){
  repBtn.onclick=()=>{api.sendMessage('feedback').catch(()=>{});closeGuard()}
 
  const procBtn=document.createElement('button');procBtn.className='danger';procBtn.type='button'
- procBtn.textContent=isDl?'Download anyway':'Proceed anyway'
+ procBtn.textContent='Proceed at Your Own Risk'
 
  let ackBox=null
  if(isMal){
@@ -1779,25 +1797,22 @@ function showLinkGuard(info){
   ackBox=document.createElement('label');ackBox.className='ack'
   const cb=document.createElement('input');cb.type='checkbox'
   cb.onchange=()=>{procBtn.disabled=!cb.checked}
-  ackBox.append(cb,document.createTextNode('I understand the risks and want to override CyberShield protection for this destination.'))
+  ackBox.append(cb,document.createTextNode('I understand the risks and authorize this single navigation only.'))
  }
  procBtn.onclick=()=>{
-  confirmedNavigations.add(info.url)
+  // One-time authorization only: never permanently whitelist domain or future clicks.
   closeGuard()
   if(info.newTab)window.open(info.url,'_blank','noopener')
   else location.assign(info.url)
  }
 
  actions.append(safeBtn,repBtn,procBtn)
- card.append(top,h2,target,prov,ul,det,actions)
+ card.append(top,h2,sub,target,prov,behH,ul,cons,det,actions)
  if(ackBox)card.append(ackBox)
  back.append(card)
  root.append(st,back)
  document.documentElement.append(box)
  guardBox=box
- requestAnimationFrame(()=>{
-  stateEl.textContent=info.urlVerdict?.databaseMatch?'Known malicious destination':(isMal?'Blocked by default':'Suspicious content detected')
- })
 }
 
 function recordSecurityEvent(ev){
@@ -2088,8 +2103,8 @@ function showHoverCard(link,verdict){
  for(const ind of (verdict.indicators||[]).slice(0,3)){const li=document.createElement('li');li.textContent=ind;ul.append(li)}
  const foot=document.createElement('div');foot.className='foot'
  const rep=document.createElement('span')
- rep.textContent=verdict.databaseMatch?'Threat DB match':(threatHashes?.size?'Local DB + URL check':'Local URL check')
- const detBtn=document.createElement('button');detBtn.className='det';detBtn.type='button';detBtn.textContent='View detailed analysis'
+ rep.textContent='Click to review security analysis'
+ const detBtn=document.createElement('button');detBtn.className='det';detBtn.type='button';detBtn.textContent='Details'
  detBtn.onclick=()=>{
   hideHoverCard(true)
   showLinkGuard({url:verdict.url,rawUrl:verdict.url,newTab:false,urlVerdict:{risk:verdict.risk,family:'link',reason:verdict.reason,databaseMatch:verdict.databaseMatch,matchedProvider:verdict.matchedProvider,reasonCodes:[]},dlVerdict:verdict.dlVerdict,behReasons:verdict.indicators})
@@ -2128,8 +2143,8 @@ function handleHoverTarget(link){
   restoreHoveredStyle()
   hoveredEl=link
   hoveredPrev={cursor:link.style.cursor,outline:link.style.outline,outlineOffset:link.style.outlineOffset,textDecorationColor:link.style.textDecorationColor}
+  link.style.cursor=PROHIBITED_CURSOR
   if(verdict.risk==='high'){
-   link.style.cursor=PROHIBITED_CURSOR
    link.style.outline='1.5px dashed rgba(239,68,68,.8)'
    link.style.textDecorationColor='#ef4444'
   }else{
