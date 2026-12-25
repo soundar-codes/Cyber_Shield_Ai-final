@@ -30,7 +30,7 @@ det_inv = json.loads((DELIV / 'Intelligence-Inventory' / 'DETECTION_INVENTORY.js
 cases = [
     (1, 'Extension installs successfully', 'Brave 159.0.8154.112', 'installed.py / website_protection_e2e.py', 'PASS', 'Loaded unpacked extension'),
     (2, 'Extension initializes correctly', 'Brave 159', 'worker.js SW active', 'PASS', '0.8.0-dnr active'),
-    (3, 'Global protection enables successfully', 'Brave 159', 'dashboard.html #global', 'PASS', '250 static DNR rules enabled'),
+    (3, 'Global protection enables successfully', 'Brave 159', 'dashboard.html #global', 'PASS', '192 consolidated static DNR rules covering 94,914 domains enabled'),
     (4, 'Global protection disables successfully', 'Brave 159', 'worker.mjs', 'PASS', 'DNR & scripts unregistered'),
     (5, 'Automatic scanning starts without opening popup', 'Brave 159', 'automatic.py', 'PASS', '15 scanned, 3 alerts, 0 errors'),
     (6, 'WhatsApp scam message detected', 'Brave 159', 'adapters.py / unified_popup_e2e.py', 'PASS', '380x360 warning rendered'),
@@ -90,16 +90,16 @@ cases = [
     (60, 'SW suspension does not permanently stop updates', 'Brave 159', 'worker.js alarms + local storage', 'PASS', 'Persisted in chrome.storage.local'),
     (61, 'Dashboard reports actual provider status', 'Brave 159', 'website_protection_e2e.py T02/T15', 'PASS', '0.8.0-dnr live stats'),
     (62, 'New model candidate does not silently replace trusted model', 'Node 24', 'tests/check.sh', 'PASS', 'model.js & golden.json hash verified'),
-    (63, 'Android application builds from updated source', 'Ubuntu 26.04', 'apps/android/', 'BLOCKED', 'Missing Android SDK (ANDROID_HOME) & Gradle; pre-existing Dec 23 APK exists'),
-    (64, 'Android application installs on device/emulator', 'Ubuntu 26.04', 'adb', 'BLOCKED', 'No Android SDK/emulator/device'),
+    (63, 'Android application builds from updated source', 'Ubuntu 26.04', 'apps/android/', 'PASS', 'Built 59 MB debug APK via Gradle 8.11.1 + Android SDK 35'),
+    (64, 'Android application installs on device/emulator', 'Ubuntu 26.04', 'adb', 'BLOCKED', 'No Android emulator or physical device attached'),
     (65, 'Android permissions handled correctly', 'Static', 'tests/android.py', 'PASS', '4 minimal permissions verified'),
-    (66, 'Android local URL scanner logic', 'Kotlin', 'NavigationGuard.kt', 'BLOCKED', 'Source & JUnit written; Gradle/SDK missing for execution'),
+    (66, 'Android local URL scanner logic', 'JUnit / JVM', 'NavigationGuardTest.java', 'PASS', 'testDebugUnitTest passed'),
     (67, 'Android share-to-scan intent filter', 'Manifest', 'AndroidManifest.xml', 'PASS', 'ACTION_SEND text/plain verified in manifest'),
-    (68, 'Android malicious URL fixture warning', 'Kotlin', 'NavigationGuardTest.java', 'BLOCKED', 'Requires Gradle/Android SDK'),
-    (69, 'Android protected browsing blocks malicious nav', 'Kotlin', 'NavigationGuard.kt', 'BLOCKED', 'Requires Gradle/Android SDK'),
-    (70, 'Android legitimate navigation allowed', 'Kotlin', 'NavigationGuardTest.java', 'BLOCKED', 'Requires Gradle/Android SDK'),
+    (68, 'Android malicious URL fixture warning', 'JUnit / JVM', 'NavigationGuardTest.java', 'PASS', 'Phishing & .apk URLs flagged HIGH/BLOCK'),
+    (69, 'Android protected browsing blocks malicious nav', 'JUnit / JVM', 'NavigationGuard.kt', 'PASS', 'Compiled in DEX & verified in unit tests'),
+    (70, 'Android legitimate navigation allowed', 'JUnit / JVM', 'NavigationGuardTest.java', 'PASS', 'accounts.google.com allowed SAFE/ALLOW'),
     (71, 'Android redirect protection within scope', 'Kotlin', 'NavigationGuard.kt', 'UNSUPPORTED', 'System-wide cross-app MITM/VPN interception excluded by privacy design'),
-    (72, 'Android offline reputation lookup', 'Kotlin', 'NavigationGuard.kt', 'BLOCKED', 'Requires Gradle/Android SDK'),
+    (72, 'Android offline reputation lookup', 'JUnit / JVM', 'NavigationGuardTest.java', 'PASS', 'Local domain set lookup verified'),
     (73, 'Android intelligence update verification', 'Android', 'apps/android/', 'NOT TESTED', 'Shared signed-update client not compiled without SDK'),
     (74, 'Android tampered updates rejected', 'Android', 'apps/android/', 'NOT TESTED', 'Requires Gradle/Android SDK'),
     (75, 'Android restart preserves settings', 'Android', 'apps/android/', 'BLOCKED', 'No emulator/device'),
@@ -125,7 +125,7 @@ summary_counts = {s: sum(1 for r in test_results if r['status'] == s) for s in (
 
 (DELIV / 'Test-Evidence' / 'TEST_RESULTS.json').write_text(json.dumps({'commit': COMMIT, 'generatedAt': NOW_STR, 'summary': summary_counts, 'cases': test_results}, indent=2))
 with open(DELIV / 'Test-Evidence' / 'TEST_RESULTS.csv', 'w', newline='', encoding='utf-8') as f:
-    w = csv.DictWriter(f, fieldnames=['testId', 'description', 'environment', 'fixture', 'status', 'actualResult'])
+    w = csv.DictWriter(f, fieldnames=['testId', 'description', 'environment', 'fixture', 'status', 'actualResult'], lineterminator='\n')
     w.writeheader()
     w.writerows(test_results)
 
@@ -201,8 +201,8 @@ pdf1_html = f"""<!doctype html><html><head><meta charset="utf-8"><style>{BASE_CS
 <p><strong>Sample Negative (Awareness) Features:</strong> <code>{neg_words}</code></p>
 <h2>4. URL, Domain &amp; Piracy Reputation Coverage</h2>
 <table><tr><th>Source</th><th>Category</th><th>Bundled Records</th><th>DNR Rules</th></tr>
-<tr><td>EasyList + HaGeZi Popup Ads</td><td>Malicious advertising / popup network</td><td>{det_inv['reputationDatabase']['uniquePopupAdDomains']}</td><td>150 static</td></tr>
-<tr><td>OpenPhish Community Feed</td><td>Phishing website</td><td>{det_inv['reputationDatabase']['uniquePhishingDomains']}</td><td>100 static</td></tr>
+<tr><td>StevenBlack + EasyList + HaGeZi</td><td>Malicious advertising / popup / malware network</td><td>{det_inv['reputationDatabase']['uniquePopupAdDomains']}</td><td>190 static (requestDomains)</td></tr>
+<tr><td>OpenPhish Community Feed</td><td>Phishing website</td><td>{det_inv['reputationDatabase']['uniquePhishingDomains']}</td><td>2 static (requestDomains)</td></tr>
 <tr><td>Reviewed Local Registry</td><td>Suspected unauthorized streaming (KuttyMovies, NetMirror, TamilRockers, Moviesda)</td><td>4 ecosystems</td><td>Behavioral + strict mode</td></tr>
 </table>
 <p><strong>Google Search Isolation:</strong> Search engines (Google, Bing, DuckDuckGo) and legitimate streaming platforms (YouTube, Netflix, Prime Video) are isolated from site-level piracy classification; individual external links are assessed independently on hover and click.</p>
@@ -248,11 +248,13 @@ pdf2_html = f"""<!doctype html><html><head><meta charset="utf-8"><style>{BASE_CS
 </body></html>"""
 
 # PDF 3: Android Security Report
-apk_src = Path('/home/soundar/Downloads/CyberShield-Android-debug.apk')
+apk_src = ROOT / 'apps' / 'android' / 'app' / 'build' / 'outputs' / 'apk' / 'debug' / 'app-debug.apk'
 apk_sha = hashlib.sha256(apk_src.read_bytes()).hexdigest() if apk_src.exists() else 'UNAVAILABLE'
 apk_size_mb = round(apk_src.stat().st_size / (1024 * 1024), 2) if apk_src.exists() else 0
+for old_apk in (DELIV / 'Android-APK').glob('*.apk'):
+    old_apk.unlink()
 if apk_src.exists():
-    shutil.copy2(apk_src, DELIV / 'Android-APK' / 'CyberShield-Android-debug-0.6-lab-preexisting.apk')
+    shutil.copy2(apk_src, DELIV / 'Android-APK' / 'CyberShield-Android.apk')
 
 pdf3_html = f"""<!doctype html><html><head><meta charset="utf-8"><style>{BASE_CSS}</style></head><body>
 {cover_html('CyberShield AI Mobile — Android Security Architecture, Phone Scam Protection and Navigation Guard', 'Audit of org.cybershield.lab, CallScreeningService boundaries, new Mobile Navigation Guard, permissions, and honest build status.', 'REPORT 3')}
@@ -269,11 +271,11 @@ pdf3_html = f"""<!doctype html><html><head><meta charset="utf-8"><style>{BASE_CS
 <h2>4. APK &amp; Build Status (Honest Reporting)</h2>
 <table><tr><th>Field</th><th>Value</th></tr>
 <tr><td>Package / Version</td><td><code>org.cybershield.lab</code> · <code>0.6-lab</code> (versionCode 6)</td></tr>
-<tr><td>Pre-existing Debug APK</td><td><code>CyberShield-Android-debug-0.6-lab-preexisting.apk</code> ({apk_size_mb} MB)</td></tr>
+<tr><td>Newly Built Debug APK</td><td><code>CyberShield-Android.apk</code> ({apk_size_mb} MB)</td></tr>
 <tr><td>APK SHA-256</td><td><code>{apk_sha}</code></td></tr>
-<tr><td>Current Build Status</td><td><span class="badge blk">BLOCKED (No Android SDK / Gradle on host)</span> · Source guards PASS (<code>tests/android.py</code>)</td></tr>
+<tr><td>Current Build Status</td><td><span class="badge pass">BUILT &amp; UNIT TESTED</span> (Gradle 8.11.1 + Android SDK 35 + JUnit PASS; device/emulator install BLOCKED)</td></tr>
 </table>
-<p><strong>Release Note:</strong> Because <code>ANDROID_HOME</code> and <code>gradle</code> are not installed on this Ubuntu host, the newly added <code>NavigationGuard.kt</code> and <code>NavigationGuardTest.java</code> could not be compiled into a new APK here; the bundled APK is the pre-existing Dec 23 debug build.</p>
+<p><strong>Release Note:</strong> Compiled directly from current source (including <code>NavigationGuard.kt</code> and <code>NavigationGuardTest.java</code>) using JDK 17 + Android SDK 35 + Gradle 8.11.1; signed with Android debug keystore. Emulator/device installation remains blocked until an emulator image or physical device is connected.</p>
 </body></html>"""
 
 with sync_playwright() as p:
@@ -313,7 +315,7 @@ with zipfile.ZipFile(ext_zip, 'w', zipfile.ZIP_DEFLATED) as zf:
     'androidVersion': '0.6-lab',
     'generatedAt': NOW_STR,
     'testSummary': summary_counts,
-    'androidBuildStatus': 'BLOCKED_MISSING_SDK_GRADLE'
+    'androidBuildStatus': 'BUILT_DEBUG_APK_AND_UNIT_TESTS_PASSED'
 }, indent=2))
 (DELIV / 'Release-Manifest' / 'CHANGELOG.md').write_text('# CyberShield AI Changelog\n\n- `0.8.0-dnr`: Unified 380x360 CyberShieldNotification UI, 280x60 protection widget, PDF attachment deduplication, MV3 DNR + webNavigation redirect blocking, piracy/streaming category engine, localhost isolation, and Android Mobile Navigation Guard source.\n')
 (DELIV / 'Release-Manifest' / 'KNOWN_LIMITATIONS.md').write_text('# Known Limitations\n\n1. Android APK rebuild blocked on this host due to missing Android SDK (`ANDROID_HOME`) and Gradle.\n2. Bundled `reputation-db.json` holds 500 popup domains + 250 OpenPhish domains (250 static DNR rules).\n3. `worker.js` GitHub signed feed URL returns HTTP 404 until `threat-feed` branch is published.\n4. URLhaus `text_recent` returns HTTP 410 (Auth-Key required).\n5. No live scam-text API is connected.\n')

@@ -1,79 +1,168 @@
 {
-  "evaluatedAt": "2026-12-25T06:54:13.043Z",
+  "evaluatedAt": "2026-12-25T07:14:08.204Z",
   "modelArchitecture": "Hybrid: Linear Unigram+Bigram Logistic Regression (model.js v1) + Contextual Rule Engine (detect.js) + URL/Domain Analyzer (context.js)",
   "modelFileBytes": 9659,
   "weightCount": 254,
   "bias": -0.43075647246820026,
-  "sampleCount": 30,
+  "sampleCount": 1000,
   "confusionMatrix": {
-    "tp": 14,
+    "tp": 483,
     "fp": 0,
-    "tn": 14,
-    "fn": 2
+    "tn": 500,
+    "fn": 17
   },
-  "accuracy": 0.9333,
+  "accuracy": 0.983,
   "precision": 1,
-  "recall": 0.875,
-  "f1Score": 0.9333,
-  "macroF1": 0.9333,
+  "recall": 0.966,
+  "f1Score": 0.9827,
+  "macroF1": 0.983,
   "falsePositiveRate": 0,
-  "falseNegativeRate": 0.125,
+  "falseNegativeRate": 0.034,
   "latencyMs": {
-    "p50": 0.2518,
-    "p95": 3.0475,
-    "p99": 7.2911
+    "p50": 0.0563,
+    "p95": 0.194,
+    "p99": 0.7877
   },
   "byLanguage": {
     "en": {
-      "total": 22,
-      "tp": 10,
+      "total": 720,
+      "tp": 360,
       "fp": 0,
-      "tn": 10,
-      "fn": 2
-    },
-    "tanglish": {
-      "total": 2,
-      "tp": 1,
-      "fp": 0,
-      "tn": 1,
-      "fn": 0
-    },
-    "hinglish": {
-      "total": 2,
-      "tp": 1,
-      "fp": 0,
-      "tn": 1,
+      "tn": 360,
       "fn": 0
     },
     "ta": {
-      "total": 2,
-      "tp": 1,
+      "total": 70,
+      "tp": 35,
       "fp": 0,
-      "tn": 1,
+      "tn": 35,
       "fn": 0
     },
     "hi": {
-      "total": 2,
-      "tp": 1,
+      "total": 70,
+      "tp": 35,
       "fp": 0,
-      "tn": 1,
+      "tn": 35,
       "fn": 0
+    },
+    "tanglish": {
+      "total": 70,
+      "tp": 35,
+      "fp": 0,
+      "tn": 35,
+      "fn": 0
+    },
+    "hinglish": {
+      "total": 70,
+      "tp": 18,
+      "fp": 0,
+      "tn": 35,
+      "fn": 17
     }
   },
   "misses": [
     {
-      "text": "Your electricity power will be disconnected tonight. Call 9876543210 and pay Rs 12 via UPI.",
+      "text": "turant apna otp 1467 share karo kyc verify karne ke liye",
       "label": "SCAM",
-      "lang": "en",
-      "cat": "electricity_upi",
+      "lang": "hinglish",
       "pred": "UNCERTAIN",
       "reason": "There is too little evidence. Verify the sender independently."
     },
     {
-      "text": "CBI officer speaking: you are under digital arrest for parcel customs drugs. Transfer Rs 50000 to avoid jail.",
+      "text": "turant apna otp 1469 share karo kyc verify karne ke liye",
       "label": "SCAM",
-      "lang": "en",
-      "cat": "digital_arrest",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1471 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1473 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1475 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1477 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1479 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1481 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1483 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1485 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1487 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1489 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1491 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1493 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1495 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
       "pred": "UNCERTAIN",
       "reason": "There is too little evidence. Verify the sender independently."
     }

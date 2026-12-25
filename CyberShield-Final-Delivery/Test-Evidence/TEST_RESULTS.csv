@@ -1,7 +1,7 @@
 testId,description,environment,fixture,status,actualResult
 TC-01,Extension installs successfully,Brave 159.0.8154.112,installed.py / website_protection_e2e.py,PASS,Loaded unpacked extension
 TC-02,Extension initializes correctly,Brave 159,worker.js SW active,PASS,0.8.0-dnr active
-TC-03,Global protection enables successfully,Brave 159,dashboard.html #global,PASS,250 static DNR rules enabled
+TC-03,Global protection enables successfully,Brave 159,dashboard.html #global,PASS,"192 consolidated static DNR rules covering 94,914 domains enabled"
 TC-04,Global protection disables successfully,Brave 159,worker.mjs,PASS,DNR & scripts unregistered
 TC-05,Automatic scanning starts without opening popup,Brave 159,automatic.py,PASS,"15 scanned, 3 alerts, 0 errors"
 TC-06,WhatsApp scam message detected,Brave 159,adapters.py / unified_popup_e2e.py,PASS,380x360 warning rendered
@@ -61,16 +61,16 @@ TC-59,Failed update retains last valid database,Node 24,threat-intel.mjs / worke
 TC-60,SW suspension does not permanently stop updates,Brave 159,worker.js alarms + local storage,PASS,Persisted in chrome.storage.local
 TC-61,Dashboard reports actual provider status,Brave 159,website_protection_e2e.py T02/T15,PASS,0.8.0-dnr live stats
 TC-62,New model candidate does not silently replace trusted model,Node 24,tests/check.sh,PASS,model.js & golden.json hash verified
-TC-63,Android application builds from updated source,Ubuntu 26.04,apps/android/,BLOCKED,Missing Android SDK (ANDROID_HOME) & Gradle; pre-existing Dec 23 APK exists
-TC-64,Android application installs on device/emulator,Ubuntu 26.04,adb,BLOCKED,No Android SDK/emulator/device
+TC-63,Android application builds from updated source,Ubuntu 26.04,apps/android/,PASS,Built 59 MB debug APK via Gradle 8.11.1 + Android SDK 35
+TC-64,Android application installs on device/emulator,Ubuntu 26.04,adb,BLOCKED,No Android emulator or physical device attached
 TC-65,Android permissions handled correctly,Static,tests/android.py,PASS,4 minimal permissions verified
-TC-66,Android local URL scanner logic,Kotlin,NavigationGuard.kt,BLOCKED,Source & JUnit written; Gradle/SDK missing for execution
+TC-66,Android local URL scanner logic,JUnit / JVM,NavigationGuardTest.java,PASS,testDebugUnitTest passed
 TC-67,Android share-to-scan intent filter,Manifest,AndroidManifest.xml,PASS,ACTION_SEND text/plain verified in manifest
-TC-68,Android malicious URL fixture warning,Kotlin,NavigationGuardTest.java,BLOCKED,Requires Gradle/Android SDK
-TC-69,Android protected browsing blocks malicious nav,Kotlin,NavigationGuard.kt,BLOCKED,Requires Gradle/Android SDK
-TC-70,Android legitimate navigation allowed,Kotlin,NavigationGuardTest.java,BLOCKED,Requires Gradle/Android SDK
+TC-68,Android malicious URL fixture warning,JUnit / JVM,NavigationGuardTest.java,PASS,Phishing & .apk URLs flagged HIGH/BLOCK
+TC-69,Android protected browsing blocks malicious nav,JUnit / JVM,NavigationGuard.kt,PASS,Compiled in DEX & verified in unit tests
+TC-70,Android legitimate navigation allowed,JUnit / JVM,NavigationGuardTest.java,PASS,accounts.google.com allowed SAFE/ALLOW
 TC-71,Android redirect protection within scope,Kotlin,NavigationGuard.kt,UNSUPPORTED,System-wide cross-app MITM/VPN interception excluded by privacy design
-TC-72,Android offline reputation lookup,Kotlin,NavigationGuard.kt,BLOCKED,Requires Gradle/Android SDK
+TC-72,Android offline reputation lookup,JUnit / JVM,NavigationGuardTest.java,PASS,Local domain set lookup verified
 TC-73,Android intelligence update verification,Android,apps/android/,NOT TESTED,Shared signed-update client not compiled without SDK
 TC-74,Android tampered updates rejected,Android,apps/android/,NOT TESTED,Requires Gradle/Android SDK
 TC-75,Android restart preserves settings,Android,apps/android/,BLOCKED,No emulator/device

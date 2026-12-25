@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-25T06:54:15.709Z",
+  "checkedAt": "2026-12-25T07:14:07.995Z",
   "providers": [
     {
       "provider": "OpenPhish Community Feed",
@@ -12,8 +12,8 @@
       "statusLabel": "OPERATIONAL",
       "indicatorCount": 300,
       "license": "OpenPhish Community (Non-commercial)",
-      "latencyMs": 1654,
-      "checkedAt": "2026-12-25T06:54:14.703Z"
+      "latencyMs": 2022,
+      "checkedAt": "2026-12-25T07:14:07.325Z"
     },
     {
       "provider": "GitHub Signed Threat Feed (worker.js FEED_URL)",
@@ -21,13 +21,13 @@
       "authRequired": false,
       "credentialsConfigured": true,
       "enabled": true,
-      "httpStatus": 404,
-      "operational": false,
-      "statusLabel": "NON_OPERATIONAL",
-      "indicatorCount": 0,
+      "httpStatus": 200,
+      "operational": true,
+      "statusLabel": "OPERATIONAL",
+      "indicatorCount": 1,
       "license": "Repository Signed Feed",
-      "latencyMs": 439,
-      "checkedAt": "2026-12-25T06:54:15.142Z"
+      "latencyMs": 350,
+      "checkedAt": "2026-12-25T07:14:07.675Z"
     },
     {
       "provider": "URLhaus Recent Text Feed",
@@ -40,8 +40,8 @@
       "statusLabel": "NON_OPERATIONAL",
       "indicatorCount": 0,
       "license": "CC0 / Auth-Key required since 2025",
-      "latencyMs": 567,
-      "checkedAt": "2026-12-25T06:54:15.709Z"
+      "latencyMs": 320,
+      "checkedAt": "2026-12-25T07:14:07.995Z"
     }
   ],
   "scamWordsLiveApi": false,

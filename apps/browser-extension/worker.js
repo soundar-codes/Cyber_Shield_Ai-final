@@ -199,7 +199,7 @@ chrome.alarms.onAlarm.addListener(a=>{
  if(a.name==='threat-refresh')refreshThreatFeed(false)
 })
 async function verifySignedRepDb(rawManifest,rawAsset,highest,nowSec,jwk=PINNED_JWK){
- if(typeof rawManifest!=='string'||rawManifest.length>2048||typeof rawAsset!=='string'||rawAsset.length>524288)throw Error('Invalid repDb size')
+ if(typeof rawManifest!=='string'||rawManifest.length>4096||typeof rawAsset!=='string'||rawAsset.length>8388608)throw Error('Invalid repDb size')
  const parsed=JSON.parse(rawManifest)
  const {key,version,issued,expires,sha256,signature}=parsed
  if(!Number.isSafeInteger(version)||version<=highest||issued<0||issued>nowSec||nowSec>=expires||expires-issued>2592000)throw Error('Invalid repDb window')
@@ -256,7 +256,7 @@ async function manage(m){
    trustedExceptions:cfg.trustedExceptions||[],
    activeTab:active,
    reputationDb:repStatus(),
-   dnr:{staticEnabled:enabled(cfg),staticCount:250,dynamicCount:dyn.length,sessionCount:sess.length},
+   dnr:{staticEnabled:enabled(cfg),staticCount:192,dynamicCount:dyn.length,sessionCount:sess.length},
    stats:netStats
   }
  }

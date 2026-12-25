@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "reviewedAt": "2026-12-25",
+  "policy": "No individual word alone triggers scam classification; all patterns require contextual demand/urgency and must pass benign awareness regression tests.",
+  "sources": [
+    "CERT-In Public Advisories (India)",
+    "RBI Kehta Hai / Sachet Public Fraud Alerts",
+    "NPCI UPI Safety Advisories"
+  ],
+  "patterns": [
+    {
+      "id": "emerging-digital-arrest",
+      "category": "impersonation",
+      "contextualPhrase": "digital arrest / CBI / customs / narcotics parcel + transfer or jail",
+      "benignRegressionChecked": true
+    },
+    {
+      "id": "emerging-utility-upi",
+      "category": "payment",
+      "contextualPhrase": "electricity / power / meter disconnect + UPI / call / Rs",
+      "benignRegressionChecked": true
+    },
+    {
+      "id": "emerging-apk-sideload",
+      "category": "download",
+      "contextualPhrase": "banking / kyc update + .apk download link",
+      "benignRegressionChecked": true
+    }
+  ]
+}

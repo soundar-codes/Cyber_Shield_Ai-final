@@ -1,0 +1,47 @@
+name: Threat Feed Sync
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Fetch OpenPhish and sign feed.json
+        if: ${{ secrets.CYBERSHIELD_FEED_SIGNING_KEY != '' }}
+        env:
+          SIGNING_JWK: ${{ secrets.CYBERSHIELD_FEED_SIGNING_KEY }}
+        run: |
+          node -e '
+            const fs = require("node:fs"), crypto = require("node:crypto");
+            (async () => {
+              const res = await fetch("https://openphish.com/feed.txt");
+              const txt = await res.text();
+              const hashes = [...new Set(txt.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).slice(0,900).map(u => {
+                const url = new URL(u);
+                return crypto.createHash("sha256").update(url.origin + url.pathname).digest("hex");
+              }))].sort();
+              const asset = JSON.stringify(hashes);
+              const now = Math.floor(Date.now()/1000);
+              const mCore = { format:1, channel:"staging", key:"ci", version:now, issued:now-5, expires:now+86400, sha256:crypto.createHash("sha256").update(asset).digest("hex") };
+              const keyObj = crypto.createPrivateKey({ key: JSON.parse(process.env.SIGNING_JWK), format:"jwk" });
+              const sig = crypto.sign(null, Buffer.from(JSON.stringify(mCore)), keyObj).toString("hex");
+              const manifest = JSON.stringify({ ...mCore, signature: sig });
+              fs.writeFileSync("feed.json", JSON.stringify({ provider:"OpenPhish Community (Signed)", manifest, asset }));
+            })();
+          '
+      - name: Publish to threat-feed branch
+        if: ${{ hashFiles('feed.json') != '' }}
+        run: |
+          git config user.name "cybershield-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git checkout --orphan threat-feed || git checkout threat-feed
+          git add -f feed.json
+          git commit -m "chore(feed): update signed OpenPhish feed"
+          git push origin threat-feed --force

@@ -20,10 +20,15 @@ def run(pw,root,profile,granted,offline,broken):
             return r.continue_()
         if r.request.url==origin and r.request.method=='GET' and r.request.is_navigation_request():
             check(str(r.request.all_headers()))
-            return r.fulfill(content_type='text/html',headers={'Cache-Control':'no-store'},body='<article><p style="height:60px;line-height:40px">'+probe+'</p></article>')
+            return r.fulfill(content_type='text/html',headers={'Cache-Control':'no-store'},body='<link rel="icon" href="data:,"><article><p style="height:60px;line-height:40px">'+probe+'</p></article>')
         events.append('outbound')
         r.abort()
     profile.mkdir(exist_ok=True)
+    default_dir=profile/'Default'
+    default_dir.mkdir(exist_ok=True)
+    prefs=default_dir/'Preferences'
+    if not prefs.exists():
+        prefs.write_text(json.dumps({'browser':{'enable_spellchecking':False},'spellcheck':{'dictionaries':[],'use_spelling_service':False}}))
     log=profile/'network.json'
     ctx=pw.chromium.launch_persistent_context(profile,chromium_sandbox=True,executable_path=os.getenv('CHROMIUM'),channel='chromium',
         headless=True,args=[f'--disable-extensions-except={root}',f'--load-extension={root}',
@@ -127,7 +132,7 @@ def run(pw,root,profile,granted,offline,broken):
         for field in ("url","original_url","new_url"):
             value=event.get("params",{}).get(field,"")
             if isinstance(value,str) and re.match(r"^(?:https?|wss?)://",value,re.I) and value!=origin:
-                raise RuntimeError("Unexpected network destination")
+                raise RuntimeError(f"Unexpected network destination: {value}")
     log.unlink()
     print('PASS',dict(fixture_permission=granted,offline=offline,missing_model=broken))
 with tempfile.TemporaryDirectory() as temp,sync_playwright() as pw:

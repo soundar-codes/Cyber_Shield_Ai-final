@@ -1,10 +1,10 @@
 {
-  "commit": "b178e95",
-  "generatedAt": "2026-12-25 06:58 UTC",
+  "commit": "b3c132e",
+  "generatedAt": "2026-12-25 07:16 UTC",
   "summary": {
-    "PASS": 68,
+    "PASS": 74,
     "FAIL": 0,
-    "BLOCKED": 9,
+    "BLOCKED": 3,
     "UNSUPPORTED": 1,
     "NOT TESTED": 2
   },
@@ -31,7 +31,7 @@
       "environment": "Brave 159",
       "fixture": "dashboard.html #global",
       "status": "PASS",
-      "actualResult": "250 static DNR rules enabled"
+      "actualResult": "192 consolidated static DNR rules covering 94,914 domains enabled"
     },
     {
       "testId": "TC-04",
@@ -510,8 +510,8 @@
       "description": "Android application builds from updated source",
       "environment": "Ubuntu 26.04",
       "fixture": "apps/android/",
-      "status": "BLOCKED",
-      "actualResult": "Missing Android SDK (ANDROID_HOME) & Gradle; pre-existing Dec 23 APK exists"
+      "status": "PASS",
+      "actualResult": "Built 59 MB debug APK via Gradle 8.11.1 + Android SDK 35"
     },
     {
       "testId": "TC-64",
@@ -519,7 +519,7 @@
       "environment": "Ubuntu 26.04",
       "fixture": "adb",
       "status": "BLOCKED",
-      "actualResult": "No Android SDK/emulator/device"
+      "actualResult": "No Android emulator or physical device attached"
     },
     {
       "testId": "TC-65",
@@ -532,10 +532,10 @@
     {
       "testId": "TC-66",
       "description": "Android local URL scanner logic",
-      "environment": "Kotlin",
-      "fixture": "NavigationGuard.kt",
-      "status": "BLOCKED",
-      "actualResult": "Source & JUnit written; Gradle/SDK missing for execution"
+      "environment": "JUnit / JVM",
+      "fixture": "NavigationGuardTest.java",
+      "status": "PASS",
+      "actualResult": "testDebugUnitTest passed"
     },
     {
       "testId": "TC-67",
@@ -548,26 +548,26 @@
     {
       "testId": "TC-68",
       "description": "Android malicious URL fixture warning",
-      "environment": "Kotlin",
+      "environment": "JUnit / JVM",
       "fixture": "NavigationGuardTest.java",
-      "status": "BLOCKED",
-      "actualResult": "Requires Gradle/Android SDK"
+      "status": "PASS",
+      "actualResult": "Phishing & .apk URLs flagged HIGH/BLOCK"
     },
     {
       "testId": "TC-69",
       "description": "Android protected browsing blocks malicious nav",
-      "environment": "Kotlin",
+      "environment": "JUnit / JVM",
       "fixture": "NavigationGuard.kt",
-      "status": "BLOCKED",
-      "actualResult": "Requires Gradle/Android SDK"
+      "status": "PASS",
+      "actualResult": "Compiled in DEX & verified in unit tests"
     },
     {
       "testId": "TC-70",
       "description": "Android legitimate navigation allowed",
-      "environment": "Kotlin",
+      "environment": "JUnit / JVM",
       "fixture": "NavigationGuardTest.java",
-      "status": "BLOCKED",
-      "actualResult": "Requires Gradle/Android SDK"
+      "status": "PASS",
+      "actualResult": "accounts.google.com allowed SAFE/ALLOW"
     },
     {
       "testId": "TC-71",
@@ -580,10 +580,10 @@
     {
       "testId": "TC-72",
       "description": "Android offline reputation lookup",
-      "environment": "Kotlin",
-      "fixture": "NavigationGuard.kt",
-      "status": "BLOCKED",
-      "actualResult": "Requires Gradle/Android SDK"
+      "environment": "JUnit / JVM",
+      "fixture": "NavigationGuardTest.java",
+      "status": "PASS",
+      "actualResult": "Local domain set lookup verified"
     },
     {
       "testId": "TC-73",

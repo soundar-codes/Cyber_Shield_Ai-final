@@ -1247,6 +1247,10 @@ function review(raw, data=model, opts={}) {
       return w('download','Someone asks you to turn off protection and run a file. Keep protection enabled.')
     if (/\b(?:account|card|kyc)\b.{0,30}\b(?:suspend\w*|block\w*|lock\w*|deactivat\w*)\b/.test(text) && /\b(?:verify|update|confirm)\b.{0,24}\b(?:now|immediately|urgent\w*|today)\b/.test(text))
       return w('credentials','An urgent verification demand is paired with an account suspension threat. Check your account from the official app.')
+    if (/\b(?:electricity|power|meter|water|gas)\b.{0,45}\b(?:disconnect\w*|cut\s*off|suspend\w*)\b/.test(text) && /\b(?:pay|upi|call|rs\.?|inr|\d{10})\b/.test(text))
+      return w('payment','A utility disconnection threat is paired with an urgent payment or phone call request. Verify via your official provider app.')
+    if (/\b(?:digital\s*arrest|cbi\s*officer|ncb|enforcement\s*directorate|customs|narcotics|cyber\s*cell)\b/.test(text) && /\b(?:parcel|drugs|arrest|jail|transfer|wire|pay|rs\.?|inr)\b/.test(text))
+      return w('impersonation','Law-enforcement or customs impersonation is paired with an arrest threat or money transfer demand. Do not pay; verify independently.')
     for (const part of text.split(/[.!?;,\n]|\b(?:but|instead|then|however)\b/)) {
       if(/\b(?:never|do not|don't|avoid) (?:install|download|scan|pay|send|transfer|invest)\b/.test(part)&&! /\band\b/.test(part))continue
       if(/\b(?:pay|transfer|send|deposit)\b/.test(part)&&/\b(?:registration fee|interview fee|job offer|appointment letter)\b/.test(part)&&/\b(?:fee|before|secure|receiv\w*)\b/.test(part))return w('recruitment','Payment is requested for employment. Verify the employer before paying.')

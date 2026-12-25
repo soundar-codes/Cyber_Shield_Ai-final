@@ -154,7 +154,7 @@ def main():
             wp_build = dash.locator('#wp-build').inner_text()
             wp_dnr = dash.locator('#wp-dnr').inner_text()
             assert '0.8.0-dnr' in wp_build, wp_build
-            assert '250 static' in wp_dnr, wp_dnr
+            assert '192 static' in wp_dnr, wp_dnr
             results['T02_dashboard_dnr'] = {'build': wp_build, 'dnr': wp_dnr}
 
             # T03: Signed reputation DB update (adds 127.0.0.1 ad-redirect & phish-portal DNR rules)
