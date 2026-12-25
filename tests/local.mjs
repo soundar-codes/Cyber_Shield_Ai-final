@@ -5,14 +5,14 @@ import {selection} from '../apps/browser-extension/selection.js'
 const dir='apps/browser-extension/'
 const read=p=>fs.readFileSync(p,'utf8')
 const manifest=JSON.parse(read(dir+'manifest.json'))
-assert.deepEqual(manifest.permissions,['activeTab','scripting','sidePanel','storage','alarms'])
+assert.deepEqual(manifest.permissions,['activeTab','scripting','sidePanel','storage','alarms','declarativeNetRequest','webNavigation'])
 for (const k of ['host_permissions','content_scripts','externally_connectable']) assert(!Object.hasOwn(manifest,k))
 assert.deepEqual(manifest.optional_host_permissions,['http://*/*','https://*/*'])
 assert.deepEqual(manifest.background,{service_worker:'worker.js'})
 assert.match(manifest.content_security_policy.extension_pages,/connect-src (?:'none'|https:\/\/raw\.githubusercontent\.com)/)
-for(const f of fs.readdirSync(dir).filter(x=>!x.endsWith(".png"))) {
+for(const f of fs.readdirSync(dir).filter(x=>!x.endsWith(".png")&&!fs.statSync(dir+x).isDirectory())) {
   let src=read(dir+f).replace(/chrome[.]storage[.]local/g,"trustedLocal").replace(/"storage"/g,"permission")
-  if(f==="worker.js") src=src.replace(/fetch\(FEED_URL,/g,"trustedFeedFetch(")
+  if(f==="worker.js") src=src.replace(/fetch\(FEED_URL,/g,"trustedFeedFetch(").replace(/fetch\(chrome\.runtime\.getURL\(/g,"trustedBundleFetch(")
   assert.doesNotMatch(src,/\b(fetch|WebSocket|XMLHttpRequest|eval|sendBeacon|console|innerHTML|localStorage|indexedDB|clipboard|cookie|storage)\b/)
 }
 const vectors=JSON.parse(read('tests/golden.json'))

@@ -34,7 +34,7 @@ if '--preflight' not in sys.argv and os.getenv('CS_OFFLINE_VM')!='1':
 run('manifest',[py,'-c',"""import json
 m=json.load(open('apps/browser-extension/manifest.json'))
 assert m['optional_host_permissions']==['http://*/*','https://*/*']
-assert set(m['permissions'])=={'activeTab','scripting','sidePanel','storage','alarms'}
+assert set(m['permissions'])=={'activeTab','scripting','sidePanel','storage','alarms','declarativeNetRequest','webNavigation'}
 assert not set(m)&{'host_permissions','externally_connectable','content_scripts','optional_permissions'}
 assert "connect-src https://raw.githubusercontent.com" in m['content_security_policy']['extension_pages']"""])
 run('node',['node','-e','if(+process.versions.node.split(".")[0]<24)process.exit(1)'])

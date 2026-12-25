@@ -47,8 +47,12 @@ async function controls(action='state',host){
   const strictEl=document.querySelector('#strict-mode')
   if(strictEl){
    strictEl.checked=Boolean(s.strictMode)
-   strictEl.onchange=()=>controls('setStrict',undefined)
    strictEl.onchange=async()=>{await chrome.runtime.sendMessage({action:'setStrict',strictMode:strictEl.checked});controls()}
+  }
+  const autoStrictEl=document.querySelector('#auto-strict-streaming')
+  if(autoStrictEl){
+   autoStrictEl.checked=Boolean(s.autoStrictStreaming)
+   autoStrictEl.onchange=async()=>{await chrome.runtime.sendMessage({action:'setAutoStrict',autoStrictStreaming:autoStrictEl.checked});controls()}
   }
   const excInput=document.querySelector('#exc-host'),excAdd=document.querySelector('#exc-add'),excList=document.querySelector('#exc-list')
   if(excAdd&&excInput){
@@ -97,6 +101,24 @@ async function controls(action='state',host){
   }
   if(diagBtn)diagBtn.onclick=loadDiag
   loadDiag()
+  const loadWp=async()=>{
+   const wp=await chrome.runtime.sendMessage({action:'websiteDiagnostics'}).catch(()=>null)
+   if(!wp)return
+   const setT=(id,v)=>{const el=document.querySelector(id);if(el)el.textContent=v}
+   setT('#wp-build',wp.buildId||'0.8.0-dnr')
+   setT('#wp-category',wp.activeTab?.category||'Uncategorized website')
+   setT('#wp-rep',wp.activeTab?.risk||'unknown')
+   const dnr=wp.dnr||{}
+   setT('#wp-dnr',`${dnr.staticEnabled?dnr.staticCount:0} static, ${dnr.dynamicCount||0} dynamic`)
+   const rdb=wp.reputationDb||{}
+   setT('#wp-sync',rdb.lastSyncAt?`${new Date(rdb.lastSyncAt).toLocaleString()} (v${rdb.version}${rdb.stale?' · stale':''})`:`Bundled v${rdb.version||1}`)
+   const st=wp.stats||{}
+   setT('#wp-stats',`${st.blockedBeforeRequest||0} pre-request blocks · ${st.navigationCancelled||0} nav cancelled · ${st.tabsClosed||0} tabs closed · ${st.downloadsWarned||0} downloads warned`)
+   setT('#wp-diag',`DB counts: popup=${rdb.counts?.malicious_ad_popup||0}, phishing=${rdb.counts?.phishing||0}, ecosystems=${rdb.counts?.streaming_ecosystems||0} · Active domain=${wp.activeTab?.domain||'none'} · Source=${wp.activeTab?.classificationSource||'none'} · Strict=${wp.strictMode?'on':'off'} (auto=${wp.autoStrictStreaming?'on':'off'})`)
+  }
+  const wpBtn=document.querySelector('#wp-refresh')
+  if(wpBtn)wpBtn.onclick=loadWp
+  loadWp()
  }catch{result.textContent='Unavailable outside the extension'}
 }
 controls()

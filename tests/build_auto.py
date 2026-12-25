@@ -3,7 +3,7 @@ from pathlib import Path
 import re,sys
 d=Path('apps/browser-extension')
 code='(()=>{\n"use strict";\n'
-for name in ('model','context','detect','adapters','monitor'):
+for name in ('protection/reputation-store','protection/domain-intelligence','protection/website-classifier','model','context','detect','adapters','monitor'):
  s=(d/(name+'.js')).read_text()
  code+=re.sub('^import .*$', '',s,flags=re.M).replace('export default ','const model=').replace('export function ','function ').replace('export const ','const ')+'\n'
 code+='})();\n'

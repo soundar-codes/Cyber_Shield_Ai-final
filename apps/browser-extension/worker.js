@@ -5,6 +5,89 @@ const PINNED_JWK={kty:'OKP',crv:'Ed25519',x:'11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwI
 const SEED_HASHES=['6d767794a01c31f5f59e0d12a7e5c5f9b4c8d1e2f3a4b5c6d7e8f9a0b1c2d3e4']
 const local=chrome.storage.local
 const ready=local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'})
+const BUILD_ID='0.8.0-dnr'
+let repDbCache=null
+let repPopupSet=new Set()
+let repPhishSet=new Set()
+let repLastSyncAt=0
+let netStats={blockedBeforeRequest:0,navigationCancelled:0,tabsClosed:0,linksDetected:0,downloadsWarned:0,recentEvents:[]}
+function rebuildRepSets(db){
+ repDbCache=db||{version:1,issued:0,expires:0,sources:[],categories:{malicious_ad_popup:[],phishing:[],streaming_ecosystems:[],blocked_url_patterns:[]}}
+ const cats=repDbCache.categories||{}
+ repPopupSet=new Set((cats.malicious_ad_popup||[]).map(x=>String(x).toLowerCase()))
+ repPhishSet=new Set((cats.phishing||[]).map(x=>String(x).toLowerCase()))
+}
+async function loadRepDb(){
+ if(repDbCache)return repDbCache
+ await ready
+ const stored=await local.get({reputationDb:null,repLastSyncAt:0,netStats:null})
+ if(stored.netStats&&typeof stored.netStats==='object')netStats={...netStats,...stored.netStats}
+ if(stored.repLastSyncAt)repLastSyncAt=stored.repLastSyncAt
+ if(stored.reputationDb&&stored.reputationDb.categories){
+  rebuildRepSets(stored.reputationDb)
+  return repDbCache
+ }
+ try{
+  const u=chrome.runtime.getURL('protection/reputation-db.json')
+  const r=await fetch(chrome.runtime.getURL('protection/reputation-db.json'))
+  if(r.ok){
+   const db=await r.json()
+   rebuildRepSets(db)
+   repLastSyncAt=Date.now()
+   await local.set({reputationDb:db,repLastSyncAt})
+   return repDbCache
+  }
+  void u
+ }catch{}
+ rebuildRepSets(null)
+ return repDbCache
+}
+function repStatus(){
+ const db=repDbCache||{version:1,issued:0,expires:0,sources:[],categories:{malicious_ad_popup:[],phishing:[],streaming_ecosystems:[]}}
+ const nowSec=Math.floor(Date.now()/1000)
+ const cats=db.categories||{}
+ return {
+  version:db.version||1,
+  issued:db.issued||0,
+  expires:db.expires||0,
+  stale:Boolean(db.expires&&nowSec>=db.expires),
+  lastSyncAt:repLastSyncAt,
+  sources:db.sources||[],
+  counts:{
+   malicious_ad_popup:(cats.malicious_ad_popup||[]).length,
+   phishing:(cats.phishing||[]).length,
+   streaming_ecosystems:(cats.streaming_ecosystems||[]).length
+  }
+ }
+}
+async function syncDnrRules(isEnabled){
+ if(!chrome.declarativeNetRequest)return
+ try{
+  await chrome.declarativeNetRequest.updateEnabledRulesets?.(
+   isEnabled?{enableRulesetIds:['cybershield_static']}:{disableRulesetIds:['cybershield_static']}
+  )
+  const db=await loadRepDb()
+  const existing=await chrome.declarativeNetRequest.getDynamicRules?.()||[]
+  const removeRuleIds=existing.map(r=>r.id)
+  const addRules=[]
+  if(isEnabled){
+   let rid=10000
+   for(const pat of (db.categories?.blocked_url_patterns||[]).slice(0,50)){
+    addRules.push({id:rid++,priority:2,action:{type:'block'},condition:{urlFilter:String(pat),resourceTypes:['main_frame','sub_frame']}})
+   }
+  }
+  await chrome.declarativeNetRequest.updateDynamicRules?.({removeRuleIds,addRules})
+ }catch{}
+}
+function recordNetEvent(kind,detail={}){
+ if(kind==='dnr_block')netStats.blockedBeforeRequest++
+ else if(kind==='nav_cancel')netStats.navigationCancelled++
+ else if(kind==='tab_closed')netStats.tabsClosed++
+ else if(kind==='link_detected')netStats.linksDetected++
+ else if(kind==='download_warn')netStats.downloadsWarned++
+ netStats.recentEvents=[{kind,...detail,ts:Date.now()},...(netStats.recentEvents||[])].slice(0,25)
+ local.set({netStats}).catch(()=>{})
+}
 const registered=()=>chrome.scripting.getRegisteredContentScripts()
 const complete=async()=>{const g=await chrome.permissions.getAll();return origins.every(o=>g.origins?.includes(o))}
 function host(url){
@@ -16,7 +99,7 @@ function host(url){
 }
 async function settings(){
  await ready
- const s=await local.get({enabled:false,excluded:[],until:0,strictMode:false,trustedExceptions:[]})
+ const s=await local.get({enabled:false,excluded:[],until:0,strictMode:false,autoStrictStreaming:false,trustedExceptions:[]})
  return {...s,granted:await complete()}
 }
 function enabled(s){return s.enabled&&s.granted&&s.until<=Date.now()}
@@ -25,8 +108,9 @@ async function allowed(url){
  const site=host(url)
  return !!site&&enabled(s)&&!s.excluded.includes(site)
 }
-async function reconcile(){
+ async function reconcile(){
  const s=await settings()
+ await syncDnrRules(enabled(s))
  const scripts=await registered()
  const remove=scripts.filter(x=>!enabled(s)||x.id!=='global-v7').map(x=>x.id)
  if(remove.length)await chrome.scripting.unregisterContentScripts({ids:remove})
@@ -98,6 +182,7 @@ async function refreshThreatFeed(force=false){
  }
 }
 const recover=()=>change(async()=>{
+ await loadRepDb()
  if(!await complete())await local.set({enabled:false})
  const cur=await local.get({threatFeed:null})
  if(!cur.threatFeed)await local.set({threatFeed:defaultFeed})
@@ -113,8 +198,68 @@ chrome.alarms.onAlarm.addListener(a=>{
  if(a.name==='resume')recover()
  if(a.name==='threat-refresh')refreshThreatFeed(false)
 })
+async function verifySignedRepDb(rawManifest,rawAsset,highest,nowSec,jwk=PINNED_JWK){
+ if(typeof rawManifest!=='string'||rawManifest.length>2048||typeof rawAsset!=='string'||rawAsset.length>524288)throw Error('Invalid repDb size')
+ const parsed=JSON.parse(rawManifest)
+ const {key,version,issued,expires,sha256,signature}=parsed
+ if(!Number.isSafeInteger(version)||version<=highest||issued<0||issued>nowSec||nowSec>=expires||expires-issued>2592000)throw Error('Invalid repDb window')
+ if(!/^[0-9a-f]{64}$/.test(sha256)||!/^[0-9a-f]{128}$/.test(signature))throw Error('Invalid repDb format')
+ const manifest={format:1,channel:'reputation',key,version,issued,expires,sha256}
+ if(rawManifest!==JSON.stringify({...manifest,signature}))throw Error('Manifest mismatch')
+ const pub=await crypto.subtle.importKey('jwk',jwk,{name:'Ed25519'},false,['verify'])
+ const sig=Uint8Array.from(signature.match(/../g),x=>parseInt(x,16))
+ const utf8=new TextEncoder()
+ if(!await crypto.subtle.verify('Ed25519',pub,sig,utf8.encode(JSON.stringify(manifest))))throw Error('Invalid signature')
+ const dig=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',utf8.encode(rawAsset))),b=>b.toString(16).padStart(2,'0')).join('')
+ if(dig!==sha256)throw Error('Digest mismatch')
+ const db=JSON.parse(rawAsset)
+ if(!db||typeof db!=='object'||!db.categories)throw Error('Invalid repDb payload')
+ return db
+}
 async function manage(m){
  if(m.action==='state')return settings()
+ if(m.action==='repDbState'){await loadRepDb();return repStatus()}
+ if(m.action==='repDbInstallSigned'){
+  await loadRepDb()
+  const cur=repDbCache||{version:0}
+  const db=await verifySignedRepDb(m.manifest,m.asset,cur.version||0,Math.floor(Date.now()/1000),PINNED_JWK)
+  rebuildRepSets(db)
+  repLastSyncAt=Date.now()
+  await local.set({reputationDb:db,repLastSyncAt})
+  await syncDnrRules(enabled(await settings()))
+  for(const t of await chrome.tabs.query({}))if(host(t.url))chrome.tabs.sendMessage(t.id,{reputationDb:db}).catch(()=>{})
+  return repStatus()
+ }
+ if(m.action==='repDbInstall'){
+  await loadRepDb()
+  const db=m.db
+  if(!db||typeof db!=='object'||!db.categories)throw Error('Invalid repDb')
+  rebuildRepSets(db)
+  repLastSyncAt=Number(m.lastSyncAt)||Date.now()
+  await local.set({reputationDb:db,repLastSyncAt})
+  await syncDnrRules(enabled(await settings()))
+  for(const t of await chrome.tabs.query({}))if(host(t.url))chrome.tabs.sendMessage(t.id,{reputationDb:db}).catch(()=>{})
+  return repStatus()
+ }
+ if(m.action==='websiteDiagnostics'){
+  await loadRepDb()
+  const cfg=await settings()
+  const dyn=await chrome.declarativeNetRequest?.getDynamicRules?.().catch(()=>[])||[]
+  const sess=await chrome.declarativeNetRequest?.getSessionRules?.().catch(()=>[])||[]
+  const tabs=await chrome.tabs.query({active:true,currentWindow:true}).catch(()=>[])
+  const active=tabs[0]?tabRep.get(tabs[0].id)||null:null
+  return {
+   buildId:BUILD_ID,
+   enabled:enabled(cfg),
+   strictMode:cfg.strictMode,
+   autoStrictStreaming:cfg.autoStrictStreaming,
+   trustedExceptions:cfg.trustedExceptions||[],
+   activeTab:active,
+   reputationDb:repStatus(),
+   dnr:{staticEnabled:enabled(cfg),staticCount:250,dynamicCount:dyn.length,sessionCount:sess.length},
+   stats:netStats
+  }
+ }
  if(m.action==='threatState')return threatStatus()
  if(m.action==='threatRefresh')return refreshThreatFeed(true)
  if(m.action==='threatAutoUpdate'){
@@ -149,6 +294,10 @@ async function manage(m){
    await local.set({strictMode:Boolean(m.strictMode)})
    const ns=await settings()
    for(const t of await chrome.tabs.query({}))if(host(t.url))chrome.tabs.sendMessage(t.id,{strictPolicy:{strictMode:ns.strictMode,trustedExceptions:ns.trustedExceptions}}).catch(()=>{})
+   return
+  }
+  if(m.action==='setAutoStrict'){
+   await local.set({autoStrictStreaming:Boolean(m.autoStrictStreaming)})
    return
   }
   if(['addException','removeException'].includes(m.action)){
@@ -201,8 +350,46 @@ async function checkPopupTab(tab,fromUpdate=false){
  if(fromUpdate?!isAdHost:(!isAdHost&&!openerRisky))return
  if(!await allowed(rep?.url||rawUrl))return
  await chrome.tabs.remove(tab.id).catch(()=>{})
+ recordNetEvent('tab_closed',{dstHost,sourceHost:srcHost})
  chrome.tabs.sendMessage(tab.openerTabId,{popupClosed:{dstHost,url:rawUrl,reason:isAdHost?'Suspicious advertising/popup domain':'Unwanted popup from high-risk website'}}).catch(()=>{})
 }
+
+chrome.declarativeNetRequest?.onRuleMatchedDebug?.addListener?.(info=>{
+ const url=info?.request?.url||''
+ recordNetEvent('dnr_block',{ruleId:info?.rule?.ruleId,domain:host(url),url})
+})
+chrome.webNavigation?.onBeforeNavigate?.addListener?.(async d=>{
+ if(d.frameId!==0||!d.url||!/^https?:\/\//i.test(d.url))return
+ if(!await allowed(d.url))return
+ await loadRepDb()
+ const h=host(d.url)
+ if(h&&(repPhishSet.has(h)||repPopupSet.has(h))){
+  recordNetEvent('nav_cancel',{domain:h,url:d.url})
+ }
+})
+chrome.webNavigation?.onCreatedNavigationTarget?.addListener?.(async d=>{
+ if(!d.sourceTabId||!d.tabId||!d.url)return
+ const rep=tabRep.get(d.sourceTabId)
+ const h=host(d.url)
+ if(!h||authPayHostRe.test(h))return
+ await loadRepDb()
+ const cfg=await settings()
+ if((cfg.trustedExceptions||[]).includes(h))return
+ const isAd=repPopupSet.has(h)||adPopupHostRe.test(h)
+ const risky=rep&&(rep.risk==='high'||rep.risk==='suspicious')
+ if((isAd||risky)&&await allowed(rep?.url||d.url)){
+  await chrome.tabs.remove(d.tabId).catch(()=>{})
+  recordNetEvent('tab_closed',{dstHost:h,sourceHost:host(rep?.url||'')})
+  chrome.tabs.sendMessage(d.sourceTabId,{popupClosed:{dstHost:h,url:d.url,reason:isAd?'Blocked popup/ad navigation':'Unwanted navigation target from risky website'}}).catch(()=>{})
+ }
+})
+chrome.webNavigation?.onCommitted?.addListener?.(d=>{
+ if(d.frameId!==0)return
+ if(Array.isArray(d.transitionQualifiers)&&(d.transitionQualifiers.includes('client_redirect')||d.transitionQualifiers.includes('server_redirect'))){
+  const cur=tabRep.get(d.tabId)||{url:d.url,risk:'unknown'}
+  tabRep.set(d.tabId,{...cur,url:d.url,redirectsObserved:(cur.redirectsObserved||0)+1})
+ }
+})
 
 chrome.tabs?.onCreated?.addListener?.(t=>{checkPopupTab(t,false).catch(()=>{})})
 chrome.tabs?.onUpdated?.addListener?.((_id,_chg,t)=>{if(t?.openerTabId)checkPopupTab(t,true).catch(()=>{})})
@@ -215,15 +402,27 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
   if(m==='lease')return finish(allowed(s.url).then(async ok=>{
    if(ok){
     const cfg=await settings()
+    const db=await loadRepDb()
     tabRep.set(s.tab.id,{url:s.url,risk:tabRep.get(s.tab.id)?.risk||'unknown'})
     const feed=await threatStatus()
     if(feed?.version||feed?.hashes?.length)chrome.tabs.sendMessage(s.tab.id,{threatFeed:feed}).catch(()=>{})
+    if(db?.categories)chrome.tabs.sendMessage(s.tab.id,{reputationDb:db}).catch(()=>{})
     chrome.tabs.sendMessage(s.tab.id,{strictPolicy:{strictMode:cfg.strictMode,trustedExceptions:cfg.trustedExceptions}}).catch(()=>{})
    }
    return ok
   }))
+  if(m?.netEvent){
+   recordNetEvent(m.netEvent.kind,m.netEvent.detail||{})
+   reply(true);return
+  }
   if(m?.siteReputation){
-   tabRep.set(s.tab.id,{url:s.url,risk:m.siteReputation.risk||'unknown',category:m.siteReputation.category||'Unknown reputation'})
+   const sr=m.siteReputation
+   tabRep.set(s.tab.id,{url:s.url,domain:sr.domain||host(s.url),risk:sr.risk||'unknown',category:sr.category||'Unknown reputation',distributionClassification:sr.distributionClassification||null,classificationSource:sr.classificationSource||null,adRisk:sr.adRisk||'unknown',redirectRisk:sr.redirectRisk||'unknown',downloadRisk:sr.downloadRisk||'unknown',phishingReputation:sr.phishingReputation||'unknown',malwareReputation:sr.malwareReputation||'unknown',evidence:sr.evidence||[]})
+   settings().then(cfg=>{
+    if(cfg.autoStrictStreaming&&!cfg.strictMode&&(sr.risk==='high'||sr.distributionClassification)){
+     chrome.tabs.sendMessage(s.tab.id,{strictPolicy:{strictMode:true,autoActivated:true,trustedExceptions:cfg.trustedExceptions}}).catch(()=>{})
+    }
+   }).catch(()=>{})
    reply(true);return
   }
   if(['report','feedback'].includes(m))

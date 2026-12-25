@@ -136,6 +136,7 @@ const onDragResize=()=>{
 }
 let closed=false,timer=null,flushTimer=null,flushScheduled=false,ready=false,reconnecting=false,gmailRetry=0,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false,threatHashes=null,threatState='Offline · Local rules',pageThreat=null,leaseOkUntil=0,flushing=false,lastActiveCount=0,lastScanMs=0,lastScanAt=0,runtimeErrors=0
 let redirectsBlocked=0,popupsBlocked=0,downloadsIntercepted=0,unsafeSiteDismissed=false,repScanned=false,strictMode=false,siteWarnBox=null,redirToastBox=null,redirToastTimer=null
+let repStore=typeof createReputationStore==='function'?createReputationStore(null):null
 let trustedExceptions=new Set()
 let siteRep={category:'Unknown reputation',technicalCategory:'Unknown reputation',copyrightCategory:null,risk:'unknown',indicators:[],domain:location.hostname||''}
 const scanLatencies=[],securityEvents=[]
@@ -916,13 +917,15 @@ function showSiteWarning(){
  const c=document.createElement('div');c.className='c'
  const top=document.createElement('div');top.className='top'
  top.textContent=`WEBSITE REPUTATION · ${siteRep.risk.toUpperCase()}`
- const h3=document.createElement('h3');h3.textContent='Potentially Unsafe Website'
+ const h3=document.createElement('h3');h3.textContent=siteRep.distributionClassification?'Potentially Unauthorized Streaming Website':'Potentially Unsafe Website'
  const subCat=siteRep.copyrightCategory?document.createElement('div'):null
- if(subCat){subCat.style.cssText='font:600 11px/1.3 system-ui,sans-serif;color:#FBBF24;margin:-2px 0 6px';subCat.textContent='Suspected Unauthorized Streaming or Distribution'}
+ if(subCat){subCat.style.cssText='font:600 11px/1.3 system-ui,sans-serif;color:#FBBF24;margin:-2px 0 6px';subCat.textContent=siteRep.distributionClassification||'Suspected Unauthorized Streaming or Distribution'}
  const p=document.createElement('p')
- p.textContent='This website shows indicators associated with deceptive advertising, unwanted redirects or risky downloads. CyberShield is monitoring navigation attempts.'
+ p.textContent=siteRep.distributionClassification
+  ?'This website matches indicators of an unauthorized streaming or movie distribution ecosystem with deceptive ads or redirects. CyberShield is monitoring navigation attempts.'
+  :'This website shows indicators associated with deceptive advertising, unwanted redirects or risky downloads. CyberShield is monitoring navigation attempts.'
  const meta=document.createElement('div');meta.className='meta'
- meta.textContent=`Domain: ${siteRep.domain}\nCategory: ${siteRep.category}\nRedirects blocked: ${redirectsBlocked} · Popups prevented: ${popupsBlocked} · Downloads: ${downloadsIntercepted}`
+ meta.textContent=`Domain: ${siteRep.domain}\nCategory: ${siteRep.category}\nSource: ${siteRep.classificationSource||'Local behavioral analysis'}\nRedirects blocked: ${redirectsBlocked} · Popups prevented: ${popupsBlocked} · Downloads: ${downloadsIntercepted}`
  const det=document.createElement('details')
  const sum=document.createElement('summary');sum.textContent='View Analysis';sum.style.cursor='pointer';sum.style.color='#22D3EE';sum.style.fontSize='12px'
  const ul=document.createElement('ul')
@@ -931,11 +934,13 @@ function showSiteWarning(){
  const acts=document.createElement('div');acts.className='acts';acts.style.marginTop='10px'
  const leave=document.createElement('button');leave.className='leave';leave.type='button';leave.textContent='Leave Website'
  leave.onclick=()=>{if(history.length>1)history.back();else location.assign('about:blank')}
+ const strictBtn=document.createElement('button');strictBtn.type='button';strictBtn.textContent=strictMode?'Strict Protection Active':'Enable Strict Protection'
+ strictBtn.onclick=()=>{strictMode=true;strictBtn.textContent='Strict Protection Active';updateBadge()}
  const dis=document.createElement('button');dis.type='button';dis.textContent='Dismiss'
  dis.onclick=()=>{unsafeSiteDismissed=true;box.remove();siteWarnBox=null}
  const rep=document.createElement('button');rep.type='button';rep.textContent='Report Incorrect Classification'
  rep.onclick=()=>{api.sendMessage('feedback').catch(()=>{});unsafeSiteDismissed=true;box.remove();siteWarnBox=null}
- acts.append(leave,dis,rep)
+ acts.append(leave,strictBtn,dis,rep)
  c.append(top,h3)
  if(subCat)c.append(subCat)
  c.append(p,meta,det,acts)
@@ -965,7 +970,9 @@ function scanPageReputation(){
   if(/\b(?:update (?:browser|flash|player)|device is infected|virus detected)\b/i.test(txt))hasFakeUpdate=true
  }
  const bodyText=(document.body.innerText||'').slice(0,2000)
- siteRep=assessWebsiteReputation({
+ const metaDescription=document.querySelector('meta[name="description"]')?.getAttribute('content')||''
+ const navLabels=[...document.querySelectorAll('nav a, header a')].slice(0,16).map(a=>(a.textContent||'').trim()).filter(Boolean)
+ const legacyRep=assessWebsiteReputation({
   url:location.href,
   title:document.title||'',
   text:bodyText,
@@ -977,6 +984,35 @@ function scanPageReputation(){
   redirectAttempts:redirectsBlocked,
   threatHashes
  })
+ const engineRep=typeof assessWebsite==='function'?assessWebsite({
+  url:location.href,
+  title:document.title||'',
+  metaDescription,
+  navLabels,
+  bodyText,
+  hasFakePlay,
+  hasFakeDownload,
+  hasFakeUpdate,
+  downloadButtonCount,
+  popupAttempts:popupsBlocked,
+  redirectAttempts:redirectsBlocked,
+  store:repStore
+ }):null
+ siteRep={
+  ...legacyRep,
+  domain:engineRep?.domain||legacyRep.domain,
+  category:engineRep?.overallRisk==='high'||engineRep?.overallRisk==='suspicious'?engineRep.websiteCategory:legacyRep.category,
+  distributionClassification:engineRep?.distributionClassification||legacyRep.copyrightCategory||null,
+  copyrightCategory:engineRep?.distributionClassification||legacyRep.copyrightCategory||null,
+  classificationSource:engineRep?.classificationSource||'Local behavioral analysis',
+  adRisk:engineRep?.adRisk||'unknown',
+  redirectRisk:engineRep?.redirectRisk||'unknown',
+  downloadRisk:engineRep?.downloadRisk||'unknown',
+  phishingReputation:engineRep?.phishingReputation||'unknown',
+  malwareReputation:engineRep?.malwareReputation||'unknown',
+  risk:engineRep?.overallRisk==='high'||legacyRep.risk==='high'?'high':(engineRep?.overallRisk==='suspicious'||legacyRep.risk==='suspicious'?'suspicious':legacyRep.risk),
+  indicators:[...new Set([...(engineRep?.evidence||[]),...(legacyRep.indicators||[])])]
+ }
  api.sendMessage({siteReputation:siteRep}).catch(()=>{})
  if(siteRep.risk==='high')showSiteWarning()
 }
@@ -1007,6 +1043,7 @@ function handleLinkEvent(e,newTabHint=false){
  const userIntent=isDl?'download':(isPlay?'play_video':(isFakeDl?'fake_download':(isFakeUpd?'fake_update':'link_click')))
 
  const intent=classifyNavigationIntent({sourceUrl:location.href,targetUrl:unwrapped,userIntent,linkText:lTxt,reputation:siteRep,threatHashes})
+ const navCheck=typeof assessNavigation==='function'?assessNavigation({sourceUrl:location.href,targetUrl:unwrapped,userIntent,siteAssessment:siteRep,store:repStore,strictMode,trustedExceptions:[...trustedExceptions]}):{action:'allow'}
  const urlVerdict=intent.urlVerdict||inspectUrl(unwrapped,threatHashes)
  const ctxEl=link.closest('[data-id],[data-message-id],[role="row"],.a3s,.ii.gt,article,p,div')
  const ctxText=ctxEl?(ctxEl.innerText||ctxEl.textContent||'').slice(0,600):''
@@ -1017,7 +1054,7 @@ function handleLinkEvent(e,newTabHint=false){
  try{dstHostTmp=new URL(unwrapped).hostname.toLowerCase()}catch{}
  const isTrusted=trustedExceptions.has(location.hostname.toLowerCase())||trustedExceptions.has(dstHostTmp)
  const crossDomainStrict=strictMode&&!isTrusted&&(siteRep.risk==='high'||siteRep.risk==='suspicious')&&dstHostTmp&&dstHostTmp!==location.hostname.toLowerCase()&&!isLegitimateAuthOrPaymentFlow(unwrapped)
- const shouldBlock=intent.action==='block'||intent.action==='warn'||urlVerdict.risk==='high'||urlVerdict.risk==='suspicious'||urlVerdict.databaseMatch===true||Boolean(dlVerdict&&(dlVerdict.risk==='high'||dlVerdict.risk==='suspicious'))||behReasons.includes('Deceptive hyperlink text')||(flaggedParent&&urlVerdict.risk==='unknown')||crossDomainStrict
+ const shouldBlock=navCheck.action==='block'||navCheck.action==='warn'||intent.action==='block'||intent.action==='warn'||urlVerdict.risk==='high'||urlVerdict.risk==='suspicious'||urlVerdict.databaseMatch===true||Boolean(dlVerdict&&(dlVerdict.risk==='high'||dlVerdict.risk==='suspicious'))||behReasons.includes('Deceptive hyperlink text')||(flaggedParent&&urlVerdict.risk==='unknown')||crossDomainStrict
  if(!shouldBlock)return
 
  e.preventDefault()
@@ -1026,6 +1063,7 @@ function handleLinkEvent(e,newTabHint=false){
 
  let dstHost=''
  try{dstHost=new URL(unwrapped).hostname}catch{dstHost=unwrapped}
+ api.sendMessage({netEvent:{kind:isDl?'download_warn':'nav_cancel',detail:{dstHost,reason:navCheck.reason||intent.reason}}}).catch(()=>{})
 
  if(isDl||dlVerdict){
   downloadsIntercepted++
@@ -1079,6 +1117,17 @@ function evalLinkCached(rawUrl,visibleText=''){
  const key=rawUrl+'|'+visibleText.slice(0,80)
  if(linkCache.has(key))return linkCache.get(key)
  const res=inspectDestinationLink(rawUrl,visibleText,threatHashes)
+ if(typeof lookupDomainReputation==='function'&&repStore){
+  const domRep=lookupDomainReputation(rawUrl,repStore)
+  if(domRep?.matched){
+   const isHigh=domRep.kind==='phishing'||domRep.kind==='malicious_ad_popup'
+   res.risk=isHigh?'high':(res.risk==='high'?'high':'suspicious')
+   res.category=domRep.category||res.category
+   const ind=`${domRep.category} (${domRep.source})`
+   if(Array.isArray(res.indicators)&&!res.indicators.includes(ind))res.indicators.unshift(ind)
+   if(Array.isArray(res.reasons)&&!res.reasons.includes(ind))res.reasons.unshift(ind)
+  }
+ }
  if(linkCache.size>=512)linkCache.delete(linkCache.keys().next().value)
  linkCache.set(key,res)
  return res
@@ -1416,6 +1465,13 @@ function message(m,s,reply){
  if(m?.threatFeed){
   threatHashes=Array.isArray(m.threatFeed.hashes)?new Set(m.threatFeed.hashes):null
   threatState=m.threatFeed.provider&&m.threatFeed.version?(m.threatFeed.provider+' · v'+m.threatFeed.version):'Offline · Local rules'
+  return
+ }
+ if(m?.reputationDb&&repStore){
+  try{repStore.install(m.reputationDb)}catch{}
+  linkCache.clear()
+  repScanned=false
+  if(!special&&document.body){repScanned=true;scanPageReputation()}
   return
  }
  if(m?.strictPolicy){

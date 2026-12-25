@@ -1,15 +1,26 @@
 {
   "manifest_version": 3,
   "name": "CyberShield AI \u2022 Research preview",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Optional global protection with local message checks and private feedback.",
   "permissions": [
     "activeTab",
     "scripting",
     "sidePanel",
     "storage",
-    "alarms"
+    "alarms",
+    "declarativeNetRequest",
+    "webNavigation"
   ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "cybershield_static",
+        "enabled": true,
+        "path": "protection/dnr-static.json"
+      }
+    ]
+  },
   "action": {
     "default_popup": "popup.html",
     "default_title": "Manage site protection"

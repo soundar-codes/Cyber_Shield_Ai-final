@@ -186,3 +186,19 @@
   - Genuine identity documents (Aadhaar, PAN, bank statements, certificates) are classified `scamRisk: 'SAFE'` with privacy-protection guidance rather than falsely flagged as fraudulent.
 - **Verification (`tests/doc_intelligence.py`):**
   - `docIntelligenceTests: "PASS"` across synthetic Aadhaar (`SAFE` / `sensitive_personal_document`), Bank Statement + PAN (`SAFE` / `sensitive_personal_document`), Degree Certificate (`SAFE` / `sensitive_personal_document`), and Fraudulent KYC PDF (`SUSPICIOUS` / `sensitive_personal_document`), with zero raw Aadhaar/PAN/account numbers exposed in excerpts.
+
+---
+
+## Website Classification, Piracy Detection & MV3 Redirect Prevention (`0.8.0-dnr`)
+
+- **Root Causes Resolved:**
+  1. Astra's external `~/Downloads/CyberShield-Reputation.zip`, `CyberShield-Navigation.zip`, `Reputation-integration.md`, and `Navigation-integration.md` were absent from disk, so `apps/browser-extension/protection/` was built natively and wired directly into `worker.js`, `manifest.json`, `build_auto.py`, `monitor.js`, and `dashboard.html`/`dashboard.js`.
+  2. `manifest.json` previously lacked `declarativeNetRequest` and `webNavigation` permissions and static rule resources (`protection/dnr-static.json` with 250 rules), so network-level pre-request blocking could not execute before connections left the browser.
+  3. `worker.js` previously held only 1 `SEED_HASHES` entry and lacked `protection/reputation-db.json` (500 EasyList/HaGeZi popup/ad domains, 250 OpenPhish phishing domains, 4 reviewed streaming ecosystems).
+
+- **Verified Network-Level Proof (`tests/website_protection_e2e.py` in Brave `159.0.8154.112` against `ThreadingHTTPServer`):**
+  - Extension disabled: `GET /ad-redirect` -> `1` server hit; `GET /phish-portal` -> `1` server hit.
+  - Extension enabled + Ed25519-signed `repDbInstallSigned` update: `GET /ad-redirect` -> `0` server hits; `GET /phish-portal` -> `0` server hits (blocked pre-request by MV3 `declarativeNetRequest`).
+  - Tampered signed update rejected (`false`); expired DB flagged `stale: true`.
+  - Legitimate routes (`/legit-oauth`, `/legit-stream`, YouTube, Google search) allowed without false positives; `kuttymovies.test` triggered `"Potentially Unauthorized Streaming Website"`, fake play interception, and automatic popup tab closure (`1 tabs closed` in dashboard section `10 / WEBSITE PROTECTION & DIAGNOSTICS`).
+- **Remaining Limitations:** Only the first 500 EasyList/HaGeZi popup domains and 250 OpenPhish domains are bundled locally in `reputation-db.json` (250 static DNR rules + up to 50 dynamic `blocked_url_patterns`); full feed coverage requires signed `repDbInstallSigned` updates.
