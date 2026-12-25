@@ -1,0 +1,85 @@
+name: Threat Feed Sync
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+concurrency:
+  group: threat-feed-sync
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Fetch OpenPhish, validate, and sign feed.json
+        env:
+          SIGNING_JWK: ${{ secrets.CYBERSHIELD_FEED_SIGNING_KEY }}
+        run: |
+          git fetch origin threat-feed || true
+          mkdir -p /tmp/tf-work
+          if git rev-parse --verify origin/threat-feed >/dev/null 2>&1; then
+            git worktree add /tmp/tf-work origin/threat-feed
+            cd /tmp/tf-work && git checkout -B threat-feed
+          else
+            git worktree add --orphan -b threat-feed /tmp/tf-work
+          fi
+          cd /tmp/tf-work
+          node -e '
+            const fs = require("node:fs"), crypto = require("node:crypto");
+            (async () => {
+              if (!process.env.SIGNING_JWK) {
+                console.log("CYBERSHIELD_FEED_SIGNING_KEY not configured; preserving existing feed.");
+                process.exit(0);
+              }
+              let prevVersion = 0;
+              try {
+                const prev = JSON.parse(fs.readFileSync("feed.json", "utf8"));
+                prevVersion = JSON.parse(prev.manifest).version || 0;
+              } catch {}
+              const res = await fetch("https://openphish.com/feed.txt", { signal: AbortSignal.timeout(15000) });
+              if (!res.ok) {
+                console.error("OpenPhish HTTP error:", res.status, "- preserving last valid feed.");
+                process.exit(0);
+              }
+              const txt = await res.text();
+              const validUrls = [];
+              for (const line of txt.split(/\r?\n/)) {
+                const s = line.trim();
+                if (!s) continue;
+                try {
+                  const u = new URL(s);
+                  if (u.protocol === "http:" || u.protocol === "https:") {
+                    validUrls.push(u.origin.toLowerCase() + u.pathname);
+                  }
+                } catch {}
+              }
+              if (validUrls.length < 50) {
+                console.error("Insufficient valid OpenPhish indicators:", validUrls.length, "- preserving last valid feed.");
+                process.exit(0);
+              }
+              const hashes = [...new Set(validUrls.slice(0, 900).map(c => crypto.createHash("sha256").update(c).digest("hex")))].sort();
+              const asset = JSON.stringify(hashes);
+              const now = Math.floor(Date.now() / 1000);
+              const version = Math.max(now, prevVersion + 1);
+              const mCore = { format: 1, channel: "production", key: "prod-2026", version, issued: now - 5, expires: now + 518400, sha256: crypto.createHash("sha256").update(asset).digest("hex") };
+              const keyObj = crypto.createPrivateKey({ key: JSON.parse(process.env.SIGNING_JWK), format: "jwk" });
+              const sig = crypto.sign(null, Buffer.from(JSON.stringify(mCore)), keyObj).toString("hex");
+              const manifest = JSON.stringify({ ...mCore, signature: sig });
+              fs.writeFileSync("feed.json", JSON.stringify({ provider: "OpenPhish Community (Signed)", manifest, asset }));
+              console.log("Signed feed.json generated:", { version, count: hashes.length });
+            })();
+          '
+          if [ -n "$(git status --porcelain feed.json)" ]; then
+            git config user.name "cybershield-bot"
+            git config user.email "bot@users.noreply.github.com"
+            git add feed.json
+            git commit -m "chore(feed): update signed OpenPhish feed (prod-2026)"
+            git push origin threat-feed
+          else
+            echo "No feed.json change to push."
+          fi
