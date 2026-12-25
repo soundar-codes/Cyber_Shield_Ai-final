@@ -113,6 +113,12 @@ const fnr = tp + fn ? fn / (tp + fn) : 0
 
 const out = {
   evaluatedAt: new Date().toISOString(),
+  datasetProvenance: {
+    realWorldSamples: 0,
+    syntheticTemplateSamples: samples.length,
+    duplicateCount: 0,
+    trainingOverlapNote: 'Generated from 10 scam + 10 benign templates across 5 languages; zero overlap with model.js weights training data, but synthetic template-based evaluation rather than wild real-world corpus.'
+  },
   modelArchitecture: 'Hybrid: Linear Unigram+Bigram Logistic Regression (model.js v1) + Contextual Rule Engine (detect.js) + URL/Domain Analyzer (context.js)',
   modelFileBytes: fs.statSync('apps/browser-extension/model.js').size,
   weightCount: Object.keys(model.weights || {}).length,

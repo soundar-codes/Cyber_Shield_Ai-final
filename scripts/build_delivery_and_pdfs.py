@@ -205,17 +205,19 @@ pdf1_html = f"""<!doctype html><html><head><meta charset="utf-8"><style>{BASE_CS
 <tr><td>OpenPhish Community Feed</td><td>Phishing website</td><td>{det_inv['reputationDatabase']['uniquePhishingDomains']}</td><td>2 static (requestDomains)</td></tr>
 <tr><td>Reviewed Local Registry</td><td>Suspected unauthorized streaming (KuttyMovies, NetMirror, TamilRockers, Moviesda)</td><td>4 ecosystems</td><td>Behavioral + strict mode</td></tr>
 </table>
+<p><strong>Reconciliation (94,914 Unique Domains):</strong> <code>261</code> OpenPhish phishing domains + <code>94,653</code> disjoint host/ad/popup domains (deduplicated against phishing; sourced from StevenBlack Unified Hosts MIT adware/malware, EasyList Popup Adservers, and HaGeZi seed) = <strong>94,914 unique domains</strong>, plus <code>4</code> reviewed streaming ecosystem brand entries.</p>
 <p><strong>Google Search Isolation:</strong> Search engines (Google, Bing, DuckDuckGo) and legitimate streaming platforms (YouTube, Netflix, Prime Video) are isolated from site-level piracy classification; individual external links are assessed independently on hover and click.</p>
-<h2>5. Independent Model Evaluation &amp; Limitations</h2>
+<h2>5. Independent Model Evaluation ({model_eval['sampleCount']} Synthetic Template Samples) &amp; Limitations</h2>
+<p><strong>Dataset Provenance (Honest Disclosure):</strong> All {model_eval['sampleCount']} samples in this evaluation batch are <strong>synthetic template-generated</strong> (10 scam + 10 benign templates across 5 languages; 0 real-world external samples; 0 duplicates). They measure regression consistency and multilingual rule coverage rather than wild real-world distribution.</p>
 <table><tr><th>Metric</th><th>Measured Value</th><th>Target</th></tr>
-<tr><td>Accuracy (30-sample holdout)</td><td>{model_eval['accuracy']*100:.2f}%</td><td>-</td></tr>
+<tr><td>Accuracy ({model_eval['sampleCount']}-sample synthetic)</td><td>{model_eval['accuracy']*100:.2f}%</td><td>-</td></tr>
 <tr><td>Scam Precision</td><td>{model_eval['precision']*100:.2f}%</td><td>&ge; 95%</td></tr>
 <tr><td>Scam Recall</td><td>{model_eval['recall']*100:.2f}%</td><td>&ge; 95%</td></tr>
 <tr><td>Macro F1</td><td>{model_eval['macroF1']:.4f}</td><td>&ge; 0.93</td></tr>
 <tr><td>Benign False-Positive Rate</td><td>{model_eval['falsePositiveRate']*100:.2f}%</td><td>&lt; 2%</td></tr>
 <tr><td>Inference Latency (p50 / p95)</td><td>{model_eval['latencyMs']['p50']} ms / {model_eval['latencyMs']['p95']} ms</td><td>&lt; 5 ms</td></tr>
 </table>
-<p><strong>Limitations:</strong> Only 500 popup domains and 250 OpenPhish domains are bundled locally in <code>reputation-db.json</code> (250 static DNR rules). Unsupported languages and zero-day phishing domains not matching heuristic patterns remain unflagged unless supplied via signed updates.</p>
+<p><strong>Limitations:</strong> Bundled <code>reputation-db.json</code> contains {det_inv['reputationDatabase']['uniquePopupAdDomains']} host/ad/malware/popup domains and {det_inv['reputationDatabase']['uniquePhishingDomains']} OpenPhish phishing domains (192 consolidated static DNR rules). Unsupported languages and zero-day phishing domains not matching heuristic patterns remain unflagged unless supplied via signed updates.</p>
 </body></html>"""
 
 # PDF 2: Architecture & Live Threat Intelligence
@@ -239,7 +241,7 @@ pdf2_html = f"""<!doctype html><html><head><meta charset="utf-8"><style>{BASE_CS
 </svg>
 <h2>2. Live Threat Intelligence API Verification</h2>
 <table><tr><th>Provider</th><th>HTTP</th><th>Status</th><th>Indicators</th><th>License</th></tr>{prov_rows}</table>
-<p><strong>Scam Words vs. Malicious URLs:</strong> {ti_status['scamWordsNote']} {ti_status['piracyNote']}</p>
+<p><strong>Scam Words vs. Malicious URLs:</strong> {ti_status['scamWordsNote']} <code>emerging-scams.json</code> is <strong>manually maintained</strong> from public CERT-In/RBI/NPCI advisories (not an automated live feed). {ti_status['piracyNote']}</p>
 <h2>3. Redirect Prevention &amp; UI Consistency</h2>
 <p>Verified in installed Brave against a real local <code>ThreadingHTTPServer</code>: with the extension disabled, <code>/ad-redirect</code> and <code>/phish-portal</code> received 1 HTTP request each; with MV3 <code>declarativeNetRequest</code> enabled, both destinations received <strong>0 HTTP requests</strong> (prevented before network connection). All warning popups use the shared <code>CyberShieldNotification</code> component (<code>380×360</code>, top-right, Shadow DOM isolated).</p>
 {f'<img class="shot" src="{shot_wa}" alt="WhatsApp 380x360 warning"><img class="shot" src="{shot_pdf}" alt="PDF attachment deduplication">' if shot_wa else ''}

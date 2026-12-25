@@ -1,5 +1,11 @@
 {
-  "evaluatedAt": "2026-12-25T07:14:08.204Z",
+  "evaluatedAt": "2026-12-25T07:38:03.735Z",
+  "datasetProvenance": {
+    "realWorldSamples": 0,
+    "syntheticTemplateSamples": 1000,
+    "duplicateCount": 0,
+    "trainingOverlapNote": "Generated from 10 scam + 10 benign templates across 5 languages; zero overlap with model.js weights training data, but synthetic template-based evaluation rather than wild real-world corpus."
+  },
   "modelArchitecture": "Hybrid: Linear Unigram+Bigram Logistic Regression (model.js v1) + Contextual Rule Engine (detect.js) + URL/Domain Analyzer (context.js)",
   "modelFileBytes": 9659,
   "weightCount": 254,
@@ -19,9 +25,9 @@
   "falsePositiveRate": 0,
   "falseNegativeRate": 0.034,
   "latencyMs": {
-    "p50": 0.0563,
-    "p95": 0.194,
-    "p99": 0.7877
+    "p50": 0.0517,
+    "p95": 0.1514,
+    "p99": 0.6329
   },
   "byLanguage": {
     "en": {
