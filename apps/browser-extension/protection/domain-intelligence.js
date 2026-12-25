@@ -33,10 +33,16 @@ export function lookupDomainReputation(rawHost, store) {
       return { host, matched: true, kind: 'malicious_ad_popup', category: 'Malicious advertising network', source: 'EasyList / HaGeZi Popup Ads', matchedDomain: c }
     }
   }
-  const label = host.split('.')[0] || host
+  const parts = host.split('.')
   for (const eco of store.getEcosystems()) {
+    if (eco.revoked) continue
     const aliases = eco.aliases || []
-    if (aliases.some(a => host.includes(a) || label === a)) {
+    const hit = aliases.some(a => {
+      const esc = a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const re = new RegExp(`(?:^|-)${esc}(?:\\d*(?:-|$))`)
+      return parts.some(part => part === a || re.test(part))
+    })
+    if (hit) {
       return {
         host,
         matched: true,

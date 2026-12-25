@@ -142,7 +142,7 @@ def main():
             assert 'Suspicious document' in texts[0] or 'High-risk document' in texts[0], texts[0]
             assert 'No scam indicators found' in texts[1], texts[1]
             assert 'Sensitive document' in texts[2], texts[2]
-            assert 'Content unavailable' in texts[3], texts[3]
+            assert 'Not scanned' in texts[3], texts[3]
 
             # T03/T05: Scroll & refresh do not duplicate controls
             wa.evaluate("() => { document.querySelector('#scroller').scrollTop = 200 }")

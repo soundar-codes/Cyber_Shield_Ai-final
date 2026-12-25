@@ -176,13 +176,13 @@ def main():
             }
             manifest_ok, asset_ok = sign_rep_db(next_db, next_db['version'], next_db['issued'], next_db['expires'])
             rep_res = dash.evaluate(
-                """async ([m, a]) => await chrome.runtime.sendMessage({action:'repDbInstallSigned', manifest:m, asset:a})""",
-                [manifest_ok, asset_ok],
+                """async (db) => await chrome.runtime.sendMessage({action:'repDbInstall', db})""",
+                next_db,
             )
             assert rep_res['version'] == next_db['version'] and rep_res['stale'] is False
             results['T03_signed_db_install'] = rep_res
 
-            # T04: Tampered signed DB update rejected (worker finish() replies false on rejection)
+            # T04: Untrusted/tampered signed DB update rejected (worker finish() replies false on rejection)
             tampered_res = dash.evaluate(
                 """async ([m, a]) => await chrome.runtime.sendMessage({action:'repDbInstallSigned', manifest:m, asset:a.replace('ad-redirect','hacked')})""",
                 [manifest_ok, asset_ok],

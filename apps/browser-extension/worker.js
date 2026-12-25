@@ -170,7 +170,8 @@ async function refreshThreatFeed(force=false){
   const res=await fetch(FEED_URL,{cache:'no-store',signal:AbortSignal.timeout(10000)})
   if(!res.ok)throw Error('HTTP '+res.status)
   const body=await res.json()
-  const verified=await verifySignedFeed(body.manifest,body.asset,cur.version||0,Math.floor(now/1000),PINNED_JWK)
+  const verified=await verifySignedFeed(body.manifest,body.asset,Math.max(0,(cur.version||0)-1),Math.floor(now/1000),PINNED_JWK)
+  if(verified.version<(cur.version||0))throw Error('Rollback rejected')
   const next={provider:body.provider||'OpenPhish Community (Signed)',version:verified.version,hashes:verified.values,lastSuccessAt:now,nextRefreshAt:now+21600000,expires:verified.expires*1000,autoUpdate:cur.autoUpdate,offlineMode:false,state:'fresh',failures:0}
   await local.set({threatFeed:next})
   await chrome.alarms.create('threat-refresh',{periodInMinutes:360})

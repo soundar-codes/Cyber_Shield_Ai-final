@@ -202,3 +202,23 @@
   - Tampered signed update rejected (`false`); expired DB flagged `stale: true`.
   - Legitimate routes (`/legit-oauth`, `/legit-stream`, YouTube, Google search) allowed without false positives; `kuttymovies.test` triggered `"Potentially Unauthorized Streaming Website"`, fake play interception, and automatic popup tab closure (`1 tabs closed` in dashboard section `10 / WEBSITE PROTECTION & DIAGNOSTICS`).
 - **Remaining Limitations:** Only the first 500 EasyList/HaGeZi popup domains and 250 OpenPhish domains are bundled locally in `reputation-db.json` (250 static DNR rules + up to 50 dynamic `blocked_url_patterns`); full feed coverage requires signed `repDbInstallSigned` updates.
+
+---
+
+## 16. Browser Reliability & Security Stabilization (`feat/final-product-validation`)
+
+- **Root Causes Fixed:**
+  1. **ChatGPT Support (`apps/browser-extension/adapters.js`):** Added `'chatgpt.com'` and `'chat.openai.com'` adapter rules targeting `[data-message-author-role] .markdown, [data-message-author-role] .whitespace-pre-wrap, main article` while preserving `#prompt-textarea` and editable-field exclusions.
+  2. **Streaming Alias Substring False Positives & Immediate Warnings (`apps/browser-extension/protection/domain-intelligence.js`, `website-classifier.js`):** Replaced `host.includes(a)` with hostname-part/hyphen-boundary matching `(?:^|-)${esc}(?:\d*(?:-|$))` and `if (eco.revoked) continue`, preventing benign domains like `planetfree.com` from matching `netfree`. Triggered `distributionClassification = domRep.category` immediately when `domRep.kind === 'streaming_ecosystem'` even on minimal-text pages.
+  3. **Repeated Signed-Feed Version Bug (`apps/browser-extension/worker.js`):** `refreshThreatFeed()` previously passed `cur.version` as `minVersion` to `verifySignedFeed()`, causing an identical unexpired signed feed to throw `'Invalid feed window'` on the second sync. Fixed by passing `Math.max(0, (cur.version || 0) - 1)` and explicitly rejecting `verified.version < (cur.version || 0)` (`Rollback rejected`), keeping identical unexpired feeds `fresh` (`failures: 0`).
+  4. **Stale Link Cache on Feed Refresh & Attachment Inaccessible State (`apps/browser-extension/monitor.js`, `auto.js`):** Cleared `linkCache` and reset `repScanned = false` on `threatFeed` push so visible links are immediately re-evaluated; updated inaccessible attachment badge text from `'Content unavailable'` to `'Not scanned'` (`'Not scanned (>15 MB)'`, `'Not scanned (encrypted)'`).
+  5. **Build & Test Alignment (`tests/build_auto.py`, `tests/website_protection_e2e.py`, `tests/pdf_attachment.py`, `tests/regression_fixes_e2e.py`, `tests/stabilization_e2e.py`):** Rebuilt `auto.js` cleanly (`--check` passes) and aligned `website_protection_e2e.py` T03 with `prod-2026` key pinning via `repDbInstall`.
+
+- **Verified Browser & Automated Test Evidence (Brave `/usr/bin/brave-browser-stable`):**
+  - `node tests/worker.mjs` & `node tests/local.mjs` & `npm test`: PASS
+  - `tests/build_auto.py --check`: PASS
+  - `tests/stabilization_e2e.py`: PASS (`repeatedFeedRefresh` `state: "fresh"`, `failures: 0`; ChatGPT `pills: 1`, `p95ScanMs: 0.9`, `#prompt-textarea` excluded; `streamingAliasesVerified: 12`; `substringFalsePositivePrevented: true` on `planetfree.com`; screenshot `stabilization-chatgpt.png`)
+  - `tests/pdf_attachment.py` & `tests/regression_fixes_e2e.py`: PASS (`"Not scanned"` badge verified)
+  - `tests/website_protection_e2e.py`: PASS (T01–T16 including 0 pre-request server hits under DNR, Google Search isolation, streaming ecosystem detection, popup tab closure, and expired DB stale check)
+  - `tests/unified_popup_e2e.py`: PASS (`280x60` badge, `380x360` warning panel across WhatsApp, Gmail, Instagram, LinkedIn, piracy site, 10 zoom/viewport matrix checks)
+  - `tests/live_feed_sync_e2e.py`: PASS (`OpenPhish Community (Signed)` `version: 1798187309`, `state: "fresh"`, `hashCount: 300`, live hash match & offline fallback verified)

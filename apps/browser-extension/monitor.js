@@ -1191,9 +1191,9 @@ async function analyzeAttachmentBytes(bytes,filename,statusEl,reopenBtn,pillEl){
  statusEl.textContent='Scanning'
  statusEl.style.color='#22D3EE'
  try{
-  if(bytes.byteLength>15*1024*1024){statusEl.textContent='Content unavailable';statusEl.style.color='#94A3B8';return}
+  if(bytes.byteLength>15*1024*1024){statusEl.textContent='Not scanned (>15 MB)';statusEl.style.color='#94A3B8';return}
   const pdf=await extractPdfContent(bytes)
-  if(pdf.encrypted){statusEl.textContent='Content unavailable';statusEl.style.color='#94A3B8';return}
+  if(pdf.encrypted){statusEl.textContent='Not scanned (encrypted)';statusEl.style.color='#94A3B8';return}
   if(pdf.corrupted){statusEl.textContent='Scan incomplete';statusEl.style.color='#F59E0B';return}
   const res=analyzeDocumentContext(pdf.text,{filename,links:pdf.links,threatHashes})
   const pageFindings=(pdf.pages||[]).map(pg=>{
@@ -1254,7 +1254,7 @@ function scanAttachments(){
   bar.style.cssText='display:inline-flex;align-items:center;gap:5px;margin-left:6px;padding:2px 7px;border-radius:999px;background:#080F1C;border:1px solid rgba(34,211,238,.4);font:600 10.5px/1.2 system-ui,sans-serif;color:#CBD5E1;vertical-align:middle;white-space:nowrap'
   const dot=document.createElement('span')
   dot.style.cssText='width:6px;height:6px;border-radius:50%;background:#22D3EE;flex:0 0 auto'
-  const stEl=document.createElement('span');stEl.textContent='Content unavailable'
+  const stEl=document.createElement('span');stEl.textContent='Not scanned'
   const act=document.createElement('button');act.type='button';act.textContent='Scan PDF'
   act.title='Select local PDF to scan on-device'
   act.style.cssText='all:unset;cursor:pointer;padding:1px 5px;border-radius:999px;background:rgba(45,212,191,.16);color:#2DD4BF;font-weight:700;font-size:10px'
@@ -1315,6 +1315,9 @@ function message(m,s,reply){
  if(m?.threatFeed){
   threatHashes=Array.isArray(m.threatFeed.hashes)?new Set(m.threatFeed.hashes):null
   threatState=m.threatFeed.provider&&m.threatFeed.version?(m.threatFeed.provider+' · v'+m.threatFeed.version):'Offline · Local rules'
+  linkCache.clear()
+  repScanned=false
+  if(!special&&document.body){scanSearchResults();recoverAndFlush()}
   return
  }
  if(m?.reputationDb&&repStore){

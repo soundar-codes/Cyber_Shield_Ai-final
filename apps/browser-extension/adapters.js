@@ -15,7 +15,9 @@ export function scanDocument(action,session,visit,onMutation){
  ['outlook.live.com',['Outlook','[role="document"] p']],
  ['outlook.office.com',['Outlook','[role="document"] p']],
  ['x.com',['X','[data-testid="tweetText"] span']],
- ['www.reddit.com',['Reddit','shreddit-post [slot="text-body"] p']]
+ ['www.reddit.com',['Reddit','shreddit-post [slot="text-body"] p']],
+ ['chatgpt.com',['ChatGPT','[data-message-author-role] .markdown, [data-message-author-role] .whitespace-pre-wrap, main article']],
+ ['chat.openai.com',['ChatGPT','[data-message-author-role] .markdown, [data-message-author-role] .whitespace-pre-wrap, main article']]
  ])
  const [site,selector]=rules.get(location.hostname)??['Generic article',auto?'article p,main p,section p,[role=article] p,[role=listitem],.message,.msg,[data-message],.comment,.post-content,body > p,body > div':'article p']
  const old=globalThis[key]

@@ -123,7 +123,7 @@ def main():
             gm = ctx.new_page()
             gm.goto('https://mail.google.com/', wait_until='domcontentloaded')
             gm.wait_for_selector('[data-cs-att-badge]', state='attached', timeout=8000)
-            assert 'Content unavailable' in gm.locator('[data-cs-att-badge]').first.inner_text()
+            assert 'Not scanned' in gm.locator('[data-cs-att-badge]').first.inner_text()
             gm.locator('[data-cs-att-badge] input[type="file"]').set_input_files(str(TEST_PDF))
             gm.wait_for_selector('[data-cs-doc-alert]', state='attached', timeout=5000)
 

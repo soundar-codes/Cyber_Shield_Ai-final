@@ -107,9 +107,11 @@ export function assessWebsite({
   const downloadRisk = (hasFakeDownload || downloadButtonCount >= 3 || scarewareCue) ? 'high' : 'unknown'
 
   let distributionClassification = null
-  if (domRep.kind === 'streaming_ecosystem' && (streamingUiCue || hasFakePlay || hasFakeDownload || downloadButtonCount >= 2 || popupAttempts >= 1 || redirectAttempts >= 1)) {
+  if (domRep.kind === 'streaming_ecosystem') {
     distributionClassification = domRep.category
-    addEv('Streaming/distribution UI paired with deceptive ad/redirect or download indicators')
+    if (streamingUiCue || hasFakePlay || hasFakeDownload || downloadButtonCount >= 2 || popupAttempts >= 1 || redirectAttempts >= 1) {
+      addEv('Streaming/distribution UI paired with deceptive ad/redirect or download indicators')
+    }
   } else if (softwarePiracyCue && (hasFakeDownload || downloadButtonCount >= 2 || redirectAttempts >= 1)) {
     distributionClassification = 'Suspected unauthorized software distribution'
   } else if (streamingUiCue && (hasFakePlay || downloadButtonCount >= 3 || popupAttempts >= 2 || redirectAttempts >= 1)) {
