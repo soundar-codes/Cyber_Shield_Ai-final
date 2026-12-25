@@ -168,3 +168,12 @@
   - Displays the compact animated right-side **`HIGH-RISK DOCUMENT DETECTED`** panel (`[data-cs-doc-alert]`) with filename, page numbers, signals, sanitized excerpts, `View analysis`, `Close`, `Report`, `Feedback`, and reopen button.
 - **Actual `CyberShield-Test.pdf` Verification (`tests/pdf_attachment.py` in installed Brave):**
   - `pdfAttachmentAcceptance: "PASS"`, `popupStatus: "CyberShield-Test.pdf · SUSPICIOUS (99/100)"`, `dashboardStatus: "Analysis completed · SUSPICIOUS (99/100) (27.7 ms)"`, `outboundRequests: 0`; detected all 5 indicators (`OTP / credential request`, `Advance-fee recruitment fraud`, `Financial / payment pressure`, `Artificial urgency`, `Brand impersonation domain`) on Page 1 across Popup, Dashboard Web Worker, WhatsApp, and Gmail attachment cards.
+
+## 14. Universal Draggable Popups (`makeDraggable`)
+
+- **Shared Draggable Component (`apps/browser-extension/monitor.js`):**
+  - Implemented `makeDraggable(hostBox, handleEl, key, targetEl, opts)` using Pointer Events + `setPointerCapture`, `translate3d` GPU transforms during drag, `grab`/`grabbing` cursors, 6-dot SVG grip handles, and viewport-bound clamping (including `resize` re-clamping via `onDragResize`).
+  - Attached to all 6 floating popup types: top-right protection widget (`'badge'`), scam/suspicious warning panel (`'alert'`), link/download confirmation guard (`'guard'`), redirect blocked notice (`'redirect'`), website reputation warning (`'siteWarn'`), and document scan warning (`'docAlert'`).
+  - Positions are stored only in transient in-memory `dragPositions` `Map` (never in `localStorage`/`chrome.storage`), preserving positions across scrolling, tab switching, and popup reopening while resetting to defaults on full page refresh.
+- **Verification (`tests/draggable_popups.py` in installed Brave):**
+  - `draggablePopups: "PASS"`, `defaultBadge: {x: 974, y: 14}`, `draggedCenter: {x: 500, y: 342}`, `resetAfterRefresh: {x: 974, y: 14}`, verified scroll/tab/reopen retention.

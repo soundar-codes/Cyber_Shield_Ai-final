@@ -36,6 +36,104 @@ function icon(kind){
  s.append(p1,p2)
  return s
 }
+const dragPositions=new Map()
+const activeDraggables=new Set()
+function dragGripIcon(){
+ const g=document.createElementNS(svgNS,'svg')
+ g.setAttribute('viewBox','0 0 12 16');g.setAttribute('width','10');g.setAttribute('height','14')
+ g.setAttribute('fill','currentColor');g.setAttribute('aria-hidden','true')
+ g.style.cssText='opacity:.55;flex-shrink:0;margin-right:2px'
+ for(const cy of [3,8,13])for(const cx of [3,9]){
+  const c=document.createElementNS(svgNS,'circle')
+  c.setAttribute('cx',String(cx));c.setAttribute('cy',String(cy));c.setAttribute('r','1.25')
+  g.append(c)
+ }
+ return g
+}
+function clampPos(x,y,el){
+ const r=el.getBoundingClientRect()
+ const w=r.width||260,h=r.height||80
+ return {
+  x:Math.max(8,Math.min(Math.max(8,innerWidth-w-8),x)),
+  y:Math.max(8,Math.min(Math.max(8,innerHeight-h-8),y))
+ }
+}
+function applyTargetPos(el,pos){
+ el.style.setProperty('position','fixed','important')
+ el.style.setProperty('left',Math.round(pos.x)+'px','important')
+ el.style.setProperty('top',Math.round(pos.y)+'px','important')
+ el.style.setProperty('right','auto','important')
+ el.style.setProperty('bottom','auto','important')
+ el.style.setProperty('margin','0','important')
+}
+function makeDraggable(hostBox,handleEl,key,targetEl=hostBox,opts={}){
+ if(!hostBox||!handleEl||!targetEl)return
+ handleEl.style.cursor='grab'
+ handleEl.style.userSelect='none'
+ handleEl.style.touchAction='none'
+ handleEl.prepend(dragGripIcon())
+ const applySaved=()=>{
+  if(!dragPositions.has(key))return
+  const clamped=clampPos(dragPositions.get(key).x,dragPositions.get(key).y,targetEl)
+  dragPositions.set(key,clamped)
+  applyTargetPos(targetEl,clamped)
+ }
+ if(dragPositions.has(key))requestAnimationFrame(applySaved)
+ const entry={hostBox,targetEl,key,applySaved}
+ activeDraggables.add(entry)
+ let dragging=false,moved=false,pid=null,sx=0,sy=0,ox=0,oy=0,prevShadow='',suppressClick=false
+ if(opts.isSummary){
+  handleEl.addEventListener('click',e=>{
+   if(suppressClick){suppressClick=false;e.preventDefault();e.stopPropagation()}
+  },true)
+ }
+ handleEl.addEventListener('pointerdown',e=>{
+  if(e.button!==0)return
+  if(e.target?.closest?.('button,a,input,select,textarea,.cls,.x,[data-no-drag]'))return
+  dragging=true;moved=false;pid=e.pointerId;sx=e.clientX;sy=e.clientY
+  const r=targetEl.getBoundingClientRect()
+  ox=r.left;oy=r.top
+  prevShadow=targetEl.style.boxShadow
+  handleEl.style.cursor='grabbing'
+  try{handleEl.setPointerCapture(pid)}catch{}
+ })
+ handleEl.addEventListener('pointermove',e=>{
+  if(!dragging||e.pointerId!==pid)return
+  const dx=e.clientX-sx,dy=e.clientY-sy
+  if(!moved&&Math.hypot(dx,dy)<4)return
+  if(!moved){
+   moved=true
+   applyTargetPos(targetEl,{x:ox,y:oy})
+   targetEl.style.willChange='transform'
+   targetEl.style.boxShadow='0 26px 64px rgba(0,0,0,.72),0 0 22px rgba(34,211,238,.22)'
+  }
+  const c=clampPos(ox+dx,oy+dy,targetEl)
+  targetEl.style.transform=`translate3d(${Math.round(c.x-ox)}px,${Math.round(c.y-oy)}px,0)`
+ })
+ const finish=e=>{
+  if(!dragging||e.pointerId!==pid)return
+  dragging=false
+  handleEl.style.cursor='grab'
+  try{handleEl.releasePointerCapture(pid)}catch{}
+  if(moved){
+   const c=clampPos(ox+(e.clientX-sx),oy+(e.clientY-sy),targetEl)
+   targetEl.style.transform=''
+   targetEl.style.willChange=''
+   targetEl.style.boxShadow=prevShadow
+   applyTargetPos(targetEl,c)
+   dragPositions.set(key,c)
+   if(opts.isSummary)suppressClick=true
+  }
+ }
+ handleEl.addEventListener('pointerup',finish)
+ handleEl.addEventListener('pointercancel',finish)
+}
+const onDragResize=()=>{
+ for(const entry of [...activeDraggables]){
+  if(!entry.hostBox.isConnected){activeDraggables.delete(entry);continue}
+  entry.applySaved()
+ }
+}
 let closed=false,timer=null,flushTimer=null,flushScheduled=false,ready=false,reconnecting=false,gmailRetry=0,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false,threatHashes=null,threatState='Offline · Local rules',pageThreat=null,leaseOkUntil=0,flushing=false,lastActiveCount=0,lastScanMs=0,lastScanAt=0,runtimeErrors=0
 let redirectsBlocked=0,popupsBlocked=0,downloadsIntercepted=0,unsafeSiteDismissed=false,repScanned=false,strictMode=false,siteWarnBox=null,redirToastBox=null,redirToastTimer=null
 let trustedExceptions=new Set()
@@ -167,6 +265,7 @@ function ensureBadge(){
  badgeCard=det
  root.append(st,det)
  document.documentElement.append(badge)
+ makeDraggable(badge,sum,'badge',badge,{isSummary:true})
 }
 
 function updateBadge(){
@@ -517,6 +616,7 @@ function show(el,a,big,rawText='',opts={}){
   panel.append(hdr,trow,rWrap,reason,prevBox,beh,tip,det,help,act)
   root.append(panel)
   document.documentElement.append(box)
+  makeDraggable(box,hdr,'alert',panel)
  }else{
   const inds=Array.isArray(a.indicators)?a.indicators:[]
   panel.className='inline'
@@ -746,6 +846,7 @@ function showLinkGuard(info){
  root.append(st,back)
  document.documentElement.append(box)
  guardBox=box
+ makeDraggable(box,top,'guard',card)
 }
 
 function recordSecurityEvent(ev){
@@ -789,6 +890,7 @@ function showRedirectNotice(ev,persistent=false){
  root.append(st,c)
  document.documentElement.append(box)
  redirToastBox=box
+ makeDraggable(box,h,'redirect',box)
  if(!persistent){
   redirToastTimer=setTimeout(()=>{if(redirToastBox===box){box.remove();redirToastBox=null}},5000)
  }
@@ -840,6 +942,7 @@ function showSiteWarning(){
  root.append(st,c)
  document.documentElement.append(box)
  siteWarnBox=box
+ makeDraggable(box,top,'siteWarn',box)
 }
 
 function scanPageReputation(){
@@ -1211,6 +1314,7 @@ function showDocWarning(res){
  root.append(st,c)
  document.documentElement.append(box)
  docAlertBox=box
+ makeDraggable(box,top,'docAlert',box)
 }
 
 async function analyzeAttachmentBytes(bytes,filename,statusEl,reopenBtn){
@@ -1284,7 +1388,8 @@ const onLinkAux=e=>{if(e.button===1)handleLinkEvent(e,true)}
 const onLinkKey=e=>{if(e.key==='Enter'||e.key===' ')handleLinkEvent(e,false)}
 
 function stop(){
- closed=true;clearTimeout(timer);clearTimeout(flushTimer);clearTimeout(redirToastTimer);hideHoverCard(true);scanDocument('stop',session,visit);clear();closeGuard();if(siteWarnBox){siteWarnBox.remove();siteWarnBox=null};if(redirToastBox){redirToastBox.remove();redirToastBox=null};if(docAlertBox){docAlertBox.remove();docAlertBox=null};classified.clear();confirmedNavigations.clear();convAutoPopups.clear();linkCache.clear()
+ closed=true;clearTimeout(timer);clearTimeout(flushTimer);clearTimeout(redirToastTimer);hideHoverCard(true);scanDocument('stop',session,visit);clear();closeGuard();if(siteWarnBox){siteWarnBox.remove();siteWarnBox=null};if(redirToastBox){redirToastBox.remove();redirToastBox=null};if(docAlertBox){docAlertBox.remove();docAlertBox=null};classified.clear();confirmedNavigations.clear();convAutoPopups.clear();linkCache.clear();dragPositions.clear();activeDraggables.clear()
+ removeEventListener('resize',onDragResize)
  if(badge){badge.remove();badge=badgeCard=badgeDot=badgeTitle=badgeMeta=badgeScanned=badgeActive=badgeScam=badgeSusp=badgeLink=badgeRep=badgeRedir=badgePopup=badgeDl=badgeLast=badgeList=badgeHost=badgeMode=badgeIcon=null}
  removeEventListener('keydown',escape,true)
  document.removeEventListener('click',onLinkClick,true)
@@ -1432,6 +1537,7 @@ api.onMessage.addListener(message)
 addEventListener('pagehide',onPageHide)
 addEventListener('pageshow',onPageShow)
 addEventListener('focus',onFocus)
+addEventListener('resize',onDragResize)
 addEventListener('hashchange',recoverAndFlush)
 addEventListener('popstate',recoverAndFlush)
 document.addEventListener('visibilitychange',onVisible)
