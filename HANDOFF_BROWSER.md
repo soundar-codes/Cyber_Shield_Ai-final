@@ -177,3 +177,12 @@
   - Positions are stored only in transient in-memory `dragPositions` `Map` (never in `localStorage`/`chrome.storage`), preserving positions across scrolling, tab switching, and popup reopening while resetting to defaults on full page refresh.
 - **Verification (`tests/draggable_popups.py` in installed Brave):**
   - `draggablePopups: "PASS"`, `defaultBadge: {x: 974, y: 14}`, `draggedCenter: {x: 500, y: 342}`, `resetAfterRefresh: {x: 974, y: 14}`, verified scroll/tab/reopen retention.
+
+## 15. Privacy Sensitivity vs. Scam Risk Document Intelligence
+
+- **Separation of Privacy Sensitivity & Scam Risk (`apps/browser-extension/detect.js`, `docscan.js`):**
+  - Added `classifyDocumentPrivacy()` detecting `Aadhaar identity pattern`, `PAN card pattern`, `Government ID pattern`, `Bank statement / account record`, and `Academic / official certificate` (`privacySensitivity: 'sensitive_personal_document' | 'none'`).
+  - `analyzeDocumentContext()` and `inspectFileBuffer()` now evaluate `privacySensitivity` independently from `scamRisk` (`SAFE` | `SUSPICIOUS` | `UNCERTAIN`), include `scanCompleteness` (`complete` | `partial` | `unable_to_inspect` | `scan_incomplete`), page-level evidence, sanitized excerpts (`redactSensitive()`), `scamCategory`, and `recommendedActions`.
+  - Genuine identity documents (Aadhaar, PAN, bank statements, certificates) are classified `scamRisk: 'SAFE'` with privacy-protection guidance rather than falsely flagged as fraudulent.
+- **Verification (`tests/doc_intelligence.py`):**
+  - `docIntelligenceTests: "PASS"` across synthetic Aadhaar (`SAFE` / `sensitive_personal_document`), Bank Statement + PAN (`SAFE` / `sensitive_personal_document`), Degree Certificate (`SAFE` / `sensitive_personal_document`), and Fraudulent KYC PDF (`SUSPICIOUS` / `sensitive_personal_document`), with zero raw Aadhaar/PAN/account numbers exposed in excerpts.

@@ -987,9 +987,43 @@ function review(raw, data=model, opts={}) {
 
 const awarenessRe=/\b(?:cybersecurity awareness|security training|how to spot (?:phishing|scams)|phishing awareness|educational guide|example of a scam|never share your otp|protect yourself from fraud|fraud prevention guide)\b/i
 
+function classifyDocumentPrivacy(rawText,filename=''){
+ const t=`${filename}\n${String(rawText||'')}`.slice(0,12000)
+ const signals=[]
+ const add=s=>{if(!signals.includes(s))signals.push(s)}
+ let cat=null
+ if(/\b(?:aadhaar|uidai|unique identification authority)\b/i.test(t)||/\b\d{4}[\s-]\d{4}[\s-]\d{4}\b/.test(t)){add('Aadhaar identity pattern');cat=cat||'identity_document'}
+ if(/\b(?:permanent account number|income tax department|pan card)\b/i.test(t)||/\b[A-Z]{5}\d{4}[A-Z]\b/.test(t)){add('PAN card pattern');cat=cat||'identity_document'}
+ if(/\b(?:passport no|epic no|election commission|driving licen[cs]e|voter id)\b/i.test(t)){add('Government ID pattern');cat=cat||'identity_document'}
+ if(/\b(?:account statement|bank statement|ifsc|opening balance|closing balance|savings account|a\/c no|transaction history)\b/i.test(t)){add('Bank statement / account record');cat=cat||'financial_statement'}
+ if(/\b(?:certificate of|degree of|provisional certificate|marksheet|transcript|university|registrar|cgpa)\b/i.test(t)){add('Academic / official certificate');cat=cat||'academic_certificate'}
+ return {
+  privacySensitivity:signals.length?'sensitive_personal_document':'none',
+  privacyCategory:cat,
+  privacySignals:signals
+ }
+}
+
+function docRecommendedActions(scamRisk,privacySensitivity,educationalContext){
+ const acts=[]
+ if(scamRisk==='SUSPICIOUS'){
+  acts.push('Do not share OTPs, PINs, passwords, or identity documents based on this file.')
+  acts.push('Do not pay registration or processing fees or open unverified links inside the document.')
+  acts.push('Verify the sender or institution through an independent official channel.')
+ }
+ if(privacySensitivity==='sensitive_personal_document'){
+  acts.push('Sensitive personal document detected locally. Keep this file private and avoid uploading it to unverified sites.')
+ }
+ if(!acts.length){
+  acts.push(educationalContext?'Educational or awareness document; no scam demands detected.':'No scam indicators detected locally; verify unfamiliar senders independently.')
+ }
+ return acts
+}
+
 function analyzeDocumentContext(rawText,{filename='',links=[],threatHashes=null}={}){
  const text=String(rawText||'').trim()
- if(!text)return {status:'UNCERTAIN',family:'unverified',reason:'No readable text extracted from document.',indicators:[],riskScore:0,segmentsChecked:0,educationalContext:false}
+ const privacy=classifyDocumentPrivacy(text,filename)
+ if(!text)return {status:'UNCERTAIN',scamRisk:'UNCERTAIN',scamCategory:'unverified',family:'unverified',reason:'No readable text extracted from document.',indicators:[],riskScore:0,...privacy,recommendedActions:docRecommendedActions('UNCERTAIN',privacy.privacySensitivity,false),segmentsChecked:0,educationalContext:false}
  const educationalContext=awarenessRe.test(text.slice(0,2500))
  const allLinks=[...new Set([...extractUrls(text),...(Array.isArray(links)?links:[])])]
  const linkRisky=allLinks.some(u=>{const v=inspectUrl(u,threatHashes);return v.risk==='high'||v.risk==='suspicious'})
@@ -1017,12 +1051,15 @@ function analyzeDocumentContext(rawText,{filename='',links=[],threatHashes=null}
  }
  // If educational/awareness document has no malicious/suspicious links and no active demand, treat as safe educational content.
  if(educationalContext&&!linkRisky&&(!best||best.riskScore<85)){
-  return {status:'SAFE',family:'notice',reason:'Cybersecurity awareness or educational material detected; no active malicious links or credential harvesting demands found.',indicators:[],riskScore:0,segmentsChecked:chunks.length,educationalContext:true,excerpt:''}
+  return {status:'SAFE',scamRisk:'SAFE',scamCategory:'educational',family:'notice',reason:'Cybersecurity awareness or educational material detected; no active malicious links or credential harvesting demands found.',indicators:[],riskScore:0,...privacy,recommendedActions:docRecommendedActions('SAFE',privacy.privacySensitivity,true),segmentsChecked:chunks.length,educationalContext:true,excerpt:''}
  }
  if(best){
-  return {...best,indicators:[...indicators],segmentsChecked:chunks.length,educationalContext,excerpt}
+  return {...best,scamRisk:best.status,scamCategory:best.family,indicators:[...indicators],...privacy,recommendedActions:docRecommendedActions(best.status,privacy.privacySensitivity,educationalContext),segmentsChecked:chunks.length,educationalContext,excerpt}
  }
- return {status:'SAFE',family:'notice',reason:'No scam indicators detected in the extracted document text.',indicators:[...indicators],riskScore:0,segmentsChecked:chunks.length,educationalContext,excerpt:''}
+ const safeReason=privacy.privacySensitivity==='sensitive_personal_document'
+  ?'Sensitive personal or identity document detected; no scam or phishing indicators found.'
+  :'No scam indicators detected in the extracted document text.'
+ return {status:'SAFE',scamRisk:'SAFE',scamCategory:privacy.privacyCategory||'benign',family:'notice',reason:safeReason,indicators:[...indicators],riskScore:0,...privacy,recommendedActions:docRecommendedActions('SAFE',privacy.privacySensitivity,educationalContext),segmentsChecked:chunks.length,educationalContext,excerpt:''}
 }
 
 // Isolated main-frame function. No observers survive the session timeout.

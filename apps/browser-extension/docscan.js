@@ -475,7 +475,13 @@ export async function inspectFileBuffer({ buffer, filename = '', mime = '', thre
   const pageFindings = []
   for (const pg of pages) {
     const pa = analyzeDocumentContext(pg.text, { filename, links, threatHashes })
-    pageFindings.push({ page: pg.page, status: pa.status, indicators: pa.indicators || [], excerpt: redactSensitive(pa.excerpt || pg.text.slice(0, 160)) })
+    pageFindings.push({
+      page: pg.page,
+      status: pa.status,
+      privacySensitivity: pa.privacySensitivity,
+      indicators: pa.indicators || [],
+      excerpt: redactSensitive(pa.excerpt || pg.text.slice(0, 160))
+    })
   }
   const indicators = [...(analysis.indicators || [])]
   if (macroPresent) indicators.push('Macro-enabled Office document (vbaProject.bin present, not executed)')
@@ -485,9 +491,17 @@ export async function inspectFileBuffer({ buffer, filename = '', mime = '', thre
   }
   const qrRisky = qrPayloads.some(q => q.risk === 'high' || q.risk === 'suspicious')
   const finalStatus = (hashMatched || analysis.status === 'SUSPICIOUS' || qrRisky) ? 'SUSPICIOUS' : analysis.status
+  const contentScanned = Boolean(extractedText.length > 0 || !isImgOrEmpty(ext, qrPayloads))
   return {
     stage: 'analysis_completed',
+    scanCompleteness: contentScanned ? 'complete' : 'partial',
     status: finalStatus,
+    scamRisk: finalStatus,
+    scamCategory: hashMatched ? 'download' : (qrRisky && analysis.status !== 'SUSPICIOUS' ? 'link' : analysis.scamCategory),
+    privacySensitivity: analysis.privacySensitivity || 'none',
+    privacyCategory: analysis.privacyCategory || null,
+    privacySignals: analysis.privacySignals || [],
+    recommendedActions: analysis.recommendedActions || [],
     family: hashMatched ? 'download' : (qrRisky && analysis.status !== 'SUSPICIOUS' ? 'link' : analysis.family),
     reason: hashMatched ? 'SHA-256 hash matches known malicious file.' : (qrRisky && analysis.status !== 'SUSPICIOUS' ? qrPayloads[0].reasons[0] : analysis.reason),
     indicators,
@@ -496,7 +510,7 @@ export async function inspectFileBuffer({ buffer, filename = '', mime = '', thre
     educationalContext: Boolean(analysis.educationalContext),
     filename, ext, sha256, sizeBytes: bytes.byteLength,
     metadataChecked: true,
-    contentScanned: Boolean(extractedText.length > 0 || !isImgOrEmpty(ext, qrPayloads)),
+    contentScanned,
     reputationChecked: Boolean(fileHashes),
     hashMatched,
     macroPresent,
