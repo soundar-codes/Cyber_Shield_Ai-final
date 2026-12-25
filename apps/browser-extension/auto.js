@@ -1190,8 +1190,21 @@ function margin(text, data=model) {
   return value
 }
 
+const CATEGORY_MAP = {
+  credentials: 'Credential phishing',
+  payment: 'Financial scam',
+  recruitment: 'Financial scam',
+  investment: 'Financial scam',
+  reward: 'Financial scam',
+  impersonation: 'Suspicious social engineering',
+  remote: 'Suspicious social engineering',
+  link: 'Malicious URL',
+  download: 'Malware-related threat',
+  promo: 'Promotional spam',
+  notice: 'Safe'
+}
 const uncertain = (reason='There is too little evidence. Verify the sender independently.') =>
-  ({status:'UNCERTAIN', family:'unverified', reason, indicators:[], riskScore:0})
+  ({status:'UNCERTAIN', family:'unverified', threatCategory:'Unknown or insufficient evidence', reason, indicators:[], riskScore:0})
 const highSignals=new Set(['OTP / credential request','Advance-fee recruitment fraud','Known phishing database match','Brand impersonation domain','Remote-access software request','Guaranteed-return investment claim'])
 function computeRiskScore(family,indicators){
   let score=45
@@ -1199,7 +1212,7 @@ function computeRiskScore(family,indicators){
   if(['credentials','payment','recruitment','remote','investment'].includes(family))score=Math.max(score,72)
   return Math.min(99,score)
 }
-const warn = (family,reason,indicators=[]) => ({status:'SUSPICIOUS',family,reason,indicators,riskScore:computeRiskScore(family,indicators)})
+const warn = (family,reason,indicators=[]) => ({status:'SUSPICIOUS',family,threatCategory:CATEGORY_MAP[family]||'Suspicious social engineering',reason,indicators,riskScore:computeRiskScore(family,indicators)})
 
 // Stage 1: Fast synchronous pre-check for high-confidence scam patterns (never isolated keywords).
 function instantKeywordCheck(raw){
@@ -1230,8 +1243,10 @@ function review(raw, data=model, opts={}) {
     if(indicators.includes('Suspicious recruitment / registration lure')||
        (indicators.includes('Work-from-home / daily earnings lure')&&indicators.includes('Shortened URL')))
       return w('recruitment','A work-from-home or daily earnings offer uses a shortened registration link. Verify the employer through its official careers portal.')
-    if (/\b(?:won|winner)\b.*\b(?:reward|prize)\b.*\bclaim\b/.test(text))
-      return w('reward','An unexpected prize includes a claim request. Check the offer independently.')
+    if (/\b(?:won|winner|selected|jackpot)\b.{0,45}\b(?:reward|prize|cash|award|£\d+|\$\d+|rs\.?\s*\d+)\b.{0,50}\b(?:claim|call|txt|text|reply)\b/.test(text))
+      return w('reward','An unexpected prize or jackpot includes an urgent claim request. Check the offer independently.')
+    if (/\b(?:shortlisted|selected|interview|offer\s*letter|hr\s*team|recruiter)\b.{0,70}\b(?:registration\s*fee|upi|aadhaar|pan\s*card|complete\s*your\s*kyc|bit\.ly|tinyurl\.com)\b/.test(text))
+      return w('recruitment','A job or interview message requests an upfront fee, UPI payment, identity documents, or a shortened verification link.')
     if(indicators.includes('Deceptive hyperlink text'))
       return w('link','The visible link text points to a different website than the actual destination.')
     const hasUrgentContext=/\b(?:verify|urgent\w*|suspend\w*|block\w*|lock\w*|kyc|login|password|otp|claim|refund|pay|fee|reward)\b/i.test(text)
@@ -1270,7 +1285,9 @@ function review(raw, data=model, opts={}) {
     if (score>1 && /\b(send|give|share|pay|wire|transfer|buy|forward|provide)\b/.test(text))
       return uncertain('The local model found request language. Check the purpose and recipient independently.')
     if (notice(text) || /^[a-z #:'’.-]+$/.test(text) && /^(?:your (?:payment|order|appointment) (?:is confirmed|has shipped|was processed)|never share your otp|do not share your otp)[.!]?$/.test(text))
-      return {status:'SAFE',family:'notice',reason:'This looks like a routine notice. The sender has not been verified.',indicators:[],riskScore:0}
+      return {status:'SAFE',family:'notice',threatCategory:'Safe',reason:'This looks like a routine notice. The sender has not been verified.',indicators:[],riskScore:0}
+    if (/\b(?:txt\s*stop|reply\s*stop|unsubscribe|opt\s*out|free\s*entry|msg\s*&\s*data\s*rates|std\s*rate|wkly|ringtone)\b/.test(text))
+      return {status:'UNCERTAIN',family:'promo',threatCategory:'Promotional spam',reason:'Promotional or marketing message indicators detected without credential or financial scam demands.',indicators:['Promotional messaging cue'],riskScore:25}
     return uncertain()
   } catch { return uncertain('Local analysis failed. No remote check was attempted.') }
 }

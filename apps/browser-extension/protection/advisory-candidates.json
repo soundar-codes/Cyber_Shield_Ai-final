@@ -1,19 +1,116 @@
 {
-  "generatedAt": "2026-12-25T07:58:10.916Z",
+  "generatedAt": "2026-12-25T08:11:18.915Z",
   "policy": "Automatic advisory discovery extracts candidate phrases for human review only; no candidate is auto-activated or used for automatic model retraining.",
   "sources": [
     {
-      "source": "CERT-In",
-      "url": "https://www.cert-in.org.in/",
+      "source": "CERT-In Vulnerability Notes",
+      "url": "https://www.cert-in.org.in/s2cMainServlet?pageid=PUBVLNOTES01",
       "httpStatus": 200,
-      "extractedCandidates": 0
+      "extractedCandidates": 8
     },
     {
-      "source": "RBI",
-      "url": "https://www.rbi.org.in/",
+      "source": "RBI Press Releases",
+      "url": "https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx",
+      "httpStatus": 200,
+      "extractedCandidates": 2
+    },
+    {
+      "source": "RBI Against Frauds",
+      "url": "https://www.rbi.org.in/commonman/English/Scripts/AgainstFrauds.aspx",
       "httpStatus": 200,
       "extractedCandidates": 0
     }
   ],
-  "candidates": []
+  "candidates": [
+    {
+      "source": "CERT-In Vulnerability Notes",
+      "sourceUrl": "https://www.cert-in.org.in/guidelinesgovtentities.jsp",
+      "excerpt": "&nbsp;Guidelines on Information &nbsp;Security Practices for &nbsp;Government Entities",
+      "discoveredAt": "2026-12-25",
+      "status": "pending_human_review",
+      "autoActivated": false,
+      "benignRegressionPassed": true
+    },
+    {
+      "source": "CERT-In Vulnerability Notes",
+      "sourceUrl": "https://www.cert-in.org.in/PDF/Blueprint_for_Defending_against_AI_Assisted_Exploitation.pdf",
+      "excerpt": "&nbsp; Blueprint for Reducing &nbsp; Exposure and Defending against &nbsp; AI-Assisted Vulnerabilities &nbsp; Exploitation in Digital &nbsp; Infrastructure",
+      "discoveredAt": "2026-12-25",
+      "status": "pending_human_review",
+      "autoActivated": false,
+      "benignRegressionPassed": true
+    },
+    {
+      "source": "CERT-In Vulnerability Notes",
+      "sourceUrl": "https://www.cert-in.org.in/PDF/Elemental_Cyber_Defense_Controls_for_MSME.pdf",
+      "excerpt": "&nbsp;15 Elemental Cyber &nbsp;Defense Controls for Micro, &nbsp;Small, and Medium Enterprises &nbsp;(MSMEs)",
+      "discoveredAt": "2026-12-25",
+      "status": "pending_human_review",
+      "autoActivated": false,
+      "benignRegressionPassed": true
+    },
+    {
+      "source": "CERT-In Vulnerability Notes",
+      "sourceUrl": "https://www.cert-in.org.in/PDF/Guidelines_for_Smart_City_Infrastructure.pdf",
+      "excerpt": "&nbsp;Cyber Security Guidelines for &nbsp;Smart City Infrastructure",
+      "discoveredAt": "2026-12-25",
+      "status": "pending_human_review",
+      "autoActivated": false,
+      "benignRegressionPassed": true
+    },
+    {
+      "source": "CERT-In Vulnerability Notes",
+      "sourceUrl": "https://www.cert-in.org.in/PDF/CyberSecurityFrameworkGuideline_for_space.pdf",
+      "excerpt": "&nbsp;Cyber Security Framework &nbsp;and Guidelines for Space &nbsp;including Satellite &nbsp;Communication",
+      "discoveredAt": "2026-12-25",
+      "status": "pending_human_review",
+      "autoActivated": false,
+      "benignRegressionPassed": true
+    },
+    {
+      "source": "CERT-In Vulnerability Notes",
+      "sourceUrl": "https://www.cert-in.org.in/PDF/AI_Security_Auditing_Guidelines.pdf",
+      "excerpt": "&nbsp;Artificial Intelligence(AI) &nbsp;Security Auditing Guidelines",
+      "discoveredAt": "2026-12-25",
+      "status": "pending_human_review",
+      "autoActivated": false,
+      "benignRegressionPassed": true
+    },
+    {
+      "source": "CERT-In Vulnerability Notes",
+      "sourceUrl": "https://www.cert-in.org.in/s2cMainServlet?pageid=PUBADCOM01",
+      "excerpt": "Advisory Committee",
+      "discoveredAt": "2026-12-25",
+      "status": "pending_human_review",
+      "autoActivated": false,
+      "benignRegressionPassed": true
+    },
+    {
+      "source": "CERT-In Vulnerability Notes",
+      "sourceUrl": "https://www.cert-in.org.in/RVDCP.jsp",
+      "excerpt": "Vulnerability Reporting",
+      "discoveredAt": "2026-12-25",
+      "status": "pending_human_review",
+      "autoActivated": false,
+      "benignRegressionPassed": true
+    },
+    {
+      "source": "RBI Press Releases",
+      "sourceUrl": "https://www.rbi.org.in/scripts/rbsc.aspx",
+      "excerpt": "Reserve Bank Staff College",
+      "discoveredAt": "2026-12-25",
+      "status": "pending_human_review",
+      "autoActivated": false,
+      "benignRegressionPassed": true
+    },
+    {
+      "source": "RBI Press Releases",
+      "sourceUrl": "https://rbidocs.rbi.org.in/rdocs/PressRelease/PDFs/PR173993A55DD0FC6E4032A0AF005CB2DB8A1F.PDF",
+      "excerpt": "th Meeting of Central Board of the Reserve Bank of India' style='padding: 8px;' src='../Images/pdf.gif' width='16' height='16' alt=\"PDF document\" border=0 align='absmiddle'>",
+      "discoveredAt": "2026-12-25",
+      "status": "pending_human_review",
+      "autoActivated": false,
+      "benignRegressionPassed": true
+    }
+  ]
 }

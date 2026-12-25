@@ -1,0 +1,39 @@
+{
+  "evaluatedAt": "2026-12-25T08:11:25Z",
+  "totalUniqueSamples": 5261,
+  "models": [
+    {
+      "model": "Word TF-IDF (1,2) + LogisticRegression",
+      "trainSamples": 4208,
+      "testSamples": 1053,
+      "accuracy": 0.9668,
+      "precision": 1.0,
+      "recall": 0.7518,
+      "macroF1": 0.9197,
+      "avgInferenceMsPerSample": 0.0005,
+      "vocabSize": 8000
+    },
+    {
+      "model": "Char TF-IDF (3,5) + LogisticRegression",
+      "trainSamples": 4208,
+      "testSamples": 1053,
+      "accuracy": 0.9782,
+      "precision": 1.0,
+      "recall": 0.8369,
+      "macroF1": 0.9494,
+      "avgInferenceMsPerSample": 0.0007,
+      "vocabSize": 12000
+    },
+    {
+      "model": "Word TF-IDF (1,2) + LinearSVC",
+      "trainSamples": 4208,
+      "testSamples": 1053,
+      "accuracy": 0.9896,
+      "precision": 0.9779,
+      "recall": 0.9433,
+      "macroF1": 0.9771,
+      "avgInferenceMsPerSample": 0.0004,
+      "vocabSize": 8000
+    }
+  ]
+}
