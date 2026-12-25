@@ -135,6 +135,16 @@ def main():
             # Verify none of the prevented click targets were contacted!
             assert not any('ads-popunder' in u or 'dl-mirror' in u or 'ad-redirect-chain' in u or 'track-ad-click' in u for u in contacted_ad_urls), f'Prevented URL was contacted: {contacted_ad_urls}'
 
+            # Strict mode + trusted exception check on stream-example.invalid
+            dash.evaluate("async()=>{await chrome.runtime.sendMessage({action:'setStrict',strictMode:true})}")
+            pg.wait_for_timeout(150)
+            pg.click('#ext-safe')
+            pg.wait_for_selector('[data-cs-guard]', state='attached', timeout=2500)
+            pg.keyboard.press('Escape')
+            pg.wait_for_timeout(100)
+            dash.evaluate("async()=>{await chrome.runtime.sendMessage({action:'addException',host:'example.org'});await chrome.runtime.sendMessage({action:'setStrict',strictMode:false})}")
+            pg.wait_for_timeout(150)
+
             # Scenarios 8, 9, 10, 11: Legitimate OAuth, Stripe, normal external link, embedded YouTube allowed!
             for leg_sel, expected_host in (('#oauth-link', 'accounts.google.com'), ('#pay-link', 'checkout.stripe.com'), ('#ext-safe', 'example.org')):
                 p_leg = ctx.new_page()

@@ -16,7 +16,7 @@ function host(url){
 }
 async function settings(){
  await ready
- const s=await local.get({enabled:false,excluded:[],until:0})
+ const s=await local.get({enabled:false,excluded:[],until:0,strictMode:false,trustedExceptions:[]})
  return {...s,granted:await complete()}
 }
 function enabled(s){return s.enabled&&s.granted&&s.until<=Date.now()}
@@ -145,6 +145,24 @@ async function manage(m){
   return next
  }
  return change(async()=>{
+  if(m.action==='setStrict'){
+   await local.set({strictMode:Boolean(m.strictMode)})
+   const ns=await settings()
+   for(const t of await chrome.tabs.query({}))if(host(t.url))chrome.tabs.sendMessage(t.id,{strictPolicy:{strictMode:ns.strictMode,trustedExceptions:ns.trustedExceptions}}).catch(()=>{})
+   return
+  }
+  if(['addException','removeException'].includes(m.action)){
+   const s=await settings()
+   const h=String(m.host||'').trim().toLowerCase()
+   if(!h||!/^[a-z0-9.-]+\.[a-z]{2,}$/.test(h))throw Error()
+   const set=new Set(s.trustedExceptions||[])
+   if(m.action==='addException')set.add(h);else set.delete(h)
+   if(set.size>128)throw Error()
+   const arr=[...set]
+   await local.set({trustedExceptions:arr})
+   for(const t of await chrome.tabs.query({}))if(host(t.url))chrome.tabs.sendMessage(t.id,{strictPolicy:{strictMode:s.strictMode,trustedExceptions:arr}}).catch(()=>{})
+   return
+  }
   if(m.action==='enable'){
    if(!await complete())throw Error()
    await local.set({enabled:true,until:0})
@@ -196,9 +214,11 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
  if(s.tab&&s.frameId===0&&host(s.url)){
   if(m==='lease')return finish(allowed(s.url).then(async ok=>{
    if(ok){
+    const cfg=await settings()
     tabRep.set(s.tab.id,{url:s.url,risk:tabRep.get(s.tab.id)?.risk||'unknown'})
     const feed=await threatStatus()
     if(feed?.version||feed?.hashes?.length)chrome.tabs.sendMessage(s.tab.id,{threatFeed:feed}).catch(()=>{})
+    chrome.tabs.sendMessage(s.tab.id,{strictPolicy:{strictMode:cfg.strictMode,trustedExceptions:cfg.trustedExceptions}}).catch(()=>{})
    }
    return ok
   }))

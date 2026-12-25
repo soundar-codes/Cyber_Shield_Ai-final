@@ -44,6 +44,24 @@ async function controls(action='state',host){
     box.append(b)
   }
   if(!box.childElementCount)box.textContent='No exclusions'
+  const strictEl=document.querySelector('#strict-mode')
+  if(strictEl){
+   strictEl.checked=Boolean(s.strictMode)
+   strictEl.onchange=()=>controls('setStrict',undefined)
+   strictEl.onchange=async()=>{await chrome.runtime.sendMessage({action:'setStrict',strictMode:strictEl.checked});controls()}
+  }
+  const excInput=document.querySelector('#exc-host'),excAdd=document.querySelector('#exc-add'),excList=document.querySelector('#exc-list')
+  if(excAdd&&excInput){
+   excAdd.onclick=async()=>{const h=excInput.value.trim();if(!h)return;excInput.value='';await chrome.runtime.sendMessage({action:'addException',host:h}).catch(()=>null);controls()}
+  }
+  if(excList){
+   excList.replaceChildren()
+   for(const h of s.trustedExceptions||[]){
+    const b=document.createElement('button');b.textContent='Remove '+h;b.className='quiet'
+    b.onclick=()=>controls('removeException',h)
+    excList.append(b)
+   }
+  }
   const tf=await chrome.runtime.sendMessage({action:'threatState'}).catch(()=>null)
   if(tf&&document.querySelector('#ti-provider')){
    document.querySelector('#ti-provider').textContent=tf.provider||'Bundled offline seed'

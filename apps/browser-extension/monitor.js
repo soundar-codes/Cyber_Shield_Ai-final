@@ -37,7 +37,8 @@ function icon(kind){
  return s
 }
 let closed=false,timer=null,flushTimer=null,flushScheduled=false,ready=false,reconnecting=false,gmailRetry=0,total=0,alerts=0,duplicates=0,modal=null,badgeHidden=false,threatHashes=null,threatState='Offline · Local rules',pageThreat=null,leaseOkUntil=0,flushing=false,lastActiveCount=0,lastScanMs=0,lastScanAt=0,runtimeErrors=0
-let redirectsBlocked=0,popupsBlocked=0,downloadsIntercepted=0,unsafeSiteDismissed=false,repScanned=false,siteWarnBox=null,redirToastBox=null,redirToastTimer=null
+let redirectsBlocked=0,popupsBlocked=0,downloadsIntercepted=0,unsafeSiteDismissed=false,repScanned=false,strictMode=false,siteWarnBox=null,redirToastBox=null,redirToastTimer=null
+let trustedExceptions=new Set()
 let siteRep={category:'Unknown reputation',technicalCategory:'Unknown reputation',copyrightCategory:null,risk:'unknown',indicators:[],domain:location.hostname||''}
 const scanLatencies=[],securityEvents=[]
 let badge=null,badgeCard=null,badgeDot=null,badgeTitle=null,badgeMeta=null,badgeScanned=null,badgeActive=null,badgeScam=null,badgeSusp=null,badgeLink=null,badgeRep=null,badgeRedir=null,badgePopup=null,badgeDl=null,badgeLast=null,badgeList=null,badgeHost=null,badgeMode=null,badgeIcon=null
@@ -814,10 +815,12 @@ function showSiteWarning(){
  const top=document.createElement('div');top.className='top'
  top.textContent=`WEBSITE REPUTATION · ${siteRep.risk.toUpperCase()}`
  const h3=document.createElement('h3');h3.textContent='Potentially Unsafe Website'
+ const subCat=siteRep.copyrightCategory?document.createElement('div'):null
+ if(subCat){subCat.style.cssText='font:600 11px/1.3 system-ui,sans-serif;color:#FBBF24;margin:-2px 0 6px';subCat.textContent='Suspected Unauthorized Streaming or Distribution'}
  const p=document.createElement('p')
- p.textContent='This website shows indicators associated with deceptive advertising, risky downloads, or unwanted redirects. CyberShield is monitoring navigation attempts.'
+ p.textContent='This website shows indicators associated with deceptive advertising, unwanted redirects or risky downloads. CyberShield is monitoring navigation attempts.'
  const meta=document.createElement('div');meta.className='meta'
- meta.textContent=`Domain: ${siteRep.domain}\nCategory: ${siteRep.category}\nBlocked redirects: ${redirectsBlocked} · Popups: ${popupsBlocked} · Downloads: ${downloadsIntercepted}`
+ meta.textContent=`Domain: ${siteRep.domain}\nCategory: ${siteRep.category}\nRedirects blocked: ${redirectsBlocked} · Popups prevented: ${popupsBlocked} · Downloads: ${downloadsIntercepted}`
  const det=document.createElement('details')
  const sum=document.createElement('summary');sum.textContent='View Analysis';sum.style.cursor='pointer';sum.style.color='#22D3EE';sum.style.fontSize='12px'
  const ul=document.createElement('ul')
@@ -831,7 +834,9 @@ function showSiteWarning(){
  const rep=document.createElement('button');rep.type='button';rep.textContent='Report Incorrect Classification'
  rep.onclick=()=>{api.sendMessage('feedback').catch(()=>{});unsafeSiteDismissed=true;box.remove();siteWarnBox=null}
  acts.append(leave,dis,rep)
- c.append(top,h3,p,meta,det,acts)
+ c.append(top,h3)
+ if(subCat)c.append(subCat)
+ c.append(p,meta,det,acts)
  root.append(st,c)
  document.documentElement.append(box)
  siteWarnBox=box
@@ -905,7 +910,11 @@ function handleLinkEvent(e,newTabHint=false){
  const dlVerdict=isDl?(intent.dlVerdict||inspectDownloadCandidate({url:unwrapped,filename:dlName,surroundingText:ctxText,threatHashes})):null
  const behReasons=analyzeBehavior(ctxText,[unwrapped],threatHashes,[{text:lTxt,href:unwrapped}])
  const flaggedParent=Boolean(ctxEl&&instances.has(ctxEl))
- const shouldBlock=intent.action==='block'||intent.action==='warn'||urlVerdict.risk==='high'||urlVerdict.risk==='suspicious'||urlVerdict.databaseMatch===true||Boolean(dlVerdict&&(dlVerdict.risk==='high'||dlVerdict.risk==='suspicious'))||behReasons.includes('Deceptive hyperlink text')||(flaggedParent&&urlVerdict.risk==='unknown')
+ let dstHostTmp=''
+ try{dstHostTmp=new URL(unwrapped).hostname.toLowerCase()}catch{}
+ const isTrusted=trustedExceptions.has(location.hostname.toLowerCase())||trustedExceptions.has(dstHostTmp)
+ const crossDomainStrict=strictMode&&!isTrusted&&(siteRep.risk==='high'||siteRep.risk==='suspicious')&&dstHostTmp&&dstHostTmp!==location.hostname.toLowerCase()&&!isLegitimateAuthOrPaymentFlow(unwrapped)
+ const shouldBlock=intent.action==='block'||intent.action==='warn'||urlVerdict.risk==='high'||urlVerdict.risk==='suspicious'||urlVerdict.databaseMatch===true||Boolean(dlVerdict&&(dlVerdict.risk==='high'||dlVerdict.risk==='suspicious'))||behReasons.includes('Deceptive hyperlink text')||(flaggedParent&&urlVerdict.risk==='unknown')||crossDomainStrict
  if(!shouldBlock)return
 
  e.preventDefault()
@@ -923,7 +932,7 @@ function handleLinkEvent(e,newTabHint=false){
  }
  if(userIntent==='play_video'||userIntent==='fake_download'||userIntent==='fake_update'){
   redirectsBlocked++
-  const evObj={kind:'redirect',title:'Unauthorized Redirect Blocked',srcHost:location.hostname,dstHost,reason:intent.reason,actionTaken:'Prevented before connection'}
+  const evObj={kind:'redirect',title:'Unwanted Redirect Blocked',summary:'CyberShield prevented an unexpected navigation to an external destination.',srcHost:location.hostname,dstHost,reason:intent.reason,actionTaken:'Prevented before connection'}
   recordSecurityEvent(evObj)
   showRedirectNotice(evObj)
   return
@@ -1302,6 +1311,11 @@ function message(m,s,reply){
  if(m?.threatFeed){
   threatHashes=Array.isArray(m.threatFeed.hashes)?new Set(m.threatFeed.hashes):null
   threatState=m.threatFeed.provider&&m.threatFeed.version?(m.threatFeed.provider+' · v'+m.threatFeed.version):'Offline · Local rules'
+  return
+ }
+ if(m?.strictPolicy){
+  strictMode=Boolean(m.strictPolicy.strictMode)
+  trustedExceptions=new Set(Array.isArray(m.strictPolicy.trustedExceptions)?m.strictPolicy.trustedExceptions:[])
   return
  }
  if(m?.popupClosed){

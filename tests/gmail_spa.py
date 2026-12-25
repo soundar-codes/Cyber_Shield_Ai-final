@@ -84,6 +84,7 @@ def main():
             ))
 
             mg = ctx.new_page()
+            mg.wait_for_timeout(300)
             mg.goto('chrome://extensions/')
             ident = mg.evaluate("async () => (await chrome.developerPrivate.getExtensionsInfo()).find(x => x.name.startsWith('CyberShield AI')).id")
             prefix = f'chrome-extension://{ident}/'
