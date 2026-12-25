@@ -2943,8 +2943,10 @@ function scanAttachments(){
   if(el.nextElementSibling?.hasAttribute?.('data-cs-att-badge')||el.querySelector?.('[data-cs-att-badge]'))continue
   seenRoots.add(el)
   decoratedAttachments.add(el)
-  const href=el.getAttribute('href')||el.querySelector?.('a[href]')?.getAttribute('href')||''
-  const dlName=el.getAttribute('download')||el.getAttribute('title')||el.getAttribute('aria-label')||(href.split('/').pop()?.split('?')[0])||'attachment.pdf'
+  const linkEl=el.querySelector?.('a[href]')
+  const href=el.getAttribute('href')||linkEl?.getAttribute('href')||''
+  const rawName=el.getAttribute('download')||linkEl?.getAttribute('download')||el.getAttribute('title')||el.getAttribute('aria-label')||(!href.startsWith('data:')?href.split('/').pop()?.split('?')[0]:'')||''
+  const dlName=rawName||'attachment.pdf'
   el.setAttribute('data-cs-att-id',dlName.slice(0,40))
   const bar=document.createElement('span')
   bar.setAttribute('data-cs-att-badge','')
