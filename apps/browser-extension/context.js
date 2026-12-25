@@ -496,3 +496,132 @@ export function inspectDestinationLink(rawUrl,visibleText='',threatHashes=null){
   dlVerdict
  }
 }
+
+async function inflateDeflateBounded(rawBytes,limit=4*1024*1024){
+ const ds=new DecompressionStream('deflate')
+ const writer=ds.writable.getWriter()
+ writer.write(rawBytes).catch(()=>{})
+ writer.close().catch(()=>{})
+ const reader=ds.readable.getReader()
+ const chunks=[];let total=0
+ while(true){
+  const {done,value}=await reader.read()
+  if(done)break
+  total+=value.byteLength
+  if(total>limit){await reader.cancel().catch(()=>{});throw new Error('Decompressed size limit exceeded')}
+  chunks.push(value)
+ }
+ const out=new Uint8Array(total);let off=0
+ for(const c of chunks){out.set(c,off);off+=c.byteLength}
+ return out
+}
+
+function unescapePdfStr(s){
+ return s.replace(/\\n/g,'\n').replace(/\\r/g,'\r').replace(/\\t/g,'\t').replace(/\\([()\\])/g,'$1').replace(/\\([0-7]{1,3})/g,(_,oct)=>String.fromCharCode(parseInt(oct,8)))
+}
+
+function decodeAscii85Bytes(rawBytes){
+ const s=new TextDecoder('latin1').decode(rawBytes)
+ const endMark=s.indexOf('~>')
+ const body=(endMark>=0?s.slice(0,endMark):s).replace(/^<~/,'')
+ const out=[];let tuple=[]
+ for(let i=0;i<body.length;i++){
+  const ch=body.charCodeAt(i)
+  if(ch<=32)continue
+  if(ch===122&&tuple.length===0){out.push(0,0,0,0);continue}
+  if(ch<33||ch>117)continue
+  tuple.push(ch-33)
+  if(tuple.length===5){
+   let val=0;for(const n of tuple)val=val*85+n
+   out.push((val>>>24)&0xff,(val>>>16)&0xff,(val>>>8)&0xff,val&0xff)
+   tuple=[]
+  }
+ }
+ if(tuple.length>1){
+  const pad=5-tuple.length;for(let i=0;i<pad;i++)tuple.push(84)
+  let val=0;for(const n of tuple)val=val*85+n
+  for(let i=0;i<4-pad;i++)out.push((val>>>(24-i*8))&0xff)
+ }
+ return new Uint8Array(out)
+}
+
+function decodeAsciiHexBytes(rawBytes){
+ const hex=new TextDecoder('latin1').decode(rawBytes).replace(/[^0-9a-fA-F]/g,'')
+ const out=new Uint8Array(Math.ceil(hex.length/2))
+ for(let i=0;i<out.length;i++)out[i]=parseInt(hex.slice(i*2,i*2+2).padEnd(2,'0'),16)
+ return out
+}
+
+function decodePdfHexStr(hex){
+ const clean=hex.replace(/[^0-9a-fA-F]/g,'')
+ if(!clean)return ''
+ const bytes=new Uint8Array(Math.ceil(clean.length/2))
+ for(let i=0;i<bytes.length;i++)bytes[i]=parseInt(clean.slice(i*2,i*2+2).padEnd(2,'0'),16)
+ if(bytes.length>=2&&bytes[0]===0xfe&&bytes[1]===0xff){
+  let out='';for(let i=2;i+1<bytes.length;i+=2)out+=String.fromCharCode((bytes[i]<<8)|bytes[i+1])
+  return out
+ }
+ return new TextDecoder('latin1').decode(bytes)
+}
+
+function extractPdfOps(rawStr){
+ if(!/\b(?:BT|Tj|TJ)\b/.test(rawStr))return ''
+ const parts=[]
+ for(const m of rawStr.matchAll(/\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj|<([0-9a-fA-F\s]+)>\s*Tj/g))
+  parts.push(m[1]!==undefined?unescapePdfStr(m[1]):decodePdfHexStr(m[2]))
+ for(const m of rawStr.matchAll(/\[([^\]]+)\]\s*TJ/g)){
+  let chunk=''
+  for(const inner of m[1].matchAll(/\(([^()\\]*(?:\\.[^()\\]*)*)\)|<([0-9a-fA-F\s]+)>/g))
+   chunk+=inner[1]!==undefined?unescapePdfStr(inner[1]):decodePdfHexStr(inner[2])
+  if(chunk)parts.push(chunk)
+ }
+ return parts.join('\n').replace(/[ \t]+/g,' ').trim()
+}
+
+export function extractPdfContent(bytes){return (async()=>{
+ const latin=new TextDecoder('latin1').decode(bytes)
+ if(!latin.startsWith('%PDF-'))throw new Error('Invalid PDF header')
+ if(/\/Encrypt\b/.test(latin))return {encrypted:true,corrupted:false,text:'',pages:[],links:[]}
+ if(!latin.includes('%%EOF')&&!latin.includes('endobj')&&!latin.includes('stream'))
+  return {encrypted:false,corrupted:true,text:'',pages:[],links:[]}
+ const links=new Set()
+ for(const m of latin.matchAll(/\/URI\s*\(([^()\\]*(?:\\.[^()\\]*)*)\)/g))links.add(unescapePdfStr(m[1]))
+ const pages=[]
+ const direct=extractPdfOps(latin)
+ if(direct)pages.push({page:1,text:direct})
+ let pos=0,pageIdx=pages.length
+ while(pos<bytes.length){
+  const sIdx=latin.indexOf('stream',pos)
+  if(sIdx<0)break
+  let dataStart=sIdx+6
+  if(latin[dataStart]==='\r'&&latin[dataStart+1]==='\n')dataStart+=2
+  else if(latin[dataStart]==='\n'||latin[dataStart]==='\r')dataStart+=1
+  const eIdx=latin.indexOf('endstream',dataStart)
+  if(eIdx<0){if(!pages.length)return {encrypted:false,corrupted:true,text:'',pages:[],links:[...links]};break}
+  const header=latin.slice(Math.max(0,sIdx-280),sIdx)
+  let end=eIdx
+  if(latin[end-1]==='\n')end--
+  if(latin[end-1]==='\r')end--
+  let cur=bytes.subarray(dataStart,end)
+  try{
+   const filters=header.match(/\/(?:ASCII85Decode|ASCIIHexDecode|FlateDecode)\b/g)||[]
+   for(const flt of filters){
+    if(flt==='/ASCII85Decode')cur=decodeAscii85Bytes(cur)
+    else if(flt==='/ASCIIHexDecode')cur=decodeAsciiHexBytes(cur)
+    else if(flt==='/FlateDecode')cur=await inflateDeflateBounded(cur)
+   }
+   if(filters.length||!/\/Subtype\s*\/Image\b/i.test(header)){
+    const decStr=new TextDecoder('latin1').decode(cur)
+    if(!decStr.includes('c2pa.assertions')&&!decStr.includes('jumdc2pa')){
+     const t=extractPdfOps(decStr)
+     if(t){pageIdx++;pages.push({page:pageIdx,text:t})}
+    }
+   }
+  }catch{}
+  pos=eIdx+9
+ }
+ const joined=pages.map(p=>p.text).join('\n').trim()
+ if(!joined&&!latin.includes('%%EOF')&&!latin.includes('/Type'))
+  return {encrypted:false,corrupted:true,text:'',pages:[],links:[...links]}
+ return {encrypted:false,corrupted:false,text:joined,pages,links:[...links]}
+})()}

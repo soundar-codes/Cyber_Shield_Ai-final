@@ -76,3 +76,39 @@ async function setup(){
 }
 function failed(){$('mode').textContent='Protection status unavailable'}
 setup().catch(failed)
+
+const pDrop=document.querySelector('#popup-drop'),pFile=document.querySelector('#popup-file')
+const pStatus=document.querySelector('#popup-file-status'),pRes=document.querySelector('#popup-file-result')
+async function scanPopupFile(file){
+ if(!file)return
+ pRes.replaceChildren()
+ pStatus.textContent='Scanning document locally…'
+ try{
+  const {inspectFileBuffer}=await import('./docscan.js')
+  const buf=await file.arrayBuffer()
+  const feed=await send('threatState').catch(()=>null)
+  const threatHashes=Array.isArray(feed?.hashes)?new Set(feed.hashes):null
+  const r=await inspectFileBuffer({buffer:new Uint8Array(buf),filename:file.name,mime:file.type,threatHashes})
+  pStatus.textContent=`${r.filename} · ${r.status}${r.riskScore?' ('+r.riskScore+'/100)':''}`
+  const msg=document.createElement('p');msg.textContent=r.reason;pRes.append(msg)
+  if(r.pages?.length){
+   const pgP=document.createElement('p')
+   pgP.textContent='Pages: '+r.pages.map(p=>`Page ${p.page} (${p.status})`).join(', ')
+   pRes.append(pgP)
+  }
+  if(r.indicators?.length){
+   const ul=document.createElement('ul')
+   for(const ind of r.indicators){const li=document.createElement('li');li.textContent=ind;ul.append(li)}
+   pRes.append(ul)
+  }
+  if(r.links?.length){
+   const lp=document.createElement('p');lp.textContent='Links: '+r.links.join(', ');pRes.append(lp)
+  }
+ }catch{pStatus.textContent='Unable to inspect file locally'}
+}
+if(pFile)pFile.onchange=()=>{if(pFile.files?.[0])scanPopupFile(pFile.files[0])}
+if(pDrop){
+ pDrop.ondragover=e=>{e.preventDefault();pDrop.style.borderColor='#22d3ee'}
+ pDrop.ondragleave=()=>{pDrop.style.borderColor='#334155'}
+ pDrop.ondrop=e=>{e.preventDefault();pDrop.style.borderColor='#334155';if(e.dataTransfer?.files?.[0])scanPopupFile(e.dataTransfer.files[0])}
+}

@@ -760,6 +760,135 @@ function inspectDestinationLink(rawUrl,visibleText='',threatHashes=null){
  }
 }
 
+async function inflateDeflateBounded(rawBytes,limit=4*1024*1024){
+ const ds=new DecompressionStream('deflate')
+ const writer=ds.writable.getWriter()
+ writer.write(rawBytes).catch(()=>{})
+ writer.close().catch(()=>{})
+ const reader=ds.readable.getReader()
+ const chunks=[];let total=0
+ while(true){
+  const {done,value}=await reader.read()
+  if(done)break
+  total+=value.byteLength
+  if(total>limit){await reader.cancel().catch(()=>{});throw new Error('Decompressed size limit exceeded')}
+  chunks.push(value)
+ }
+ const out=new Uint8Array(total);let off=0
+ for(const c of chunks){out.set(c,off);off+=c.byteLength}
+ return out
+}
+
+function unescapePdfStr(s){
+ return s.replace(/\\n/g,'\n').replace(/\\r/g,'\r').replace(/\\t/g,'\t').replace(/\\([()\\])/g,'$1').replace(/\\([0-7]{1,3})/g,(_,oct)=>String.fromCharCode(parseInt(oct,8)))
+}
+
+function decodeAscii85Bytes(rawBytes){
+ const s=new TextDecoder('latin1').decode(rawBytes)
+ const endMark=s.indexOf('~>')
+ const body=(endMark>=0?s.slice(0,endMark):s).replace(/^<~/,'')
+ const out=[];let tuple=[]
+ for(let i=0;i<body.length;i++){
+  const ch=body.charCodeAt(i)
+  if(ch<=32)continue
+  if(ch===122&&tuple.length===0){out.push(0,0,0,0);continue}
+  if(ch<33||ch>117)continue
+  tuple.push(ch-33)
+  if(tuple.length===5){
+   let val=0;for(const n of tuple)val=val*85+n
+   out.push((val>>>24)&0xff,(val>>>16)&0xff,(val>>>8)&0xff,val&0xff)
+   tuple=[]
+  }
+ }
+ if(tuple.length>1){
+  const pad=5-tuple.length;for(let i=0;i<pad;i++)tuple.push(84)
+  let val=0;for(const n of tuple)val=val*85+n
+  for(let i=0;i<4-pad;i++)out.push((val>>>(24-i*8))&0xff)
+ }
+ return new Uint8Array(out)
+}
+
+function decodeAsciiHexBytes(rawBytes){
+ const hex=new TextDecoder('latin1').decode(rawBytes).replace(/[^0-9a-fA-F]/g,'')
+ const out=new Uint8Array(Math.ceil(hex.length/2))
+ for(let i=0;i<out.length;i++)out[i]=parseInt(hex.slice(i*2,i*2+2).padEnd(2,'0'),16)
+ return out
+}
+
+function decodePdfHexStr(hex){
+ const clean=hex.replace(/[^0-9a-fA-F]/g,'')
+ if(!clean)return ''
+ const bytes=new Uint8Array(Math.ceil(clean.length/2))
+ for(let i=0;i<bytes.length;i++)bytes[i]=parseInt(clean.slice(i*2,i*2+2).padEnd(2,'0'),16)
+ if(bytes.length>=2&&bytes[0]===0xfe&&bytes[1]===0xff){
+  let out='';for(let i=2;i+1<bytes.length;i+=2)out+=String.fromCharCode((bytes[i]<<8)|bytes[i+1])
+  return out
+ }
+ return new TextDecoder('latin1').decode(bytes)
+}
+
+function extractPdfOps(rawStr){
+ if(!/\b(?:BT|Tj|TJ)\b/.test(rawStr))return ''
+ const parts=[]
+ for(const m of rawStr.matchAll(/\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj|<([0-9a-fA-F\s]+)>\s*Tj/g))
+  parts.push(m[1]!==undefined?unescapePdfStr(m[1]):decodePdfHexStr(m[2]))
+ for(const m of rawStr.matchAll(/\[([^\]]+)\]\s*TJ/g)){
+  let chunk=''
+  for(const inner of m[1].matchAll(/\(([^()\\]*(?:\\.[^()\\]*)*)\)|<([0-9a-fA-F\s]+)>/g))
+   chunk+=inner[1]!==undefined?unescapePdfStr(inner[1]):decodePdfHexStr(inner[2])
+  if(chunk)parts.push(chunk)
+ }
+ return parts.join('\n').replace(/[ \t]+/g,' ').trim()
+}
+
+function extractPdfContent(bytes){return (async()=>{
+ const latin=new TextDecoder('latin1').decode(bytes)
+ if(!latin.startsWith('%PDF-'))throw new Error('Invalid PDF header')
+ if(/\/Encrypt\b/.test(latin))return {encrypted:true,corrupted:false,text:'',pages:[],links:[]}
+ if(!latin.includes('%%EOF')&&!latin.includes('endobj')&&!latin.includes('stream'))
+  return {encrypted:false,corrupted:true,text:'',pages:[],links:[]}
+ const links=new Set()
+ for(const m of latin.matchAll(/\/URI\s*\(([^()\\]*(?:\\.[^()\\]*)*)\)/g))links.add(unescapePdfStr(m[1]))
+ const pages=[]
+ const direct=extractPdfOps(latin)
+ if(direct)pages.push({page:1,text:direct})
+ let pos=0,pageIdx=pages.length
+ while(pos<bytes.length){
+  const sIdx=latin.indexOf('stream',pos)
+  if(sIdx<0)break
+  let dataStart=sIdx+6
+  if(latin[dataStart]==='\r'&&latin[dataStart+1]==='\n')dataStart+=2
+  else if(latin[dataStart]==='\n'||latin[dataStart]==='\r')dataStart+=1
+  const eIdx=latin.indexOf('endstream',dataStart)
+  if(eIdx<0){if(!pages.length)return {encrypted:false,corrupted:true,text:'',pages:[],links:[...links]};break}
+  const header=latin.slice(Math.max(0,sIdx-280),sIdx)
+  let end=eIdx
+  if(latin[end-1]==='\n')end--
+  if(latin[end-1]==='\r')end--
+  let cur=bytes.subarray(dataStart,end)
+  try{
+   const filters=header.match(/\/(?:ASCII85Decode|ASCIIHexDecode|FlateDecode)\b/g)||[]
+   for(const flt of filters){
+    if(flt==='/ASCII85Decode')cur=decodeAscii85Bytes(cur)
+    else if(flt==='/ASCIIHexDecode')cur=decodeAsciiHexBytes(cur)
+    else if(flt==='/FlateDecode')cur=await inflateDeflateBounded(cur)
+   }
+   if(filters.length||!/\/Subtype\s*\/Image\b/i.test(header)){
+    const decStr=new TextDecoder('latin1').decode(cur)
+    if(!decStr.includes('c2pa.assertions')&&!decStr.includes('jumdc2pa')){
+     const t=extractPdfOps(decStr)
+     if(t){pageIdx++;pages.push({page:pageIdx,text:t})}
+    }
+   }
+  }catch{}
+  pos=eIdx+9
+ }
+ const joined=pages.map(p=>p.text).join('\n').trim()
+ if(!joined&&!latin.includes('%%EOF')&&!latin.includes('/Type'))
+  return {encrypted:false,corrupted:true,text:'',pages:[],links:[...links]}
+ return {encrypted:false,corrupted:false,text:joined,pages,links:[...links]}
+})()}
+
 
 
 
@@ -2218,12 +2347,132 @@ function scanSearchResults(){
  }
 }
 
+const decoratedAttachments=new WeakSet()
+let docAlertBox=null
+
+function showDocWarning(res){
+ if(docAlertBox){docAlertBox.remove();docAlertBox=null}
+ const isHigh=res.riskScore>=70||res.indicators?.some(i=>['OTP / credential request','Advance-fee recruitment fraud','Brand impersonation domain'].includes(i))
+ const box=document.createElement('div')
+ box.setAttribute('data-cs-doc-alert','')
+ box.style.cssText='all:initial!important;display:block!important;position:fixed!important;bottom:20px!important;right:20px!important;z-index:2147483647!important;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif!important'
+ const root=box.attachShadow({mode:'closed'})
+ const st=document.createElement('style')
+ st.textContent=`@keyframes csDocIn{from{opacity:0;transform:translateX(28px) scale(.96)}to{opacity:1;transform:none}}
+ .c{width:min(345px,92vw);background:#080F1C;color:#F8FAFC;border:1px solid ${isHigh?'rgba(255,54,95,.65)':'rgba(245,158,11,.65)'};border-radius:14px;padding:15px;box-shadow:0 22px 50px rgba(0,0,0,.62);animation:csDocIn .26s cubic-bezier(.16,1,.3,1)}
+ .top{display:flex;align-items:center;justify-content:space-between;font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.06em;color:${isHigh?'#FF365F':'#F59E0B'};margin-bottom:6px}
+ h3{margin:0 0 6px;font:700 15px/1.25 system-ui,sans-serif;color:#F8FAFC}
+ .fn{font:600 12px/1.35 ui-monospace,monospace;background:#111C30;border-radius:6px;padding:6px 8px;color:#22D3EE;margin-bottom:8px;word-break:break-all}
+ ul{margin:0 0 8px;padding-left:16px;font-size:12px;color:#E2E8F0}
+ .ex{font:400 11.5px/1.4 system-ui,sans-serif;background:#0F172A;border-radius:8px;padding:7px 9px;color:#CBD5E1;margin-bottom:8px;max-height:76px;overflow:hidden}
+ .acts{display:flex;flex-wrap:wrap;gap:6px}
+ button{cursor:pointer;border-radius:8px;padding:7px 10px;font:600 12px/1.2 system-ui,sans-serif;border:1px solid rgba(148,163,184,.28);background:#111C30;color:#E2E8F0}
+ .pri{background:#2DD4BF;color:#080F1C;border-color:transparent;flex:1}`
+ const c=document.createElement('div');c.className='c'
+ const top=document.createElement('div');top.className='top'
+ top.textContent=`CYBERSHIELD DOCUMENT · ${res.riskScore||75}/100`
+ const clsBtn=document.createElement('button');clsBtn.type='button';clsBtn.textContent='×';clsBtn.style.padding='2px 7px'
+ clsBtn.onclick=()=>{box.remove();if(docAlertBox===box)docAlertBox=null}
+ top.append(clsBtn)
+ const h3=document.createElement('h3');h3.textContent=isHigh?'HIGH-RISK DOCUMENT DETECTED':'SUSPICIOUS DOCUMENT DETECTED'
+ const fn=document.createElement('div');fn.className='fn'
+ const flaggedPages=(res.pages||[]).filter(p=>p.status==='SUSPICIOUS').map(p=>'Page '+p.page).join(', ')
+ fn.textContent=`Filename: ${res.filename}${flaggedPages?' · '+flaggedPages:''}`
+ const ul=document.createElement('ul')
+ for(const ind of (res.indicators||[]).slice(0,5)){const li=document.createElement('li');li.textContent=ind;ul.append(li)}
+ const ex=document.createElement('div');ex.className='ex'
+ ex.textContent=redactSensitive(res.excerpt||res.reason||'')
+ const det=document.createElement('details');det.style.marginBottom='8px';det.style.fontSize='11.5px';det.style.color='#94A3B8'
+ const sum=document.createElement('summary');sum.textContent='View analysis';sum.style.cursor='pointer';sum.style.color='#22D3EE'
+ const dp=document.createElement('div');dp.style.marginTop='4px'
+ dp.textContent=`Extracted ${res.pages?.length||1} page(s) locally · Embedded links: ${res.links?.length||0} · Zero uploads`
+ det.append(sum,dp)
+ const acts=document.createElement('div');acts.className='acts'
+ const ok=document.createElement('button');ok.className='pri';ok.type='button';ok.textContent='Close'
+ ok.onclick=()=>{box.remove();if(docAlertBox===box)docAlertBox=null}
+ const rep=document.createElement('button');rep.type='button';rep.textContent='Report'
+ rep.onclick=()=>api.sendMessage('report').catch(()=>{})
+ const fb=document.createElement('button');fb.type='button';fb.textContent='Feedback'
+ fb.onclick=()=>api.sendMessage('feedback').catch(()=>{})
+ acts.append(ok,rep,fb)
+ c.append(top,h3,fn,ul,ex,det,acts)
+ root.append(st,c)
+ document.documentElement.append(box)
+ docAlertBox=box
+}
+
+async function analyzeAttachmentBytes(bytes,filename,statusEl,reopenBtn){
+ statusEl.textContent='Scanning document…'
+ try{
+  if(bytes.byteLength>15*1024*1024){statusEl.textContent='Unable to inspect (>15 MB)';return}
+  const pdf=await extractPdfContent(bytes)
+  if(pdf.encrypted){statusEl.textContent='Password protected · Unable to inspect';return}
+  if(pdf.corrupted){statusEl.textContent='Scan incomplete · Corrupted PDF';return}
+  const res=analyzeDocumentContext(pdf.text,{filename,links:pdf.links,threatHashes})
+  const pageFindings=(pdf.pages||[]).map(pg=>{
+   const pa=analyzeDocumentContext(pg.text,{filename,links:pdf.links,threatHashes})
+   return {page:pg.page,status:pa.status,indicators:pa.indicators||[]}
+  })
+  const full={...res,filename,pages:pageFindings,links:pdf.links}
+  if(full.status==='SUSPICIOUS'){
+   const high=full.riskScore>=70
+   statusEl.textContent=high?'High-risk document':'Suspicious document'
+   statusEl.style.color=high?'#FF365F':'#F59E0B'
+   if(reopenBtn){reopenBtn.hidden=false;reopenBtn.onclick=()=>showDocWarning(full)}
+   showDocWarning(full)
+  }else{
+   statusEl.textContent='No identified threats'
+   statusEl.style.color='#10B981'
+  }
+ }catch{
+  statusEl.textContent='Unable to inspect'
+ }
+}
+
+function scanAttachments(){
+ if(!document.body)return
+ const sel='a[download$=".pdf" i],a[href$=".pdf" i],a[href^="data:application/pdf"],[data-testid*="document"],[download_url],[data-attachment-id],.aQH .aZo,a[href*="disp=attd"]'
+ const nodes=document.querySelectorAll(sel)
+ for(let i=0;i<Math.min(nodes.length,20);i++){
+  const el=nodes[i]
+  if(decoratedAttachments.has(el)||el.closest('[data-cs-badge],[data-cs-alert],[data-cs-guard],[data-cs-doc-alert],[data-cs-att-badge]'))continue
+  decoratedAttachments.add(el)
+  const href=el.getAttribute('href')||''
+  const dlName=el.getAttribute('download')||el.getAttribute('title')||el.getAttribute('aria-label')||(href.split('/').pop()?.split('?')[0])||'attachment.pdf'
+  const bar=document.createElement('span')
+  bar.setAttribute('data-cs-att-badge','')
+  bar.style.cssText='display:inline-flex;align-items:center;gap:6px;margin-left:8px;padding:3px 8px;border-radius:8px;background:#080F1C;border:1px solid rgba(34,211,238,.45);font:600 11px/1.2 system-ui,sans-serif;color:#E2E8F0;vertical-align:middle'
+  const stEl=document.createElement('span');stEl.textContent='Scan available'
+  const btn=document.createElement('button');btn.type='button';btn.textContent='Scan with CyberShield'
+  btn.style.cssText='all:unset;cursor:pointer;padding:2px 7px;border-radius:5px;background:#2DD4BF;color:#080F1C;font-weight:700'
+  const reopen=document.createElement('button');reopen.type='button';reopen.textContent='View';reopen.hidden=true
+  reopen.style.cssText='all:unset;cursor:pointer;color:#22D3EE;text-decoration:underline'
+  const inp=document.createElement('input');inp.type='file';inp.accept='.pdf';inp.hidden=true
+  inp.onchange=async()=>{
+   const f=inp.files?.[0];if(!f)return
+   const buf=new Uint8Array(await f.arrayBuffer())
+   await analyzeAttachmentBytes(buf,f.name,stEl,reopen)
+  }
+  btn.onclick=e=>{e.preventDefault();e.stopPropagation();inp.click()}
+  bar.append(stEl,btn,reopen,inp)
+  el.after(bar)
+  if(href.startsWith('data:application/pdf;base64,')){
+   try{
+    const bin=atob(href.slice('data:application/pdf;base64,'.length))
+    const bytes=new Uint8Array(bin.length)
+    for(let k=0;k<bin.length;k++)bytes[k]=bin.charCodeAt(k)
+    analyzeAttachmentBytes(bytes,dlName,stEl,reopen)
+   }catch{}
+  }
+ }
+}
+
 const onLinkClick=e=>{if(e.button===0)handleLinkEvent(e,false)}
 const onLinkAux=e=>{if(e.button===1)handleLinkEvent(e,true)}
 const onLinkKey=e=>{if(e.key==='Enter'||e.key===' ')handleLinkEvent(e,false)}
 
 function stop(){
- closed=true;clearTimeout(timer);clearTimeout(flushTimer);clearTimeout(redirToastTimer);hideHoverCard(true);scanDocument('stop',session,visit);clear();closeGuard();if(siteWarnBox){siteWarnBox.remove();siteWarnBox=null};if(redirToastBox){redirToastBox.remove();redirToastBox=null};classified.clear();confirmedNavigations.clear();convAutoPopups.clear();linkCache.clear()
+ closed=true;clearTimeout(timer);clearTimeout(flushTimer);clearTimeout(redirToastTimer);hideHoverCard(true);scanDocument('stop',session,visit);clear();closeGuard();if(siteWarnBox){siteWarnBox.remove();siteWarnBox=null};if(redirToastBox){redirToastBox.remove();redirToastBox=null};if(docAlertBox){docAlertBox.remove();docAlertBox=null};classified.clear();confirmedNavigations.clear();convAutoPopups.clear();linkCache.clear()
  if(badge){badge.remove();badge=badgeCard=badgeDot=badgeTitle=badgeMeta=badgeScanned=badgeActive=badgeScam=badgeSusp=badgeLink=badgeRep=badgeRedir=badgePopup=badgeDl=badgeLast=badgeList=badgeHost=badgeMode=badgeIcon=null}
  removeEventListener('keydown',escape,true)
  document.removeEventListener('click',onLinkClick,true)
@@ -2326,6 +2575,7 @@ async function flush(){
    scanLatencies.push(lastScanMs)
    if(!special&&(!repScanned||batch?.length)){repScanned=true;scanPageReputation()}
    scanSearchResults()
+   scanAttachments()
    updateBadge()
    next()
    if(batch?.length===12||globalThis.__csAutomatic?.dirty)scheduleFlush()

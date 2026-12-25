@@ -157,3 +157,14 @@
   - Upgraded `showLinkGuard()` to **"Potentially Dangerous Link"** (`"CyberShield has paused this navigation because the destination contains suspicious security indicators."`), displaying evidence-based heuristic risk score, Behavioral Analysis, potential consequences, **"Go Back to Safety"** (primary), **"Proceed at Your Own Risk"** (secondary, **one-time navigation only** — no persistent domain/URL whitelisting), and backdrop-click/Escape cancellation.
 - **15-Step Verification (`tests/two_stage_link.py` in installed Brave):**
   - `twoStage15Steps: "PASS"`, `unintendedContactsBeforeConfirm: 0`, verified hover cursor + tooltip, click pause, `Go Back to Safety`, re-click protection, destination-change invalidation, dismissed-message-warning independence, legitimate link passthrough, and continuous WebM recording.
+
+## 13. PDF Content Extraction & Attachment Scanning (`CyberShield-Test.pdf`)
+
+- **PDF Extraction Pipeline (`apps/browser-extension/context.js`, `docscan.js`):**
+  - Added `extractPdfContent()` supporting ReportLab/Adobe `/ASCII85Decode`, `/ASCIIHexDecode`, `/FlateDecode` filter pipelines, UTF-16BE/hex `Tj`/`TJ` operators, `/URI (...)` link extraction, C2PA metadata stream filtering, and **page-by-page** findings (`pages: [{ page, status, indicators, excerpt }]`).
+- **Popup, Dashboard & Attachment Protection (`popup.html`, `popup.js`, `dashboard.html`, `dashboard.js`, `monitor.js`):**
+  - Added **Scan File** (choose file + drag-and-drop) to `popup.html`/`popup.js` and drag-and-drop + page-level breakdown to `dashboard.html`/`dashboard.js`.
+  - Added `scanAttachments()` (`[data-cs-att-badge]`) for WhatsApp Web, Gmail, Telegram, Outlook, and generic `.pdf` links: auto-scans accessible `data:application/pdf;base64,...` attachments locally and provides `"Scan with CyberShield"` local file picker when cross-origin/authenticated attachment bytes are restricted (never labeling unscanned attachments as safe).
+  - Displays the compact animated right-side **`HIGH-RISK DOCUMENT DETECTED`** panel (`[data-cs-doc-alert]`) with filename, page numbers, signals, sanitized excerpts, `View analysis`, `Close`, `Report`, `Feedback`, and reopen button.
+- **Actual `CyberShield-Test.pdf` Verification (`tests/pdf_attachment.py` in installed Brave):**
+  - `pdfAttachmentAcceptance: "PASS"`, `popupStatus: "CyberShield-Test.pdf · SUSPICIOUS (99/100)"`, `dashboardStatus: "Analysis completed · SUSPICIOUS (99/100) (27.7 ms)"`, `outboundRequests: 0`; detected all 5 indicators (`OTP / credential request`, `Advance-fee recruitment fraud`, `Financial / payment pressure`, `Artificial urgency`, `Brand impersonation domain`) on Page 1 across Popup, Dashboard Web Worker, WhatsApp, and Gmail attachment cards.

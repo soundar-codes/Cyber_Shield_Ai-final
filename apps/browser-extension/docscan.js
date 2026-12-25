@@ -1,4 +1,4 @@
-import { analyzeQrPayload, inspectDownloadCandidate, redactSensitive, redactUrlQuery } from './context.js'
+import { analyzeQrPayload, extractPdfContent, inspectDownloadCandidate, redactSensitive, redactUrlQuery } from './context.js'
 import { analyzeDocumentContext } from './detect.js'
 import { decodeQrFromRgba } from './qr.js'
 
@@ -131,35 +131,92 @@ function unescapePdfString(s) {
     .replace(/\\([0-7]{1,3})/g, (_, oct) => String.fromCharCode(parseInt(oct, 8)))
 }
 
-function extractPdfOperators(rawStr) {
-  const parts = []
-  for (const m of rawStr.matchAll(/\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj/g)) {
-    parts.push(unescapePdfString(m[1]))
-  }
-  for (const m of rawStr.matchAll(/\[([^\]]+)\]\s*TJ/g)) {
-    for (const inner of m[1].matchAll(/\(([^()\\]*(?:\\.[^()\\]*)*)\)/g)) {
-      parts.push(unescapePdfString(inner[1]))
+function decodeAscii85(rawBytes) {
+  const s = new TextDecoder('latin1').decode(rawBytes)
+  const endMark = s.indexOf('~>')
+  const body = (endMark >= 0 ? s.slice(0, endMark) : s).replace(/^<~/, '')
+  const out = []
+  let tuple = []
+  for (let i = 0; i < body.length; i++) {
+    const ch = body.charCodeAt(i)
+    if (ch <= 32) continue
+    if (ch === 122 && tuple.length === 0) { out.push(0, 0, 0, 0); continue } // 'z'
+    if (ch < 33 || ch > 117) continue
+    tuple.push(ch - 33)
+    if (tuple.length === 5) {
+      let val = 0
+      for (const n of tuple) val = val * 85 + n
+      out.push((val >>> 24) & 0xff, (val >>> 16) & 0xff, (val >>> 8) & 0xff, val & 0xff)
+      tuple = []
     }
   }
-  return parts.join(' ').replace(/\s+/g, ' ').trim()
+  if (tuple.length > 1) {
+    const pad = 5 - tuple.length
+    for (let i = 0; i < pad; i++) tuple.push(84)
+    let val = 0
+    for (const n of tuple) val = val * 85 + n
+    const keep = 4 - pad
+    for (let i = 0; i < keep; i++) out.push((val >>> (24 - i * 8)) & 0xff)
+  }
+  return new Uint8Array(out)
+}
+
+function decodeAsciiHex(rawBytes) {
+  const hex = new TextDecoder('latin1').decode(rawBytes).replace(/[^0-9a-fA-F]/g, '')
+  const len = Math.ceil(hex.length / 2)
+  const out = new Uint8Array(len)
+  for (let i = 0; i < len; i++) {
+    const pair = hex.slice(i * 2, i * 2 + 2).padEnd(2, '0')
+    out[i] = parseInt(pair, 16)
+  }
+  return out
+}
+
+function decodePdfHexString(hex) {
+  const clean = hex.replace(/[^0-9a-fA-F]/g, '')
+  if (!clean) return ''
+  const bytes = new Uint8Array(Math.ceil(clean.length / 2))
+  for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2).padEnd(2, '0'), 16)
+  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+    let out = ''
+    for (let i = 2; i + 1 < bytes.length; i += 2) out += String.fromCharCode((bytes[i] << 8) | bytes[i + 1])
+    return out
+  }
+  return new TextDecoder('latin1').decode(bytes)
+}
+
+function extractPdfOperators(rawStr) {
+  if (!/\b(?:BT|Tj|TJ)\b/.test(rawStr)) return ''
+  const parts = []
+  for (const m of rawStr.matchAll(/\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj|<([0-9a-fA-F\s]+)>\s*Tj/g)) {
+    parts.push(m[1] !== undefined ? unescapePdfString(m[1]) : decodePdfHexString(m[2]))
+  }
+  for (const m of rawStr.matchAll(/\[([^\]]+)\]\s*TJ/g)) {
+    let chunk = ''
+    for (const inner of m[1].matchAll(/\(([^()\\]*(?:\\.[^()\\]*)*)\)|<([0-9a-fA-F\s]+)>/g)) {
+      chunk += inner[1] !== undefined ? unescapePdfString(inner[1]) : decodePdfHexString(inner[2])
+    }
+    if (chunk) parts.push(chunk)
+  }
+  return parts.join('\n').replace(/[ \t]+/g, ' ').trim()
 }
 
 async function extractPdf(bytes) {
   const latin = new TextDecoder('latin1').decode(bytes)
   if (!latin.startsWith('%PDF-')) throw new Error('Invalid PDF header')
-  if (/\/Encrypt\b/.test(latin)) return { encrypted: true, corrupted: false, text: '', links: [] }
+  if (/\/Encrypt\b/.test(latin)) return { encrypted: true, corrupted: false, text: '', pages: [], links: [] }
   if (!latin.includes('%%EOF') && !latin.includes('endobj') && !latin.includes('stream')) {
-    return { encrypted: false, corrupted: true, text: '', links: [] }
+    return { encrypted: false, corrupted: true, text: '', pages: [], links: [] }
   }
   const links = new Set()
   for (const m of latin.matchAll(/\/URI\s*\(([^()\\]*(?:\\.[^()\\]*)*)\)/g)) {
     links.add(unescapePdfString(m[1]))
   }
-  const texts = []
+  const pages = []
   const direct = extractPdfOperators(latin)
-  if (direct) texts.push(direct)
+  if (direct) pages.push({ page: 1, text: direct })
 
-  let pos = 0
+  let pos = 0, pageIdx = pages.length
   while (pos < bytes.length) {
     const sIdx = latin.indexOf('stream', pos)
     if (sIdx < 0) break
@@ -168,30 +225,41 @@ async function extractPdf(bytes) {
     else if (latin[dataStart] === '\n' || latin[dataStart] === '\r') dataStart += 1
     const eIdx = latin.indexOf('endstream', dataStart)
     if (eIdx < 0) {
-      if (!texts.length) return { encrypted: false, corrupted: true, text: '', links: [...links] }
+      if (!pages.length) return { encrypted: false, corrupted: true, text: '', pages: [], links: [...links] }
       break
     }
-    const header = latin.slice(Math.max(0, sIdx - 220), sIdx)
-    if (/\/FlateDecode\b/.test(header)) {
-      let end = eIdx
-      if (latin[end - 1] === '\n') end--
-      if (latin[end - 1] === '\r') end--
-      try {
-        const dec = await inflateBounded(bytes.subarray(dataStart, end), 'deflate', 4 * 1024 * 1024)
-        const decStr = new TextDecoder('latin1').decode(dec)
-        const t = extractPdfOperators(decStr)
-        if (t) texts.push(t)
-      } catch {
-        // Ignore corrupted individual stream if other streams exist
+    const header = latin.slice(Math.max(0, sIdx - 280), sIdx)
+    let end = eIdx
+    if (latin[end - 1] === '\n') end--
+    if (latin[end - 1] === '\r') end--
+    let cur = bytes.subarray(dataStart, end)
+    try {
+      const filters = header.match(/\/(?:ASCII85Decode|ASCIIHexDecode|FlateDecode)\b/g) || []
+      for (const flt of filters) {
+        if (flt === '/ASCII85Decode') cur = decodeAscii85(cur)
+        else if (flt === '/ASCIIHexDecode') cur = decodeAsciiHex(cur)
+        else if (flt === '/FlateDecode') cur = await inflateBounded(cur, 'deflate', 4 * 1024 * 1024)
       }
+      if (filters.length || !/\/Subtype\s*\/Image\b/i.test(header)) {
+        const decStr = new TextDecoder('latin1').decode(cur)
+        if (!decStr.includes('c2pa.assertions') && !decStr.includes('jumdc2pa')) {
+          const t = extractPdfOperators(decStr)
+          if (t) {
+            pageIdx++
+            pages.push({ page: pageIdx, text: t })
+          }
+        }
+      }
+    } catch {
+      // Ignore corrupted individual stream if other streams exist
     }
     pos = eIdx + 9
   }
-  const joined = texts.join('\n').trim()
+  const joined = pages.map(p => p.text).join('\n').trim()
   if (!joined && !latin.includes('%%EOF') && !latin.includes('/Type')) {
-    return { encrypted: false, corrupted: true, text: '', links: [...links] }
+    return { encrypted: false, corrupted: true, text: '', pages: [], links: [...links] }
   }
-  return { encrypted: false, corrupted: false, text: joined, links: [...links] }
+  return { encrypted: false, corrupted: false, text: joined, pages, links: [...links] }
 }
 
 function extractImageMetadataText(bytes, ext) {
@@ -320,7 +388,7 @@ export async function inspectFileBuffer({ buffer, filename = '', mime = '', thre
     }
   }
 
-  let extractedText = '', links = [], encrypted = false, corrupted = false, macroPresent = false
+  let extractedText = '', links = [], pages = [], encrypted = false, corrupted = false, macroPresent = false
   let qrScanned = false, qrPayloads = [], ocrStatus = 'not_applicable'
 
   try {
@@ -329,8 +397,8 @@ export async function inspectFileBuffer({ buffer, filename = '', mime = '', thre
     const isImg = ['png', 'jpg', 'jpeg', 'webp'].includes(ext) || /^image\//.test(mime)
 
     if (isPdf) {
-      const pdf = await extractPdf(bytes)
-      encrypted = pdf.encrypted; corrupted = pdf.corrupted; extractedText = pdf.text; links = pdf.links
+      const pdf = await extractPdfContent(bytes)
+      encrypted = pdf.encrypted; corrupted = pdf.corrupted; extractedText = pdf.text; pages = pdf.pages || []; links = pdf.links
     } else if (isZip) {
       const z = await extractOfficeOrZip(bytes)
       encrypted = z.encrypted; extractedText = z.text; links = z.links; macroPresent = z.macroPresent
@@ -404,6 +472,11 @@ export async function inspectFileBuffer({ buffer, filename = '', mime = '', thre
   }
 
   const analysis = analyzeDocumentContext(extractedText, { filename, links, threatHashes })
+  const pageFindings = []
+  for (const pg of pages) {
+    const pa = analyzeDocumentContext(pg.text, { filename, links, threatHashes })
+    pageFindings.push({ page: pg.page, status: pa.status, indicators: pa.indicators || [], excerpt: redactSensitive(pa.excerpt || pg.text.slice(0, 160)) })
+  }
   const indicators = [...(analysis.indicators || [])]
   if (macroPresent) indicators.push('Macro-enabled Office document (vbaProject.bin present, not executed)')
   if (hashMatched) indicators.unshift('SHA-256 hash matches known malicious file')
@@ -430,6 +503,7 @@ export async function inspectFileBuffer({ buffer, filename = '', mime = '', thre
     qrScanned,
     qrPayloads,
     ocrStatus,
+    pages: pageFindings,
     links: links.slice(0, 20).map(redactUrlQuery),
     durationMs: Math.round((performance.now() - t0) * 100) / 100
   }

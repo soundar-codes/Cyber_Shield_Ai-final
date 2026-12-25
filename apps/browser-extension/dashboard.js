@@ -85,7 +85,7 @@ controls()
 addEventListener('focus',()=>controls())
 
 const byId=id=>document.getElementById(id)
-const fileInput=byId('file-input'),fileCancel=byId('file-cancel'),fileStatus=byId('file-status'),fileResult=byId('file-result'),hashConsent=byId('hash-consent')
+const fileInput=byId('file-input'),fileDrop=byId('file-drop'),fileCancel=byId('file-cancel'),fileStatus=byId('file-status'),fileResult=byId('file-result'),hashConsent=byId('hash-consent')
 let activeWorker=null,workerTimer=null
 function stopFileWorker(msg){
  if(workerTimer){clearTimeout(workerTimer);workerTimer=null}
@@ -94,8 +94,7 @@ function stopFileWorker(msg){
  if(msg&&fileStatus)fileStatus.textContent=msg
 }
 if(fileCancel)fileCancel.onclick=()=>stopFileWorker('Scan cancelled')
-if(fileInput)fileInput.onchange=async()=>{
- const file=fileInput.files?.[0]
+async function runFileScan(file){
  if(!file)return
  stopFileWorker()
  fileResult.replaceChildren()
@@ -119,16 +118,24 @@ if(fileInput)fileInput.onchange=async()=>{
    stopFileWorker()
    if(!d?.ok){fileStatus.textContent='Scan incomplete';fileResult.textContent=d?.error||'Inspection error';return}
    const r=d.result
-   fileStatus.textContent=`Analysis completed · ${r.status} (${r.durationMs} ms)`
+   fileStatus.textContent=`Analysis completed · ${r.status}${r.riskScore?' ('+r.riskScore+'/100)':''} (${r.durationMs} ms)`
    const summary=document.createElement('p')
    summary.textContent=`${r.filename} · ${r.reason}`
    const prov=document.createElement('p')
    prov.textContent=`Provenance: Metadata=${r.metadataChecked} | Content=${r.contentScanned} | Reputation=${r.reputationChecked} | QR=${r.qrScanned} | OCR=${r.ocrStatus}`
    fileResult.append(summary,prov)
+   if(r.pages?.length){
+    const pgP=document.createElement('p')
+    pgP.textContent='Pages: '+r.pages.map(p=>`Page ${p.page} (${p.status})`).join(', ')
+    fileResult.append(pgP)
+   }
    if(r.indicators?.length){
     const ul=document.createElement('ul')
     for(const ind of r.indicators){const li=document.createElement('li');li.textContent=ind;ul.append(li)}
     fileResult.append(ul)
+   }
+   if(r.links?.length){
+    const lp=document.createElement('p');lp.textContent='Embedded links: '+r.links.join(', ');fileResult.append(lp)
    }
    if(r.excerpt){
     const pre=document.createElement('pre');pre.textContent=r.excerpt;fileResult.append(pre)
@@ -137,4 +144,10 @@ if(fileInput)fileInput.onchange=async()=>{
   worker.onerror=()=>{stopFileWorker('Scan incomplete · worker error')}
   worker.postMessage({id:1,buffer:buf,filename:file.name,mime:file.type,threatHashes,fileHashes},[buf])
  }catch{stopFileWorker('Unable to inspect file')}
+}
+if(fileInput)fileInput.onchange=()=>{if(fileInput.files?.[0])runFileScan(fileInput.files[0])}
+if(fileDrop){
+ fileDrop.ondragover=e=>{e.preventDefault();fileDrop.style.borderColor='#22d3ee'}
+ fileDrop.ondragleave=()=>{fileDrop.style.borderColor='#475569'}
+ fileDrop.ondrop=e=>{e.preventDefault();fileDrop.style.borderColor='#475569';if(e.dataTransfer?.files?.[0])runFileScan(e.dataTransfer.files[0])}
 }

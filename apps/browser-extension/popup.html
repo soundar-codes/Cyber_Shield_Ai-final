@@ -12,4 +12,11 @@
 <button id="scan">Scan selection</button>
 <section role="status" aria-live="polite"><strong id="status">Ready</strong><p id="reason">Select one visible passage on HTTPS.</p></section>
 <button class="quiet" id="reset">Clear result</button>
+</details>
+<details open><summary>Scan File (PDF, DOCX, QR, Image)</summary>
+<div id="popup-drop" style="border:1px dashed #334155;border-radius:8px;padding:8px;margin:6px 0;text-align:center;font-size:12px">
+Drop a local file here or <input id="popup-file" type="file" accept=".pdf,.docx,.xlsx,.pptx,.txt,.csv,.html,.htm,.png,.jpg,.jpeg,.webp,.zip" style="max-width:100%;margin-top:4px">
+</div>
+<p id="popup-file-status" role="status" style="font-size:12px;margin:4px 0">Ready · Processed 100% locally</p>
+<div id="popup-file-result" style="font-size:12px"></div>
 </details><footer>On device · Telemetry off · Test build</footer></main><script type="module" src="popup.js"></script></html>
