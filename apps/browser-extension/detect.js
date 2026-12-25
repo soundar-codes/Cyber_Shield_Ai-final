@@ -1,5 +1,6 @@
 import {analyzeBehavior,extractUrls,inspectUrl,notice,redactSensitive,requestsCode} from './context.js'
 import model from './model.js'
+import {scoreV2, MODEL_V2_META} from './model-v2.js'
 
 export function margin(text, data=model) {
   const words = text.toLowerCase().match(/[a-z]+/g) ?? []
@@ -105,6 +106,19 @@ export function review(raw, data=model, opts={}) {
       if (/\b(?:install|download)\b.{0,35}\b(?:anydesk|teamviewer|remote access)\b/.test(part))
         return w('remote','A remote access tool is being requested. Do not give a stranger control of your device.')
     }
+    try {
+      if (typeof scoreV2 === 'function' && data !== null) {
+        const v2 = scoreV2(raw)
+        const v2Thresh = 0.62
+        if (v2 && Number.isFinite(v2.prob) && v2.prob >= v2Thresh && !/\b(?:never|do not|don't)\s+(?:share|give|send|enter)\b/.test(text)) {
+          if (/\b(?:free\s*entry|ringtone|txt\s*stop|reply\s*stop|unsubscribe|wkly|horoscope|std\s*rate|msg\s*&\s*data)\b/i.test(text)) {
+            return {status:'UNCERTAIN',family:'promo',threatCategory:'Promotional spam',reason:'Promotional or marketing spam pattern detected by local Engine v2 without confirmed financial theft demands.',indicators:['Promotional spam (Engine v2)'],riskScore:Math.round(v2.prob*50)}
+          }
+          const fam = /\b(?:otp|pin|password|cvv|kyc|account|login)\b/i.test(text) ? 'credentials' : (/\b(?:job|interview|offer|shortlisted|hr)\b/i.test(text) ? 'recruitment' : 'payment')
+          return warn(fam, `Local Engine v2 (${MODEL_V2_META?.version||'2.0'}) detected high-probability scam language (${Math.round(v2.prob*100)}%).`, [...indicators, 'Local TF-IDF Engine v2'])
+        }
+      }
+    } catch {}
     if (score>1 && /\b(send|give|share|pay|wire|transfer|buy|forward|provide)\b/.test(text))
       return uncertain('The local model found request language. Check the purpose and recipient independently.')
     if (notice(text) || /^[a-z #:'’.-]+$/.test(text) && /^(?:your (?:payment|order|appointment) (?:is confirmed|has shipped|was processed)|never share your otp|do not share your otp)[.!]?$/.test(text))

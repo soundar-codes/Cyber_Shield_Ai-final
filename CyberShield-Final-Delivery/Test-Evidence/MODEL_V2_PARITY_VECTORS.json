@@ -1,0 +1,26 @@
+{
+  "samples": [
+    "Sorry about that this is my mates phone and i didnt write it love Kate",
+    "Ok. Every night take a warm bath drink a cup of milk and you'll see a work of magic. You still need to loose weight. Just so that you know",
+    "It\u2018s \u00a36 to get in, is that ok?",
+    "Gud mrng dear hav a nice day",
+    "thesmszone.com lets you send free anonymous and masked messages..im sending this message from there..do you see the potential for abuse???",
+    "Time n Smile r the two crucial things in our life. Sometimes time makes us to forget smile, and sometimes someone's smile makes us to forget time gud noon",
+    "Never share your OTP with anyone.",
+    "Send OTP immediately to prevent account block.",
+    "Pay registration fee Rs 500 via UPI before receiving your job offer.",
+    "Your appointment is confirmed."
+  ],
+  "expectedProbs": [
+    0.011512,
+    0.036034,
+    0.01261,
+    0.022937,
+    0.413205,
+    0.039739,
+    0.066516,
+    0.390702,
+    0.436747,
+    0.060053
+  ]
+}
