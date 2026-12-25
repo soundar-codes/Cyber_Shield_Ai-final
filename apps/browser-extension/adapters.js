@@ -85,6 +85,7 @@ export function scanDocument(action,session,visit,onMutation){
  old.renew()
  if(!old.dirty)return []
  old.dirty=false
+ if(/^(?:www\.|encrypted\.)?google\.[a-z.]{2,}$|^(?:www\.)?(?:bing\.com|duckduckgo\.com|search\.yahoo\.com|search\.brave\.com|ecosia\.org|startpage\.com)$/i.test(location.hostname))return []
  const isGmailBody=location.hostname==='mail.google.com'
  const denied=isGmailBody
   ?'[data-cs-alert],[data-cs-badge],[data-cs-pill],input,textarea,select,option,form,[contenteditable],[role="textbox"],[hidden],[inert],[aria-hidden="true"],[autocomplete],code,script,style,[data-private],[role="searchbox"],[role="combobox"],[data-sensitive],template,noscript'

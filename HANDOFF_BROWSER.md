@@ -135,3 +135,17 @@
 - **14-Scenario Automated Acceptance (`tests/redirect_protection.py` in installed Brave):**
   - `redirectProtection14Scenarios: "PASS"`, `preventedBeforeConnection: 4`, `detectedAfterNavigation: 0`, `unwantedTabsClosed: 3`, `legitimateAllowed: 4`, `falsePositives: 0`.
   - Documented limitation: `page_script_location_replace_without_dnr` (direct same-tab `window.location.replace(...)` from page JS without a click/submit or `declarativeNetRequest` permission cannot be blocked before connection under the strict MV3 permission set).
+
+## 11. Real-Time Link Hover Protection, Search Engine Isolation & Search Shields
+
+- **Search Engine & Platform Reputation Isolation (`apps/browser-extension/context.js`, `monitor.js`):**
+  - `isSearchEngineHost()` and `isPlatformHost()` prevent Google, Bing, DuckDuckGo, WhatsApp, Gmail, and social platforms from being flagged as `High-risk download website` or `Potentially Unsafe Website` based on user search queries or external result snippets.
+  - `inspectDestinationLink()` evaluates each destination URL independently (DB match, brand impersonation, homograph, raw IP, shortener, redirect params, double-extension/executable downloads, deceptive visible-vs-actual host mismatch) without flagging benign streaming/movie keywords alone.
+- **Delegated Hover Protection, Custom Prohibited Cursor & Hover Card (`apps/browser-extension/monitor.js`):**
+  - Delegated `pointerover`/`pointerout` and `focusin`/`focusout` handlers evaluate links via a bounded 512-entry `linkCache`.
+  - High-risk links transform the cursor to a locally bundled red prohibited SVG (`PROHIBITED_CURSOR`, `not-allowed` fallback) with a red outline and `✕` mark; suspicious links show an amber outline and `!` mark; pointer exit immediately restores original styles.
+  - Compact floating `[data-cs-hover-card]` tooltip (`305px`, `#080F1C` dark navy, red/amber border, viewport-aware above/below placement, anti-flicker grace timer, `View detailed analysis` button) opens without covering the link; `showLinkGuard()` auto-closes any open hover card.
+- **Search Result Reputation Shields (`apps/browser-extension/monitor.js`):**
+  - `scanSearchResults()` adds non-duplicate inline SVG shields (`[data-cs-sr-shield]`: green `safe`, amber `suspicious`, red `high`, gray `unknown`) beside search results without altering ranking or text.
+- **12-Scenario Acceptance (`tests/link_hover.py` in installed Brave):**
+  - `linkHover12Scenarios: "PASS"`, `googleSiteFlagged: false`, `hoverVisibleMs: 122.6`, `outboundRequests: 0`, all 9 unique search shields verified, dynamic destination change and image-link interception verified, plus screenshot and WebM recording.

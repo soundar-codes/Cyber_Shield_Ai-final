@@ -83,6 +83,7 @@ def main():
             ctx.route('**/*', handle_route)
 
             manage = ctx.new_page()
+            manage.wait_for_timeout(300)
             manage.goto('chrome://extensions/')
             ident = manage.evaluate("async () => (await chrome.developerPrivate.getExtensionsInfo()).find(x => x.name.startsWith('CyberShield AI')).id")
             prefix = f'chrome-extension://{ident}/'

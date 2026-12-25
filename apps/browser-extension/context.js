@@ -346,9 +346,24 @@ export function isLegitimateAuthOrPaymentFlow(targetUrl){
  return false
 }
 
+export function isSearchEngineHost(host){
+ const h=String(host||'').toLowerCase()
+ return /^(?:www\.|encrypted\.)?google\.[a-z.]{2,}$/.test(h)||
+  /^(?:www\.)?(?:bing\.com|duckduckgo\.com|search\.yahoo\.com|search\.brave\.com|ecosia\.org|startpage\.com)$/.test(h)
+}
+
+export function isPlatformHost(host){
+ const h=String(host||'').toLowerCase()
+ return isSearchEngineHost(h)||
+  /^(?:web\.whatsapp\.com|mail\.google\.com|(?:www\.)?instagram\.com|(?:www\.)?linkedin\.com|(?:www\.)?facebook\.com|(?:www\.)?messenger\.com|web\.telegram\.org|discord\.com|outlook\.(?:live|office)\.com|x\.com|(?:www\.)?reddit\.com|(?:www\.)?youtube\.com)$/.test(h)
+}
+
 export function assessWebsiteReputation({url='',title='',text='',hasFakePlay=false,hasFakeDownload=false,hasFakeUpdate=false,downloadButtonCount=0,popupAttempts=0,redirectAttempts=0,threatHashes=null}={}){
  let host=''
  try{host=new URL(url).hostname.toLowerCase()}catch{}
+ if(isPlatformHost(host)){
+  return {category:isSearchEngineHost(host)?'Search engine':'Verified platform',technicalCategory:'Unknown reputation',copyrightCategory:null,risk:'unknown',indicators:[],domain:host}
+ }
  const urlVerdict=url?inspectUrl(url,threatHashes):{risk:'unknown',databaseMatch:false,reasonCodes:[]}
  const indicators=[]
  const add=s=>{if(!indicators.includes(s))indicators.push(s)}
@@ -424,4 +439,60 @@ export function classifyNavigationIntent({sourceUrl='',targetUrl='',userIntent='
   return {action:'block',severity:'high',reason:`Deceptive ${userIntent.replace('_',' ')} attempted external navigation to ${dstHost}.`,urlVerdict:targetVerdict}
  }
  return {action:'allow',severity:'safe',reason:'Normal user-initiated navigation',urlVerdict:targetVerdict}
+}
+
+export function inspectDestinationLink(rawUrl,visibleText='',threatHashes=null){
+ const unwrapped=unwrapGmailUrl(String(rawUrl||''))
+ let host=''
+ try{
+  const u=new URL(unwrapped)
+  if(!['http:','https:'].includes(u.protocol))return {url:unwrapped,host:'',risk:'unknown',databaseMatch:false,reputation:'unknown',matchedProvider:null,indicators:[],reason:'Non-HTTP link'}
+  host=u.hostname.toLowerCase()
+ }catch{
+  return {url:unwrapped,host:'',risk:'unknown',databaseMatch:false,reputation:'unknown',matchedProvider:null,indicators:[],reason:'Malformed URL'}
+ }
+ const v=inspectUrl(unwrapped,threatHashes)
+ const indicators=[]
+ const add=s=>{if(!indicators.includes(s))indicators.push(s)}
+ if(v.databaseMatch)add('Known malicious destination in local threat database')
+ for(const code of v.reasonCodes||[]){
+  if(code==='brand_impersonation')add('Brand impersonation domain')
+  else if(code==='homograph_or_userinfo')add('Lookalike or homograph characters')
+  else if(code==='shortener')add('Shortened URL hides final destination')
+  else if(code==='redirect_param')add('Suspicious external redirect parameter')
+  else if(code==='encoded_redirect')add('Encoded destination URL')
+  else if(code==='download')add('Executable or installable file download')
+  else if(code==='raw_ip')add('Raw IP address instead of domain')
+  else if(code==='suspicious_tld_path')add('Suspicious domain structure with account/login lure')
+ }
+ let dlVerdict=null
+ if(isDownloadUrl(unwrapped,false)){
+  dlVerdict=inspectDownloadCandidate({url:unwrapped,threatHashes})
+  if(dlVerdict.doubleExt)add(`Misleading double extension (.${dlVerdict.ext})`)
+  else if(dlVerdict.risk==='high')add(`High-risk file type (.${dlVerdict.ext})`)
+ }
+ const visHost=parseVisibleHost(visibleText)
+ if(visHost){
+  const normAct=host.replace(/^www\./,'')
+  if(normAct!==visHost&&!normAct.endsWith('.'+visHost)&&!visHost.endsWith('.'+normAct)){
+   add(`Deceptive link text (${visHost} -> ${normAct})`)
+  }
+ }
+ let risk=v.risk
+ if(dlVerdict?.risk==='high'||indicators.some(i=>i.startsWith('Deceptive link text')))risk='high'
+ else if(dlVerdict?.risk==='suspicious'&&risk==='unknown')risk='suspicious'
+ const isOfficialBrand=Object.values(brands).some(list=>list.some(d=>host===d||host.endsWith('.'+d)))
+ const knownSafe=risk==='unknown'&&(isLegitimateAuthOrPaymentFlow(unwrapped)||isOfficialBrand)
+ if(knownSafe)risk='safe'
+ return {
+  url:unwrapped,
+  host,
+  risk,
+  databaseMatch:Boolean(v.databaseMatch),
+  reputation:v.databaseMatch?'known_malicious':(knownSafe?'trusted_domain':'unknown'),
+  matchedProvider:v.matchedProvider||null,
+  indicators,
+  reason:indicators[0]||v.reason,
+  dlVerdict
+ }
 }
