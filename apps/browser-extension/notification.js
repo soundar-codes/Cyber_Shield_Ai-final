@@ -1,26 +1,26 @@
 // Shared CyberShieldNotification component and centralized UI design tokens.
 
 export const CS_UI_TOKENS = {
-  width: 340,
-  height: 300,
+  width: 380,
+  height: 360,
   marginTop: 16,
   marginRight: 16,
   radius: 16,
   padding: 16,
-  widgetWidth: 240,
-  widgetHeight: 52,
-  bg: 'linear-gradient(165deg, rgba(8,15,28,0.96) 0%, rgba(17,28,48,0.96) 100%)',
+  widgetWidth: 280,
+  widgetHeight: 60,
+  bg: 'linear-gradient(165deg, rgba(8,15,28,0.97) 0%, rgba(17,28,48,0.97) 100%)',
   bgSolid: '#080F1C',
   bgSecondary: '#111C30',
   text: '#F8FAFC',
-  textMuted: '#CBD5E1',
-  textSubtle: '#94A3B8',
+  textMuted: '#E2E8F0',
+  textSubtle: '#CBD5E1',
   severity: {
-    active: { accent: '#2DD4BF', border: 'rgba(45,212,191,0.55)', glow: 'rgba(45,212,191,0.18)', chipBg: 'rgba(45,212,191,0.14)', chipText: '#99F6E4' },
-    suspicious: { accent: '#F59E0B', border: 'rgba(245,158,11,0.72)', glow: 'rgba(245,158,11,0.2)', chipBg: 'rgba(245,158,11,0.14)', chipText: '#FDE68A' },
-    high: { accent: '#FF365F', border: 'rgba(255,54,95,0.75)', glow: 'rgba(255,54,95,0.24)', chipBg: 'rgba(255,54,95,0.15)', chipText: '#FECDD3' },
-    info: { accent: '#22D3EE', border: 'rgba(34,211,238,0.65)', glow: 'rgba(34,211,238,0.18)', chipBg: 'rgba(34,211,238,0.14)', chipText: '#A5F3FC' },
-    unavailable: { accent: '#94A3B8', border: 'rgba(148,163,184,0.45)', glow: 'rgba(148,163,184,0.12)', chipBg: 'rgba(148,163,184,0.14)', chipText: '#E2E8F0' }
+    active: { accent: '#2DD4BF', border: 'rgba(45,212,191,0.78)', glow: 'rgba(45,212,191,0.24)', chipBg: 'rgba(45,212,191,0.16)', chipText: '#99F6E4' },
+    suspicious: { accent: '#F59E0B', border: 'rgba(245,158,11,0.88)', glow: 'rgba(245,158,11,0.28)', chipBg: 'rgba(245,158,11,0.16)', chipText: '#FDE68A' },
+    high: { accent: '#FF365F', border: 'rgba(255,54,95,0.92)', glow: 'rgba(255,54,95,0.32)', chipBg: 'rgba(255,54,95,0.18)', chipText: '#FECDD3' },
+    info: { accent: '#22D3EE', border: 'rgba(34,211,238,0.82)', glow: 'rgba(34,211,238,0.24)', chipBg: 'rgba(34,211,238,0.16)', chipText: '#A5F3FC' },
+    unavailable: { accent: '#94A3B8', border: 'rgba(148,163,184,0.65)', glow: 'rgba(148,163,184,0.16)', chipBg: 'rgba(148,163,184,0.16)', chipText: '#E2E8F0' }
   }
 }
 
@@ -54,7 +54,7 @@ export function showCyberShieldNotification({
   onCheckboxChange = null,
   actions = [],
   dragKey = 'notif',
-  topOffset = 76,
+  topOffset = 84,
   makeDraggableFn = null,
   onClose = null,
   autoCloseMs = 0
@@ -64,20 +64,21 @@ export function showCyberShieldNotification({
   const box = document.createElement('div')
   box.setAttribute(dataAttr, '')
   box.setAttribute('data-cs-unified-notif', '1')
-  box.style.cssText = `all:initial!important;display:block!important;position:fixed!important;top:${topOffset}px!important;right:${CS_UI_TOKENS.marginRight}px!important;z-index:2147483647!important;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif!important`
+  box.style.cssText = `all:initial!important;display:block!important;position:fixed!important;top:${topOffset}px!important;right:${CS_UI_TOKENS.marginRight}px!important;z-index:2147483647!important;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif!important;font-size:16px!important;zoom:1!important`
 
   const root = box.attachShadow({ mode: 'closed' })
   const st = document.createElement('style')
   st.textContent = `
+    :host{all:initial;font-size:16px;line-height:1.5}
     @keyframes csUIn{from{opacity:0;transform:translate3d(24px,0,0) scale(.97)}to{opacity:1;transform:none}}
     @keyframes csUOut{from{opacity:1;transform:none}to{opacity:0;transform:translate3d(24px,0,0) scale(.97)}}
-    @keyframes csURipple{0%{transform:scale(.9);opacity:.5}100%{transform:scale(1.65);opacity:0}}
+    @keyframes csURipple{0%{transform:scale(.9);opacity:.55}100%{transform:scale(1.65);opacity:0}}
     @keyframes csUBar{from{width:0}to{width:var(--risk,75%)}}
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
     .panel{
       width:min(${CS_UI_TOKENS.width}px, calc(100vw - 32px));
       height:${CS_UI_TOKENS.height}px;
-      max-height:calc(100vh - 96px);
+      max-height:calc(100vh - 104px);
       display:flex;
       flex-direction:column;
       box-sizing:border-box;
@@ -86,9 +87,9 @@ export function showCyberShieldNotification({
       background:${CS_UI_TOKENS.bg};
       backdrop-filter:blur(16px);
       border:1.5px solid ${sev.border};
-      box-shadow:0 20px 48px rgba(0,0,0,.62), 0 0 22px ${sev.glow};
+      box-shadow:0 24px 56px rgba(0,0,0,.72), 0 0 28px ${sev.glow};
       color:${CS_UI_TOKENS.text};
-      font:400 12.5px/1.42 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+      font:400 15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
       direction:ltr;
       overflow:hidden;
       animation:csUIn .24s cubic-bezier(.22,1,.36,1);
@@ -96,42 +97,42 @@ export function showCyberShieldNotification({
     }
     .panel.out{animation:csUOut .16s ease-in forwards}
     .panel::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,${sev.accent},#22D3EE,${sev.accent});pointer-events:none}
-    .hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 auto;margin-bottom:6px;cursor:grab}
-    .hdr-l{display:flex;align-items:center;gap:7px;min-width:0;font:700 10px/1.2 system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:${sev.accent}}
-    .ico{position:relative;display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:${sev.chipBg};color:${sev.accent};flex-shrink:0}
-    .ico::after{content:'';position:absolute;inset:0;border-radius:7px;border:1.5px solid ${sev.border};animation:csURipple 1.3s ease-out 1 forwards;pointer-events:none}
-    .cat{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .x{all:unset;display:grid;place-items:center;width:22px;height:22px;border-radius:6px;color:${CS_UI_TOKENS.textSubtle};font:600 15px/1 system-ui,sans-serif;cursor:pointer;flex-shrink:0}
-    .x:hover{background:rgba(148,163,184,.2);color:${CS_UI_TOKENS.text}}
+    .hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:0 0 auto;margin-bottom:8px;cursor:grab}
+    .hdr-l{display:flex;align-items:center;gap:8px;min-width:0;font:700 13px/1.3 system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:${sev.accent}}
+    .ico{position:relative;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:${sev.chipBg};color:${sev.accent};flex-shrink:0}
+    .ico::after{content:'';position:absolute;inset:0;border-radius:8px;border:1.5px solid ${sev.border};animation:csURipple 1.3s ease-out 1 forwards;pointer-events:none}
+    .cat{overflow-wrap:anywhere}
+    .x{all:unset;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;color:${CS_UI_TOKENS.textSubtle};font:700 18px/1 system-ui,sans-serif;cursor:pointer;flex-shrink:0}
+    .x:hover{background:rgba(148,163,184,.24);color:${CS_UI_TOKENS.text}}
     .x:focus-visible{outline:2px solid #22D3EE}
-    .trow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 auto;margin-bottom:6px}
-    h2{margin:0;font:700 15px/1.2 system-ui,sans-serif;color:${CS_UI_TOKENS.text};overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-    .pill{font:700 10px/1 system-ui,sans-serif;padding:3px 7px;border-radius:999px;background:${sev.chipBg};color:${sev.chipText};border:1px solid ${sev.border};white-space:nowrap;flex-shrink:0}
-    .body{flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:2px;display:flex;flex-direction:column;gap:6px}
-    .body::-webkit-scrollbar{width:4px}
-    .body::-webkit-scrollbar-thumb{background:rgba(148,163,184,.3);border-radius:4px}
-    .summary{margin:0;font:400 12px/1.38 system-ui,sans-serif;color:${CS_UI_TOKENS.textMuted}}
-    .preview{font:500 11.5px/1.38 ui-monospace,SFMono-Regular,monospace;color:${CS_UI_TOKENS.text};background:rgba(8,15,28,.82);border:1px solid rgba(148,163,184,.18);border-radius:8px;padding:6px 8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;flex:0 0 auto}
-    .rtrack{height:4px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;flex:0 0 auto}
+    .trow{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex:0 0 auto;margin-bottom:8px}
+    h2{margin:0;font:700 20px/1.3 system-ui,sans-serif;color:${CS_UI_TOKENS.text};overflow-wrap:anywhere}
+    .pill{font:700 13px/1.2 system-ui,sans-serif;padding:4px 9px;border-radius:999px;background:${sev.chipBg};color:${sev.chipText};border:1px solid ${sev.border};white-space:nowrap;flex-shrink:0}
+    .body{flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:4px;display:flex;flex-direction:column;gap:10px}
+    .body::-webkit-scrollbar{width:5px}
+    .body::-webkit-scrollbar-thumb{background:rgba(148,163,184,.36);border-radius:4px}
+    .summary{margin:0;font:400 15px/1.5 system-ui,sans-serif;color:${CS_UI_TOKENS.textMuted}}
+    .preview{font:500 14px/1.5 ui-monospace,SFMono-Regular,monospace;color:${CS_UI_TOKENS.text};background:rgba(8,15,28,.86);border:1px solid rgba(148,163,184,.22);border-radius:10px;padding:8px 10px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;flex:0 0 auto}
+    .rtrack{height:6px;background:rgba(255,255,255,.1);border-radius:99px;overflow:hidden;flex:0 0 auto}
     .rfill{height:100%;width:var(--risk,75%);background:linear-gradient(90deg,#F59E0B,${sev.accent});border-radius:99px;animation:csUBar .5s ease-out forwards}
-    .chips{display:flex;flex-wrap:wrap;gap:4px}
-    .chip{font:600 10px/1.2 system-ui,sans-serif;padding:2px 7px;border-radius:999px;background:${sev.chipBg};color:${sev.chipText};border:1px solid ${sev.border}}
-    ul{margin:0;padding-left:16px;font-size:11.5px;color:${CS_UI_TOKENS.textMuted}}
-    li{margin:2px 0}
-    .advice{font:400 11.5px/1.35 system-ui,sans-serif;background:${CS_UI_TOKENS.bgSecondary};border:1px solid rgba(148,163,184,.18);border-radius:8px;padding:6px 8px;color:${CS_UI_TOKENS.textMuted}}
-    details{border-radius:8px;background:rgba(17,28,48,.65);border:1px solid rgba(148,163,184,.18);padding:5px 8px;font-size:11px;color:${CS_UI_TOKENS.textSubtle}}
-    summary{cursor:pointer;font:600 11px/1.2 system-ui,sans-serif;color:#22D3EE;user-select:none}
-    .dtxt{margin-top:4px;word-break:break-word;color:${CS_UI_TOKENS.textMuted}}
-    .ack{display:flex;align-items:flex-start;gap:6px;font-size:11px;color:${CS_UI_TOKENS.textMuted};cursor:pointer}
-    .acts{display:flex;flex-wrap:wrap;gap:6px;flex:0 0 auto;margin-top:8px;padding-top:6px;border-top:1px solid rgba(148,163,184,.14)}
-    button{all:unset;box-sizing:border-box;cursor:pointer;border-radius:8px;padding:6px 10px;font:600 11.5px/1.2 system-ui,sans-serif;transition:transform .12s,filter .12s}
+    .chips{display:flex;flex-wrap:wrap;gap:6px}
+    .chip{font:600 13px/1.35 system-ui,sans-serif;padding:4px 9px;border-radius:999px;background:${sev.chipBg};color:${sev.chipText};border:1px solid ${sev.border}}
+    ul{margin:0;padding-left:18px;font-size:13px;line-height:1.5;color:${CS_UI_TOKENS.textMuted}}
+    li{margin:3px 0}
+    .advice{font:400 13.5px/1.5 system-ui,sans-serif;background:${CS_UI_TOKENS.bgSecondary};border:1px solid rgba(148,163,184,.22);border-radius:10px;padding:8px 10px;color:${CS_UI_TOKENS.textMuted}}
+    details{border-radius:10px;background:rgba(17,28,48,.72);border:1px solid rgba(148,163,184,.22);padding:7px 10px;font-size:13px;line-height:1.5;color:${CS_UI_TOKENS.textSubtle}}
+    summary{cursor:pointer;font:600 13px/1.4 system-ui,sans-serif;color:#22D3EE;user-select:none}
+    .dtxt{margin-top:6px;word-break:break-word;color:${CS_UI_TOKENS.textMuted};font-size:13px;line-height:1.5}
+    .ack{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.5;color:${CS_UI_TOKENS.textMuted};cursor:pointer}
+    .acts{display:flex;flex-wrap:wrap;gap:8px;flex:0 0 auto;margin-top:10px;padding-top:8px;border-top:1px solid rgba(148,163,184,.18)}
+    button{all:unset;box-sizing:border-box;cursor:pointer;border-radius:9px;padding:8px 13px;font:600 14px/1.25 system-ui,sans-serif;transition:transform .12s,filter .12s}
     button:hover{filter:brightness(1.08);transform:translateY(-1px)}
     button:active{transform:scale(.97)}
     button:disabled{opacity:.45;cursor:not-allowed;transform:none}
     button:focus-visible{outline:2px solid #22D3EE;outline-offset:1px}
     .pri{background:linear-gradient(135deg,#2DD4BF,#22D3EE);color:#080F1C;font-weight:700}
-    .sec{background:${CS_UI_TOKENS.bgSecondary};color:${CS_UI_TOKENS.text};border:1px solid rgba(148,163,184,.28)}
-    .danger{background:transparent;color:#FCA5A5;border:1px solid rgba(255,54,95,.4)}
+    .sec{background:${CS_UI_TOKENS.bgSecondary};color:${CS_UI_TOKENS.text};border:1px solid rgba(148,163,184,.32)}
+    .danger{background:transparent;color:#FCA5A5;border:1px solid rgba(255,54,95,.45)}
   `
 
   const panel = document.createElement('section')
@@ -153,8 +154,8 @@ export function showCyberShieldNotification({
   ico.className = 'ico'
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   svg.setAttribute('viewBox', '0 0 24 24')
-  svg.setAttribute('width', '14')
-  svg.setAttribute('height', '14')
+  svg.setAttribute('width', '17')
+  svg.setAttribute('height', '17')
   svg.setAttribute('fill', 'none')
   svg.setAttribute('stroke', 'currentColor')
   svg.setAttribute('stroke-width', '2.2')

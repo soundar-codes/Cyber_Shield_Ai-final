@@ -126,16 +126,31 @@ def main():
                     pg.locator('[data-cs-pill]').first.click(position={'x': 40, 'y': 10})
                     pg.wait_for_timeout(300)
                     m = measure_ui(pg)
-                assert m['badge'] == {'w': 240, 'h': 52, 'top': 16, 'right': 16}, f'{name} badge: {m}'
-                if m['notif'] is None:
-                    print('DEBUG', name, pg.evaluate("() => [...document.documentElement.children].map(c=>c.tagName+':'+[...c.attributes].map(a=>a.name).join(','))"))
-                assert m['notif'] == {'w': 340, 'h': 300, 'top': 76, 'right': 16}, f'{name} notif: {m}'
+                assert m['badge'] == {'w': 280, 'h': 60, 'top': 16, 'right': 16}, f'{name} badge: {m}'
+                assert m['notif'] == {'w': 380, 'h': 360, 'top': 84, 'right': 16}, f'{name} notif: {m}'
                 assert m['noOverlap'] is True, f'{name} overlap: {m}'
                 assert m['notifCount'] == 1, f'{name} count: {m}'
                 if shot:
                     pg.screenshot(path=str(SHOTS_DIR / shot))
                 pg.close()
                 results[name] = m
+
+            # Verify zoom levels (75%, 90%, 100%, 110%, 125%) on 1366x768 and 1920x1080
+            zoom_checks = []
+            pg_z = ctx.new_page()
+            for vp in ({'width': 1366, 'height': 768}, {'width': 1920, 'height': 1080}):
+                pg_z.set_viewport_size(vp)
+                pg_z.goto('https://web.whatsapp.com/', wait_until='domcontentloaded')
+                pg_z.wait_for_timeout(700)
+                for z in (0.75, 0.9, 1.0, 1.1, 1.25):
+                    pg_z.evaluate(f"() => {{ document.documentElement.style.zoom = '{z}'; }}")
+                    pg_z.wait_for_timeout(120)
+                    mz = measure_ui(pg_z)
+                    assert mz['noOverlap'] is True, (vp, z, mz)
+                    assert mz['notif'] is not None and mz['notif']['w'] <= vp['width'], (vp, z, mz)
+                    zoom_checks.append({'vp': f"{vp['width']}x{vp['height']}", 'zoom': z, 'notif': mz['notif']})
+            pg_z.close()
+            results['zoom_matrix_count'] = len(zoom_checks)
 
             ctx.close()
     finally:
