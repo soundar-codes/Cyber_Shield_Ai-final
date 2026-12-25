@@ -147,6 +147,21 @@ function assessWebsite({
       evidence: []
     }
   }
+  if (host === 'localhost' || host === '127.0.0.1' || host === '::1') {
+    return {
+      domain: host,
+      websiteCategory: 'Local development host',
+      distributionClassification: null,
+      adRisk: 'unknown',
+      redirectRisk: 'low',
+      downloadRisk: 'unknown',
+      phishingReputation: 'unknown',
+      malwareReputation: 'unknown',
+      overallRisk: 'unknown',
+      classificationSource: 'Local loopback isolation',
+      evidence: []
+    }
+  }
   if (SEARCH_HOSTS.test(host)) {
     return {
       domain: host,
@@ -2072,7 +2087,7 @@ function show(el,a,big,rawText='',opts={}){
   x.onkeydown=e=>{if(e.isTrusted&&(e.key==='Enter'||e.key===' '))dismiss()}
   hdr.append(hl,x)
   const trow=document.createElement('div');trow.className='title-row'
-  const h2=document.createElement('h2');h2.textContent=isUrl?'MALICIOUS URL':(isHigh?'SCAM DETECTED':'SUSPICIOUS MESSAGE')
+  const h2=document.createElement('h2');h2.textContent=isUrl?(a.databaseMatch?'MALICIOUS URL':'Suspicious Link Detected'):(isHigh?'SCAM DETECTED':'SUSPICIOUS MESSAGE')
   const cnt=document.createElement('span');cnt.className='cnt'
   const refreshCnt=()=>{const n=instances.size;cnt.textContent=n>1?n+' threats':'Active'}
   refreshCnt()
@@ -2843,7 +2858,7 @@ function showDocWarning(res){
  const clsBtn=document.createElement('button');clsBtn.type='button';clsBtn.textContent='×';clsBtn.style.padding='2px 7px'
  clsBtn.onclick=()=>{box.remove();if(docAlertBox===box)docAlertBox=null}
  top.append(clsBtn)
- const h3=document.createElement('h3');h3.textContent=isHigh?'HIGH-RISK DOCUMENT DETECTED':'SUSPICIOUS DOCUMENT DETECTED'
+ const h3=document.createElement('h3');h3.textContent='Suspicious Document Detected'
  const fn=document.createElement('div');fn.className='fn'
  const flaggedPages=(res.pages||[]).filter(p=>p.status==='SUSPICIOUS').map(p=>'Page '+p.page).join(', ')
  fn.textContent=`Filename: ${res.filename}${flaggedPages?' · '+flaggedPages:''}`
@@ -2871,13 +2886,14 @@ function showDocWarning(res){
  makeDraggable(box,top,'docAlert',box)
 }
 
-async function analyzeAttachmentBytes(bytes,filename,statusEl,reopenBtn){
- statusEl.textContent='Scanning document…'
+async function analyzeAttachmentBytes(bytes,filename,statusEl,reopenBtn,pillEl){
+ statusEl.textContent='Scanning'
+ statusEl.style.color='#22D3EE'
  try{
-  if(bytes.byteLength>15*1024*1024){statusEl.textContent='Unable to inspect (>15 MB)';return}
+  if(bytes.byteLength>15*1024*1024){statusEl.textContent='Content unavailable';statusEl.style.color='#94A3B8';return}
   const pdf=await extractPdfContent(bytes)
-  if(pdf.encrypted){statusEl.textContent='Password protected · Unable to inspect';return}
-  if(pdf.corrupted){statusEl.textContent='Scan incomplete · Corrupted PDF';return}
+  if(pdf.encrypted){statusEl.textContent='Content unavailable';statusEl.style.color='#94A3B8';return}
+  if(pdf.corrupted){statusEl.textContent='Scan incomplete';statusEl.style.color='#F59E0B';return}
   const res=analyzeDocumentContext(pdf.text,{filename,links:pdf.links,threatHashes})
   const pageFindings=(pdf.pages||[]).map(pg=>{
    const pa=analyzeDocumentContext(pg.text,{filename,links:pdf.links,threatHashes})
@@ -2888,14 +2904,22 @@ async function analyzeAttachmentBytes(bytes,filename,statusEl,reopenBtn){
    const high=full.riskScore>=70
    statusEl.textContent=high?'High-risk document':'Suspicious document'
    statusEl.style.color=high?'#FF365F':'#F59E0B'
-   if(reopenBtn){reopenBtn.hidden=false;reopenBtn.onclick=()=>showDocWarning(full)}
+   if(pillEl)pillEl.style.borderColor=high?'rgba(255,54,95,.6)':'rgba(245,158,11,.6)'
+   if(reopenBtn){reopenBtn.hidden=false;reopenBtn.style.display='inline';reopenBtn.onclick=e=>{e.preventDefault();e.stopPropagation();showDocWarning(full)}}
    showDocWarning(full)
+  }else if(full.status==='UNCERTAIN'){
+   statusEl.textContent='Scan incomplete'
+   statusEl.style.color='#94A3B8'
+  }else if(full.privacySensitivity==='sensitive_personal_document'){
+   statusEl.textContent='Sensitive document'
+   statusEl.style.color='#22D3EE'
   }else{
-   statusEl.textContent='No identified threats'
+   statusEl.textContent='No scam indicators found'
    statusEl.style.color='#10B981'
   }
  }catch{
-  statusEl.textContent='Unable to inspect'
+  statusEl.textContent='Content unavailable'
+  statusEl.style.color='#94A3B8'
  }
 }
 
@@ -2903,35 +2927,53 @@ function scanAttachments(){
  if(!document.body)return
  const sel='a[download$=".pdf" i],a[href$=".pdf" i],a[href^="data:application/pdf"],[data-testid*="document"],[download_url],[data-attachment-id],.aQH .aZo,a[href*="disp=attd"]'
  const nodes=document.querySelectorAll(sel)
- for(let i=0;i<Math.min(nodes.length,20);i++){
-  const el=nodes[i]
-  if(decoratedAttachments.has(el)||el.closest('[data-cs-badge],[data-cs-alert],[data-cs-guard],[data-cs-doc-alert],[data-cs-att-badge]'))continue
+ const seenRoots=new Set()
+ for(let i=0;i<Math.min(nodes.length,30);i++){
+  const raw=nodes[i]
+  if(raw.closest('[data-cs-badge],[data-cs-alert],[data-cs-guard],[data-cs-doc-alert],[data-cs-att-badge]'))continue
+  // Normalize nested WhatsApp/Gmail attachment elements to one canonical logical attachment container
+  const msgRoot=raw.closest('[data-id],[data-message-id],.aQH .aZo')
+  let el=raw
+  if(msgRoot){
+   const outerDoc=msgRoot.querySelector('[data-testid*="document"],[data-attachment-id],a[download$=".pdf" i],a[href$=".pdf" i],a[href^="data:application/pdf"]')
+   if(outerDoc&&outerDoc.contains(raw))el=outerDoc
+  }
+  if(seenRoots.has(el)||decoratedAttachments.has(el)||el.hasAttribute('data-cs-att-id'))continue
+  if(msgRoot&&(msgRoot.querySelector('[data-cs-att-badge]')||msgRoot.parentElement?.querySelector(':scope > [data-cs-att-badge]')))continue
+  if(el.nextElementSibling?.hasAttribute?.('data-cs-att-badge')||el.querySelector?.('[data-cs-att-badge]'))continue
+  seenRoots.add(el)
   decoratedAttachments.add(el)
-  const href=el.getAttribute('href')||''
+  const href=el.getAttribute('href')||el.querySelector?.('a[href]')?.getAttribute('href')||''
   const dlName=el.getAttribute('download')||el.getAttribute('title')||el.getAttribute('aria-label')||(href.split('/').pop()?.split('?')[0])||'attachment.pdf'
+  el.setAttribute('data-cs-att-id',dlName.slice(0,40))
   const bar=document.createElement('span')
   bar.setAttribute('data-cs-att-badge','')
-  bar.style.cssText='display:inline-flex;align-items:center;gap:6px;margin-left:8px;padding:3px 8px;border-radius:8px;background:#080F1C;border:1px solid rgba(34,211,238,.45);font:600 11px/1.2 system-ui,sans-serif;color:#E2E8F0;vertical-align:middle'
-  const stEl=document.createElement('span');stEl.textContent='Scan available'
-  const btn=document.createElement('button');btn.type='button';btn.textContent='Scan with CyberShield'
-  btn.style.cssText='all:unset;cursor:pointer;padding:2px 7px;border-radius:5px;background:#2DD4BF;color:#080F1C;font-weight:700'
-  const reopen=document.createElement('button');reopen.type='button';reopen.textContent='View';reopen.hidden=true
-  reopen.style.cssText='all:unset;cursor:pointer;color:#22D3EE;text-decoration:underline'
+  bar.style.cssText='display:inline-flex;align-items:center;gap:5px;margin-left:6px;padding:2px 7px;border-radius:999px;background:#080F1C;border:1px solid rgba(34,211,238,.4);font:600 10.5px/1.2 system-ui,sans-serif;color:#CBD5E1;vertical-align:middle;white-space:nowrap'
+  const dot=document.createElement('span')
+  dot.style.cssText='width:6px;height:6px;border-radius:50%;background:#22D3EE;flex:0 0 auto'
+  const stEl=document.createElement('span');stEl.textContent='Content unavailable'
+  const act=document.createElement('button');act.type='button';act.textContent='Scan PDF'
+  act.title='Select local PDF to scan on-device'
+  act.style.cssText='all:unset;cursor:pointer;padding:1px 5px;border-radius:999px;background:rgba(45,212,191,.16);color:#2DD4BF;font-weight:700;font-size:10px'
+  const reopen=document.createElement('button');reopen.type='button';reopen.textContent='Details';reopen.hidden=true
+  reopen.style.cssText='all:unset;display:none;cursor:pointer;color:#22D3EE;text-decoration:underline;font-size:10px'
   const inp=document.createElement('input');inp.type='file';inp.accept='.pdf';inp.hidden=true
   inp.onchange=async()=>{
    const f=inp.files?.[0];if(!f)return
+   act.hidden=true;act.style.display='none'
    const buf=new Uint8Array(await f.arrayBuffer())
-   await analyzeAttachmentBytes(buf,f.name,stEl,reopen)
+   await analyzeAttachmentBytes(buf,f.name,stEl,reopen,bar)
   }
-  btn.onclick=e=>{e.preventDefault();e.stopPropagation();inp.click()}
-  bar.append(stEl,btn,reopen,inp)
+  act.onclick=e=>{e.preventDefault();e.stopPropagation();inp.click()}
+  bar.append(dot,stEl,act,reopen,inp)
   el.after(bar)
   if(href.startsWith('data:application/pdf;base64,')){
    try{
+    act.hidden=true;act.style.display='none'
     const bin=atob(href.slice('data:application/pdf;base64,'.length))
     const bytes=new Uint8Array(bin.length)
     for(let k=0;k<bin.length;k++)bytes[k]=bin.charCodeAt(k)
-    analyzeAttachmentBytes(bytes,dlName,stEl,reopen)
+    analyzeAttachmentBytes(bytes,dlName,stEl,reopen,bar)
    }catch{}
   }
  }

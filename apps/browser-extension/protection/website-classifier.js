@@ -35,6 +35,21 @@ export function assessWebsite({
       evidence: []
     }
   }
+  if (host === 'localhost' || host === '127.0.0.1' || host === '::1') {
+    return {
+      domain: host,
+      websiteCategory: 'Local development host',
+      distributionClassification: null,
+      adRisk: 'unknown',
+      redirectRisk: 'low',
+      downloadRisk: 'unknown',
+      phishingReputation: 'unknown',
+      malwareReputation: 'unknown',
+      overallRisk: 'unknown',
+      classificationSource: 'Local loopback isolation',
+      evidence: []
+    }
+  }
   if (SEARCH_HOSTS.test(host)) {
     return {
       domain: host,
