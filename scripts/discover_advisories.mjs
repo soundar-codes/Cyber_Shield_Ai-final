@@ -51,6 +51,7 @@ for (const src of sources) {
   }
 }
 
+fs.mkdirSync(path.dirname(OUT), { recursive: true })
 fs.writeFileSync(OUT, JSON.stringify({
   generatedAt: new Date().toISOString(),
   policy: 'Automatic advisory discovery extracts candidate phrases for human review only; no candidate is auto-activated or used for automatic model retraining.',
