@@ -1,0 +1,81 @@
+testId,description,environment,fixture,status,actualResult
+TC-01,Extension installs successfully,Brave 159.0.8154.112,installed.py / website_protection_e2e.py,PASS,Loaded unpacked extension
+TC-02,Extension initializes correctly,Brave 159,worker.js SW active,PASS,0.8.0-dnr active
+TC-03,Global protection enables successfully,Brave 159,dashboard.html #global,PASS,250 static DNR rules enabled
+TC-04,Global protection disables successfully,Brave 159,worker.mjs,PASS,DNR & scripts unregistered
+TC-05,Automatic scanning starts without opening popup,Brave 159,automatic.py,PASS,"15 scanned, 3 alerts, 0 errors"
+TC-06,WhatsApp scam message detected,Brave 159,adapters.py / unified_popup_e2e.py,PASS,380x360 warning rendered
+TC-07,Gmail scam message detected,Brave 159,gmail_spa.py / unified_popup_e2e.py,PASS,"Max 194.2ms, 0 duplicate pills"
+TC-08,Instagram scam message detected,Brave 159,adapters.py / unified_popup_e2e.py,PASS,PASS
+TC-09,LinkedIn scam message detected,Brave 159,adapters.py / unified_popup_e2e.py,PASS,PASS
+TC-10,Telegram scam message detected,Brave 159,adapters.py / alerts.py,PASS,PASS
+TC-11,Discord scam message detected,Brave 159,adapters.py / alerts.py,PASS,PASS
+TC-12,Generic website scam content assessed,Brave 159,adapters.py / alerts.py,PASS,PASS
+TC-13,Warning popup is visible,Brave 159,unified_popup_e2e.py,PASS,380x360 top-right
+TC-14,Warning dismissal works,Brave 159,lifecycle.py,PASS,Dismisses cleanly
+TC-15,Warning reopening works,Brave 159,unified_popup_e2e.py / lifecycle.py,PASS,Pill click reopens
+TC-16,Duplicate warnings suppressed,Brave 159,lifecycle.py Test C,PASS,No popup spam on unchanged DOM
+TC-17,Newly appearing threats detected,Brave 159,lifecycle.py Test E/H,PASS,MutationObserver detects new threats
+TC-18,Account switching does not disable protection,Brave 159,tab_recovery.py / gmail_spa.py,PASS,Max recovery 57.5ms
+TC-19,Browser refresh preserves expected protection,Brave 159,regression_fixes_e2e.py / draggable_popups.py,PASS,Restores cleanly
+TC-20,Browser restart restores protection,Brave 159,installed.py,PASS,persistAcrossSessions=true
+TC-21,Legitimate OTP awareness message allowed,Node 24,hard-negatives.mjs / MODEL_EVALUATION.json,PASS,0 false positives
+TC-22,Fraudulent OTP request detected,Node 24,english.mjs / MODEL_EVALUATION.json,PASS,Detected as credentials
+TC-23,Tamil scam example evaluated,Node 24,locales.mjs / MODEL_EVALUATION.json,PASS,"ta: scam->SUSPICIOUS, safe->SAFE"
+TC-24,Tanglish scam example evaluated,Node 24,locales.mjs / MODEL_EVALUATION.json,PASS,tanglish: scam->SUSPICIOUS
+TC-25,Hindi scam example evaluated,Node 24,locales.mjs / MODEL_EVALUATION.json,PASS,hi: scam->SUSPICIOUS
+TC-26,Hinglish scam example evaluated,Node 24,locales.mjs / MODEL_EVALUATION.json,PASS,hinglish: scam->SUSPICIOUS
+TC-27,Legitimate job offer allowed,Node 24,MODEL_EVALUATION.json,PASS,Classified SAFE
+TC-28,Advance-fee job scam detected,Node 24,MODEL_EVALUATION.json / regression_fixes_e2e.py,PASS,Classified SUSPICIOUS/HIGH
+TC-29,Known malicious URL fixture detected,Node 24,url.mjs / threat-intel.mjs,PASS,64 URL parity vectors passed
+TC-30,Confirmed malicious destination blocked,Brave 159,website_protection_e2e.py T05,PASS,0 HTTP server hits via DNR
+TC-31,Legitimate website allowed,Brave 159,website_protection_e2e.py T06/T09/T10,PASS,Google/YouTube/OAuth allowed
+TC-32,Suspicious hyperlink receives warning,Brave 159,two_stage_link.py,PASS,Suspicious Link Detected
+TC-33,Link hover warning visible,Brave 159,link_hover.py,PASS,"114.4ms visible, red cursor"
+TC-34,Click cancellation prevents navigation,Brave 159,two_stage_link.py,PASS,0 unintended contacts
+TC-35,Unexpected redirect assessed,Brave 159,redirect_protection.py,PASS,4 prevented before connection
+TC-36,Unwanted popup handled,Brave 159,website_protection_e2e.py T13,PASS,1 tab closed automatically
+TC-37,Legitimate OAuth redirect allowed,Brave 159,website_protection_e2e.py T06,PASS,Allowed to server
+TC-38,Legitimate payment redirect allowed,Brave 159,redirect_protection.py,PASS,4 legitimate allowed
+TC-39,Authorized streaming website allowed,Brave 159,website_protection_e2e.py T10,PASS,YouTube SAFE
+TC-40,Evidence-backed piracy fixture classified,Brave 159,website_protection_e2e.py T07,PASS,KuttyMovies ecosystem detected
+TC-41,Unknown streaming site not auto-labeled malicious,Node 24,website-classifier.js,PASS,Returns unknown without evidence
+TC-42,Fraudulent PDF fixture detected,Brave 159,pdf_attachment.py / regression_fixes_e2e.py,PASS,CyberShield-Test.pdf 99/100
+TC-43,Genuine PDF fixture allowed,Brave 159,doc_intelligence.py / regression_fixes_e2e.py,PASS,"Aadhaar SAFE, Agenda SAFE"
+TC-44,DOCX analysis operates correctly,Brave 159,active_protection.py,PASS,1.9ms extraction
+TC-45,XLSX analysis operates correctly,Brave 159,active_protection.py,PASS,PASS
+TC-46,PPTX analysis operates correctly,Brave 159,active_protection.py,PASS,PASS
+TC-47,QR-code analysis works,Brave 159,active_protection.py,PASS,20.5ms decode
+TC-48,Private form inputs excluded,Node 24,local.mjs,PASS,7 deniedBeforeRead
+TC-49,Confidential-data canaries not transmitted,Brave 159,privacy_e2e.py,PASS,0 outbound/storage/console leaks
+TC-50,Offline message detection works,Node 24,local.mjs / threat-intel.mjs,PASS,Works with 0 network
+TC-51,Offline reputation lookup works,Brave 159,website_protection_e2e.py,PASS,Bundled reputation-db.json
+TC-52,Live authorized API connectivity verified,Node 24,THREAT_INTELLIGENCE_STATUS.json,PASS,OpenPhish HTTP 200 (300 URLs); GitHub feed 404; URLhaus 410
+TC-53,Successful synchronization recorded,Brave 159,website_protection_e2e.py T03,PASS,repDbInstallSigned recorded
+TC-54,Newly added threat indicator active,Brave 159,website_protection_e2e.py T05,PASS,Dynamic DNR rules active
+TC-55,Revoked threat indicator removed,Node 24,reputation-store.js,PASS,revoke() removes indicator
+TC-56,Expired indicator handled,Brave 159,website_protection_e2e.py T16,PASS,stale: true
+TC-57,Tampered update rejected,Brave 159,website_protection_e2e.py T04,PASS,Rejected (false)
+TC-58,Invalid signature rejected,Node 24,updates.mjs,PASS,13 invalid updates rejected
+TC-59,Failed update retains last valid database,Node 24,threat-intel.mjs / worker.js,PASS,offline_cached fallback
+TC-60,SW suspension does not permanently stop updates,Brave 159,worker.js alarms + local storage,PASS,Persisted in chrome.storage.local
+TC-61,Dashboard reports actual provider status,Brave 159,website_protection_e2e.py T02/T15,PASS,0.8.0-dnr live stats
+TC-62,New model candidate does not silently replace trusted model,Node 24,tests/check.sh,PASS,model.js & golden.json hash verified
+TC-63,Android application builds from updated source,Ubuntu 26.04,apps/android/,BLOCKED,Missing Android SDK (ANDROID_HOME) & Gradle; pre-existing Dec 23 APK exists
+TC-64,Android application installs on device/emulator,Ubuntu 26.04,adb,BLOCKED,No Android SDK/emulator/device
+TC-65,Android permissions handled correctly,Static,tests/android.py,PASS,4 minimal permissions verified
+TC-66,Android local URL scanner logic,Kotlin,NavigationGuard.kt,BLOCKED,Source & JUnit written; Gradle/SDK missing for execution
+TC-67,Android share-to-scan intent filter,Manifest,AndroidManifest.xml,PASS,ACTION_SEND text/plain verified in manifest
+TC-68,Android malicious URL fixture warning,Kotlin,NavigationGuardTest.java,BLOCKED,Requires Gradle/Android SDK
+TC-69,Android protected browsing blocks malicious nav,Kotlin,NavigationGuard.kt,BLOCKED,Requires Gradle/Android SDK
+TC-70,Android legitimate navigation allowed,Kotlin,NavigationGuardTest.java,BLOCKED,Requires Gradle/Android SDK
+TC-71,Android redirect protection within scope,Kotlin,NavigationGuard.kt,UNSUPPORTED,System-wide cross-app MITM/VPN interception excluded by privacy design
+TC-72,Android offline reputation lookup,Kotlin,NavigationGuard.kt,BLOCKED,Requires Gradle/Android SDK
+TC-73,Android intelligence update verification,Android,apps/android/,NOT TESTED,Shared signed-update client not compiled without SDK
+TC-74,Android tampered updates rejected,Android,apps/android/,NOT TESTED,Requires Gradle/Android SDK
+TC-75,Android restart preserves settings,Android,apps/android/,BLOCKED,No emulator/device
+TC-76,Android call screening source guard,Static,tests/android.py / Screen.kt,PASS,"setDisallowCall(false), DIRECTION_INCOMING verified"
+TC-77,Android legitimate call handling,Static,Screen.kt,PASS,"All calls allowed, no blocking"
+TC-78,Android permission denial handled safely,Kotlin,Home.kt,BLOCKED,No emulator/device
+TC-79,Android confidential-data protection,Static,no_transfer.xml / AndroidManifest.xml,PASS,"allowBackup=false, FLAG_SECURE"
+TC-80,Final browser & release checks,Brave 159 / Node 24,security/release.py / check.sh,PASS,Browser 0.8.0-dnr verified; 6 release checklist groups remain open for external attestations

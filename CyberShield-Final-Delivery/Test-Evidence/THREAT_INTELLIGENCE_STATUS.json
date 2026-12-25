@@ -1,0 +1,51 @@
+{
+  "checkedAt": "2026-12-25T06:54:15.709Z",
+  "providers": [
+    {
+      "provider": "OpenPhish Community Feed",
+      "endpoint": "https://openphish.com/feed.txt",
+      "authRequired": false,
+      "credentialsConfigured": true,
+      "enabled": true,
+      "httpStatus": 200,
+      "operational": true,
+      "statusLabel": "OPERATIONAL",
+      "indicatorCount": 300,
+      "license": "OpenPhish Community (Non-commercial)",
+      "latencyMs": 1654,
+      "checkedAt": "2026-12-25T06:54:14.703Z"
+    },
+    {
+      "provider": "GitHub Signed Threat Feed (worker.js FEED_URL)",
+      "endpoint": "https://raw.githubusercontent.com/soundar-codes/Cyber_Shield_Ai-final/threat-feed/feed.json",
+      "authRequired": false,
+      "credentialsConfigured": true,
+      "enabled": true,
+      "httpStatus": 404,
+      "operational": false,
+      "statusLabel": "NON_OPERATIONAL",
+      "indicatorCount": 0,
+      "license": "Repository Signed Feed",
+      "latencyMs": 439,
+      "checkedAt": "2026-12-25T06:54:15.142Z"
+    },
+    {
+      "provider": "URLhaus Recent Text Feed",
+      "endpoint": "https://urlhaus.abuse.ch/downloads/text_recent/",
+      "authRequired": true,
+      "credentialsConfigured": false,
+      "enabled": false,
+      "httpStatus": 410,
+      "operational": false,
+      "statusLabel": "NON_OPERATIONAL",
+      "indicatorCount": 0,
+      "license": "CC0 / Auth-Key required since 2025",
+      "latencyMs": 567,
+      "checkedAt": "2026-12-25T06:54:15.709Z"
+    }
+  ],
+  "scamWordsLiveApi": false,
+  "scamWordsNote": "No live automated scam-text API is connected; message detection relies on local model.js + detect.js contextual rules.",
+  "piracyLiveApi": false,
+  "piracyNote": "No live piracy feed API exists; uses reviewed local registry in reputation-db.json paired with behavioral signals."
+}

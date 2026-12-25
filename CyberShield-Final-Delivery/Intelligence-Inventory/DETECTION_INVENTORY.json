@@ -1,0 +1,181 @@
+{
+  "generatedAt": "2026-12-25T06:54:13.048Z",
+  "extension": {
+    "version": "0.8.0",
+    "buildId": "0.8.0-dnr",
+    "permissions": [
+      "activeTab",
+      "scripting",
+      "sidePanel",
+      "storage",
+      "alarms",
+      "declarativeNetRequest",
+      "webNavigation"
+    ],
+    "optionalHostPermissions": [
+      "http://*/*",
+      "https://*/*"
+    ],
+    "dnrStaticRulesCount": 250
+  },
+  "aiModel": {
+    "type": "Unigram+Bigram Logistic Regression + Contextual Rules",
+    "version": 1,
+    "totalWeights": 254,
+    "positiveScamFeatures": 143,
+    "negativeBenignFeatures": 111,
+    "positiveSample": [
+      "a",
+      "a fee",
+      "a safe",
+      "access",
+      "access software",
+      "account",
+      "account now",
+      "agent",
+      "and",
+      "and send",
+      "arrest",
+      "arrest you",
+      "avoid",
+      "avoid detention",
+      "before",
+      "before your",
+      "buy",
+      "buy gift",
+      "card",
+      "card pin",
+      "cards",
+      "cards and",
+      "cash",
+      "cash today",
+      "code",
+      "code here",
+      "codes",
+      "cvv",
+      "deposit",
+      "deposit to",
+      "detention",
+      "employment",
+      "fee",
+      "fee before",
+      "fee first",
+      "fee for",
+      "first",
+      "for employment",
+      "forward",
+      "forward the"
+    ],
+    "negativeSample": [
+      "a password",
+      "anyone",
+      "anyone your",
+      "application",
+      "application received",
+      "appointment",
+      "appointment is",
+      "ask",
+      "ask for",
+      "asking",
+      "asking for",
+      "attached",
+      "bank",
+      "bank will",
+      "by",
+      "by phone",
+      "calls",
+      "calls asking",
+      "code expires",
+      "complete",
+      "confirmed",
+      "credentials",
+      "credentials by",
+      "credited",
+      "credited today"
+    ],
+    "supportedLanguages": [
+      "en",
+      "ta",
+      "hi",
+      "tanglish",
+      "hinglish"
+    ],
+    "scamCategories": [
+      "credentials",
+      "payment",
+      "recruitment",
+      "prize",
+      "impersonation",
+      "remote_access",
+      "link",
+      "download"
+    ]
+  },
+  "reputationDatabase": {
+    "version": 2,
+    "sources": [
+      {
+        "name": "EasyList Popup Adservers",
+        "license": "GPLv3 / CC BY-SA 3.0+",
+        "count": 2218
+      },
+      {
+        "name": "HaGeZi Popup Ads",
+        "license": "GPLv3",
+        "count": 72778
+      },
+      {
+        "name": "OpenPhish Community Feed",
+        "license": "OpenPhish Community",
+        "count": 261
+      },
+      {
+        "name": "CyberShield Reviewed Category Registry",
+        "license": "Local",
+        "count": 4
+      }
+    ],
+    "uniquePopupAdDomains": 500,
+    "uniquePhishingDomains": 250,
+    "streamingEcosystems": [
+      {
+        "brand": "kuttymovies",
+        "category": "Suspected unauthorized movie downloads",
+        "aliases": [
+          "kuttymovies",
+          "kuttyweb"
+        ],
+        "source": "Reviewed local registry"
+      },
+      {
+        "brand": "netmirror",
+        "category": "Suspected unauthorized movie streaming",
+        "aliases": [
+          "netmirror",
+          "netfree"
+        ],
+        "source": "Reviewed local registry"
+      },
+      {
+        "brand": "tamilrockers",
+        "category": "Suspected unauthorized movie distribution",
+        "aliases": [
+          "tamilrockers",
+          "1tamilmv",
+          "tamilmv"
+        ],
+        "source": "Reviewed local registry"
+      },
+      {
+        "brand": "moviesda",
+        "category": "Suspected unauthorized movie downloads",
+        "aliases": [
+          "moviesda",
+          "isaimini",
+          "movierulz"
+        ],
+        "source": "Reviewed local registry"
+      }
+    ]
+  }
+}

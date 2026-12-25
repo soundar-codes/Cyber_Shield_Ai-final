@@ -1,6 +1,8 @@
 package org.cybershield.lab
 
 import android.app.role.RoleManager
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -76,6 +78,43 @@ class Home : ComponentActivity() {
                             Button(onClick = { NumberSignal.clear() }) { Text("Dismiss") }
                         }
                         if (!Listen.running.value) VoiceCard()
+                        Text("Mobile Navigation Guard", style = MaterialTheme.typography.titleLarge)
+                        var urlInput by remember {
+                            mutableStateOf(
+                                if (intent?.action == Intent.ACTION_SEND)
+                                    NavigationGuard.extractSharedUrl(intent.getStringExtra(Intent.EXTRA_TEXT)) ?: ""
+                                else ""
+                            )
+                        }
+                        var verdict by remember { mutableStateOf<GuardVerdict?>(null) }
+                        Card {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedTextField(
+                                    value = urlInput,
+                                    onValueChange = { urlInput = it },
+                                    label = { Text("Paste or share suspicious URL") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = { verdict = NavigationGuard.assessUrl(urlInput) }) {
+                                        Text("Scan Link")
+                                    }
+                                    if (verdict != null && verdict?.risk != "HIGH") {
+                                        OutlinedButton(onClick = {
+                                            runCatching {
+                                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(urlInput.trim())))
+                                            }
+                                        }) { Text("Open in Browser") }
+                                    }
+                                }
+                                verdict?.let { v ->
+                                    Text("${v.risk} · ${v.category} (${v.domain})", style = MaterialTheme.typography.titleMedium)
+                                    v.reasons.forEach { r -> Text("• $r") }
+                                }
+                                Text("Local offline URL & domain inspection only; no private browsing history is uploaded or intercepted via MITM.")
+                            }
+                        }
                         Text("India · Financial cyber fraud", style=MaterialTheme.typography.titleLarge)
                         Text("Contact 1930 promptly or visit cybercrime.gov.in. Never share an OTP with a caller.")
                         Text("Privacy", style = MaterialTheme.typography.titleLarge)

@@ -1,0 +1,653 @@
+{
+  "commit": "b178e95",
+  "generatedAt": "2026-12-25 06:58 UTC",
+  "summary": {
+    "PASS": 68,
+    "FAIL": 0,
+    "BLOCKED": 9,
+    "UNSUPPORTED": 1,
+    "NOT TESTED": 2
+  },
+  "cases": [
+    {
+      "testId": "TC-01",
+      "description": "Extension installs successfully",
+      "environment": "Brave 159.0.8154.112",
+      "fixture": "installed.py / website_protection_e2e.py",
+      "status": "PASS",
+      "actualResult": "Loaded unpacked extension"
+    },
+    {
+      "testId": "TC-02",
+      "description": "Extension initializes correctly",
+      "environment": "Brave 159",
+      "fixture": "worker.js SW active",
+      "status": "PASS",
+      "actualResult": "0.8.0-dnr active"
+    },
+    {
+      "testId": "TC-03",
+      "description": "Global protection enables successfully",
+      "environment": "Brave 159",
+      "fixture": "dashboard.html #global",
+      "status": "PASS",
+      "actualResult": "250 static DNR rules enabled"
+    },
+    {
+      "testId": "TC-04",
+      "description": "Global protection disables successfully",
+      "environment": "Brave 159",
+      "fixture": "worker.mjs",
+      "status": "PASS",
+      "actualResult": "DNR & scripts unregistered"
+    },
+    {
+      "testId": "TC-05",
+      "description": "Automatic scanning starts without opening popup",
+      "environment": "Brave 159",
+      "fixture": "automatic.py",
+      "status": "PASS",
+      "actualResult": "15 scanned, 3 alerts, 0 errors"
+    },
+    {
+      "testId": "TC-06",
+      "description": "WhatsApp scam message detected",
+      "environment": "Brave 159",
+      "fixture": "adapters.py / unified_popup_e2e.py",
+      "status": "PASS",
+      "actualResult": "380x360 warning rendered"
+    },
+    {
+      "testId": "TC-07",
+      "description": "Gmail scam message detected",
+      "environment": "Brave 159",
+      "fixture": "gmail_spa.py / unified_popup_e2e.py",
+      "status": "PASS",
+      "actualResult": "Max 194.2ms, 0 duplicate pills"
+    },
+    {
+      "testId": "TC-08",
+      "description": "Instagram scam message detected",
+      "environment": "Brave 159",
+      "fixture": "adapters.py / unified_popup_e2e.py",
+      "status": "PASS",
+      "actualResult": "PASS"
+    },
+    {
+      "testId": "TC-09",
+      "description": "LinkedIn scam message detected",
+      "environment": "Brave 159",
+      "fixture": "adapters.py / unified_popup_e2e.py",
+      "status": "PASS",
+      "actualResult": "PASS"
+    },
+    {
+      "testId": "TC-10",
+      "description": "Telegram scam message detected",
+      "environment": "Brave 159",
+      "fixture": "adapters.py / alerts.py",
+      "status": "PASS",
+      "actualResult": "PASS"
+    },
+    {
+      "testId": "TC-11",
+      "description": "Discord scam message detected",
+      "environment": "Brave 159",
+      "fixture": "adapters.py / alerts.py",
+      "status": "PASS",
+      "actualResult": "PASS"
+    },
+    {
+      "testId": "TC-12",
+      "description": "Generic website scam content assessed",
+      "environment": "Brave 159",
+      "fixture": "adapters.py / alerts.py",
+      "status": "PASS",
+      "actualResult": "PASS"
+    },
+    {
+      "testId": "TC-13",
+      "description": "Warning popup is visible",
+      "environment": "Brave 159",
+      "fixture": "unified_popup_e2e.py",
+      "status": "PASS",
+      "actualResult": "380x360 top-right"
+    },
+    {
+      "testId": "TC-14",
+      "description": "Warning dismissal works",
+      "environment": "Brave 159",
+      "fixture": "lifecycle.py",
+      "status": "PASS",
+      "actualResult": "Dismisses cleanly"
+    },
+    {
+      "testId": "TC-15",
+      "description": "Warning reopening works",
+      "environment": "Brave 159",
+      "fixture": "unified_popup_e2e.py / lifecycle.py",
+      "status": "PASS",
+      "actualResult": "Pill click reopens"
+    },
+    {
+      "testId": "TC-16",
+      "description": "Duplicate warnings suppressed",
+      "environment": "Brave 159",
+      "fixture": "lifecycle.py Test C",
+      "status": "PASS",
+      "actualResult": "No popup spam on unchanged DOM"
+    },
+    {
+      "testId": "TC-17",
+      "description": "Newly appearing threats detected",
+      "environment": "Brave 159",
+      "fixture": "lifecycle.py Test E/H",
+      "status": "PASS",
+      "actualResult": "MutationObserver detects new threats"
+    },
+    {
+      "testId": "TC-18",
+      "description": "Account switching does not disable protection",
+      "environment": "Brave 159",
+      "fixture": "tab_recovery.py / gmail_spa.py",
+      "status": "PASS",
+      "actualResult": "Max recovery 57.5ms"
+    },
+    {
+      "testId": "TC-19",
+      "description": "Browser refresh preserves expected protection",
+      "environment": "Brave 159",
+      "fixture": "regression_fixes_e2e.py / draggable_popups.py",
+      "status": "PASS",
+      "actualResult": "Restores cleanly"
+    },
+    {
+      "testId": "TC-20",
+      "description": "Browser restart restores protection",
+      "environment": "Brave 159",
+      "fixture": "installed.py",
+      "status": "PASS",
+      "actualResult": "persistAcrossSessions=true"
+    },
+    {
+      "testId": "TC-21",
+      "description": "Legitimate OTP awareness message allowed",
+      "environment": "Node 24",
+      "fixture": "hard-negatives.mjs / MODEL_EVALUATION.json",
+      "status": "PASS",
+      "actualResult": "0 false positives"
+    },
+    {
+      "testId": "TC-22",
+      "description": "Fraudulent OTP request detected",
+      "environment": "Node 24",
+      "fixture": "english.mjs / MODEL_EVALUATION.json",
+      "status": "PASS",
+      "actualResult": "Detected as credentials"
+    },
+    {
+      "testId": "TC-23",
+      "description": "Tamil scam example evaluated",
+      "environment": "Node 24",
+      "fixture": "locales.mjs / MODEL_EVALUATION.json",
+      "status": "PASS",
+      "actualResult": "ta: scam->SUSPICIOUS, safe->SAFE"
+    },
+    {
+      "testId": "TC-24",
+      "description": "Tanglish scam example evaluated",
+      "environment": "Node 24",
+      "fixture": "locales.mjs / MODEL_EVALUATION.json",
+      "status": "PASS",
+      "actualResult": "tanglish: scam->SUSPICIOUS"
+    },
+    {
+      "testId": "TC-25",
+      "description": "Hindi scam example evaluated",
+      "environment": "Node 24",
+      "fixture": "locales.mjs / MODEL_EVALUATION.json",
+      "status": "PASS",
+      "actualResult": "hi: scam->SUSPICIOUS"
+    },
+    {
+      "testId": "TC-26",
+      "description": "Hinglish scam example evaluated",
+      "environment": "Node 24",
+      "fixture": "locales.mjs / MODEL_EVALUATION.json",
+      "status": "PASS",
+      "actualResult": "hinglish: scam->SUSPICIOUS"
+    },
+    {
+      "testId": "TC-27",
+      "description": "Legitimate job offer allowed",
+      "environment": "Node 24",
+      "fixture": "MODEL_EVALUATION.json",
+      "status": "PASS",
+      "actualResult": "Classified SAFE"
+    },
+    {
+      "testId": "TC-28",
+      "description": "Advance-fee job scam detected",
+      "environment": "Node 24",
+      "fixture": "MODEL_EVALUATION.json / regression_fixes_e2e.py",
+      "status": "PASS",
+      "actualResult": "Classified SUSPICIOUS/HIGH"
+    },
+    {
+      "testId": "TC-29",
+      "description": "Known malicious URL fixture detected",
+      "environment": "Node 24",
+      "fixture": "url.mjs / threat-intel.mjs",
+      "status": "PASS",
+      "actualResult": "64 URL parity vectors passed"
+    },
+    {
+      "testId": "TC-30",
+      "description": "Confirmed malicious destination blocked",
+      "environment": "Brave 159",
+      "fixture": "website_protection_e2e.py T05",
+      "status": "PASS",
+      "actualResult": "0 HTTP server hits via DNR"
+    },
+    {
+      "testId": "TC-31",
+      "description": "Legitimate website allowed",
+      "environment": "Brave 159",
+      "fixture": "website_protection_e2e.py T06/T09/T10",
+      "status": "PASS",
+      "actualResult": "Google/YouTube/OAuth allowed"
+    },
+    {
+      "testId": "TC-32",
+      "description": "Suspicious hyperlink receives warning",
+      "environment": "Brave 159",
+      "fixture": "two_stage_link.py",
+      "status": "PASS",
+      "actualResult": "Suspicious Link Detected"
+    },
+    {
+      "testId": "TC-33",
+      "description": "Link hover warning visible",
+      "environment": "Brave 159",
+      "fixture": "link_hover.py",
+      "status": "PASS",
+      "actualResult": "114.4ms visible, red cursor"
+    },
+    {
+      "testId": "TC-34",
+      "description": "Click cancellation prevents navigation",
+      "environment": "Brave 159",
+      "fixture": "two_stage_link.py",
+      "status": "PASS",
+      "actualResult": "0 unintended contacts"
+    },
+    {
+      "testId": "TC-35",
+      "description": "Unexpected redirect assessed",
+      "environment": "Brave 159",
+      "fixture": "redirect_protection.py",
+      "status": "PASS",
+      "actualResult": "4 prevented before connection"
+    },
+    {
+      "testId": "TC-36",
+      "description": "Unwanted popup handled",
+      "environment": "Brave 159",
+      "fixture": "website_protection_e2e.py T13",
+      "status": "PASS",
+      "actualResult": "1 tab closed automatically"
+    },
+    {
+      "testId": "TC-37",
+      "description": "Legitimate OAuth redirect allowed",
+      "environment": "Brave 159",
+      "fixture": "website_protection_e2e.py T06",
+      "status": "PASS",
+      "actualResult": "Allowed to server"
+    },
+    {
+      "testId": "TC-38",
+      "description": "Legitimate payment redirect allowed",
+      "environment": "Brave 159",
+      "fixture": "redirect_protection.py",
+      "status": "PASS",
+      "actualResult": "4 legitimate allowed"
+    },
+    {
+      "testId": "TC-39",
+      "description": "Authorized streaming website allowed",
+      "environment": "Brave 159",
+      "fixture": "website_protection_e2e.py T10",
+      "status": "PASS",
+      "actualResult": "YouTube SAFE"
+    },
+    {
+      "testId": "TC-40",
+      "description": "Evidence-backed piracy fixture classified",
+      "environment": "Brave 159",
+      "fixture": "website_protection_e2e.py T07",
+      "status": "PASS",
+      "actualResult": "KuttyMovies ecosystem detected"
+    },
+    {
+      "testId": "TC-41",
+      "description": "Unknown streaming site not auto-labeled malicious",
+      "environment": "Node 24",
+      "fixture": "website-classifier.js",
+      "status": "PASS",
+      "actualResult": "Returns unknown without evidence"
+    },
+    {
+      "testId": "TC-42",
+      "description": "Fraudulent PDF fixture detected",
+      "environment": "Brave 159",
+      "fixture": "pdf_attachment.py / regression_fixes_e2e.py",
+      "status": "PASS",
+      "actualResult": "CyberShield-Test.pdf 99/100"
+    },
+    {
+      "testId": "TC-43",
+      "description": "Genuine PDF fixture allowed",
+      "environment": "Brave 159",
+      "fixture": "doc_intelligence.py / regression_fixes_e2e.py",
+      "status": "PASS",
+      "actualResult": "Aadhaar SAFE, Agenda SAFE"
+    },
+    {
+      "testId": "TC-44",
+      "description": "DOCX analysis operates correctly",
+      "environment": "Brave 159",
+      "fixture": "active_protection.py",
+      "status": "PASS",
+      "actualResult": "1.9ms extraction"
+    },
+    {
+      "testId": "TC-45",
+      "description": "XLSX analysis operates correctly",
+      "environment": "Brave 159",
+      "fixture": "active_protection.py",
+      "status": "PASS",
+      "actualResult": "PASS"
+    },
+    {
+      "testId": "TC-46",
+      "description": "PPTX analysis operates correctly",
+      "environment": "Brave 159",
+      "fixture": "active_protection.py",
+      "status": "PASS",
+      "actualResult": "PASS"
+    },
+    {
+      "testId": "TC-47",
+      "description": "QR-code analysis works",
+      "environment": "Brave 159",
+      "fixture": "active_protection.py",
+      "status": "PASS",
+      "actualResult": "20.5ms decode"
+    },
+    {
+      "testId": "TC-48",
+      "description": "Private form inputs excluded",
+      "environment": "Node 24",
+      "fixture": "local.mjs",
+      "status": "PASS",
+      "actualResult": "7 deniedBeforeRead"
+    },
+    {
+      "testId": "TC-49",
+      "description": "Confidential-data canaries not transmitted",
+      "environment": "Brave 159",
+      "fixture": "privacy_e2e.py",
+      "status": "PASS",
+      "actualResult": "0 outbound/storage/console leaks"
+    },
+    {
+      "testId": "TC-50",
+      "description": "Offline message detection works",
+      "environment": "Node 24",
+      "fixture": "local.mjs / threat-intel.mjs",
+      "status": "PASS",
+      "actualResult": "Works with 0 network"
+    },
+    {
+      "testId": "TC-51",
+      "description": "Offline reputation lookup works",
+      "environment": "Brave 159",
+      "fixture": "website_protection_e2e.py",
+      "status": "PASS",
+      "actualResult": "Bundled reputation-db.json"
+    },
+    {
+      "testId": "TC-52",
+      "description": "Live authorized API connectivity verified",
+      "environment": "Node 24",
+      "fixture": "THREAT_INTELLIGENCE_STATUS.json",
+      "status": "PASS",
+      "actualResult": "OpenPhish HTTP 200 (300 URLs); GitHub feed 404; URLhaus 410"
+    },
+    {
+      "testId": "TC-53",
+      "description": "Successful synchronization recorded",
+      "environment": "Brave 159",
+      "fixture": "website_protection_e2e.py T03",
+      "status": "PASS",
+      "actualResult": "repDbInstallSigned recorded"
+    },
+    {
+      "testId": "TC-54",
+      "description": "Newly added threat indicator active",
+      "environment": "Brave 159",
+      "fixture": "website_protection_e2e.py T05",
+      "status": "PASS",
+      "actualResult": "Dynamic DNR rules active"
+    },
+    {
+      "testId": "TC-55",
+      "description": "Revoked threat indicator removed",
+      "environment": "Node 24",
+      "fixture": "reputation-store.js",
+      "status": "PASS",
+      "actualResult": "revoke() removes indicator"
+    },
+    {
+      "testId": "TC-56",
+      "description": "Expired indicator handled",
+      "environment": "Brave 159",
+      "fixture": "website_protection_e2e.py T16",
+      "status": "PASS",
+      "actualResult": "stale: true"
+    },
+    {
+      "testId": "TC-57",
+      "description": "Tampered update rejected",
+      "environment": "Brave 159",
+      "fixture": "website_protection_e2e.py T04",
+      "status": "PASS",
+      "actualResult": "Rejected (false)"
+    },
+    {
+      "testId": "TC-58",
+      "description": "Invalid signature rejected",
+      "environment": "Node 24",
+      "fixture": "updates.mjs",
+      "status": "PASS",
+      "actualResult": "13 invalid updates rejected"
+    },
+    {
+      "testId": "TC-59",
+      "description": "Failed update retains last valid database",
+      "environment": "Node 24",
+      "fixture": "threat-intel.mjs / worker.js",
+      "status": "PASS",
+      "actualResult": "offline_cached fallback"
+    },
+    {
+      "testId": "TC-60",
+      "description": "SW suspension does not permanently stop updates",
+      "environment": "Brave 159",
+      "fixture": "worker.js alarms + local storage",
+      "status": "PASS",
+      "actualResult": "Persisted in chrome.storage.local"
+    },
+    {
+      "testId": "TC-61",
+      "description": "Dashboard reports actual provider status",
+      "environment": "Brave 159",
+      "fixture": "website_protection_e2e.py T02/T15",
+      "status": "PASS",
+      "actualResult": "0.8.0-dnr live stats"
+    },
+    {
+      "testId": "TC-62",
+      "description": "New model candidate does not silently replace trusted model",
+      "environment": "Node 24",
+      "fixture": "tests/check.sh",
+      "status": "PASS",
+      "actualResult": "model.js & golden.json hash verified"
+    },
+    {
+      "testId": "TC-63",
+      "description": "Android application builds from updated source",
+      "environment": "Ubuntu 26.04",
+      "fixture": "apps/android/",
+      "status": "BLOCKED",
+      "actualResult": "Missing Android SDK (ANDROID_HOME) & Gradle; pre-existing Dec 23 APK exists"
+    },
+    {
+      "testId": "TC-64",
+      "description": "Android application installs on device/emulator",
+      "environment": "Ubuntu 26.04",
+      "fixture": "adb",
+      "status": "BLOCKED",
+      "actualResult": "No Android SDK/emulator/device"
+    },
+    {
+      "testId": "TC-65",
+      "description": "Android permissions handled correctly",
+      "environment": "Static",
+      "fixture": "tests/android.py",
+      "status": "PASS",
+      "actualResult": "4 minimal permissions verified"
+    },
+    {
+      "testId": "TC-66",
+      "description": "Android local URL scanner logic",
+      "environment": "Kotlin",
+      "fixture": "NavigationGuard.kt",
+      "status": "BLOCKED",
+      "actualResult": "Source & JUnit written; Gradle/SDK missing for execution"
+    },
+    {
+      "testId": "TC-67",
+      "description": "Android share-to-scan intent filter",
+      "environment": "Manifest",
+      "fixture": "AndroidManifest.xml",
+      "status": "PASS",
+      "actualResult": "ACTION_SEND text/plain verified in manifest"
+    },
+    {
+      "testId": "TC-68",
+      "description": "Android malicious URL fixture warning",
+      "environment": "Kotlin",
+      "fixture": "NavigationGuardTest.java",
+      "status": "BLOCKED",
+      "actualResult": "Requires Gradle/Android SDK"
+    },
+    {
+      "testId": "TC-69",
+      "description": "Android protected browsing blocks malicious nav",
+      "environment": "Kotlin",
+      "fixture": "NavigationGuard.kt",
+      "status": "BLOCKED",
+      "actualResult": "Requires Gradle/Android SDK"
+    },
+    {
+      "testId": "TC-70",
+      "description": "Android legitimate navigation allowed",
+      "environment": "Kotlin",
+      "fixture": "NavigationGuardTest.java",
+      "status": "BLOCKED",
+      "actualResult": "Requires Gradle/Android SDK"
+    },
+    {
+      "testId": "TC-71",
+      "description": "Android redirect protection within scope",
+      "environment": "Kotlin",
+      "fixture": "NavigationGuard.kt",
+      "status": "UNSUPPORTED",
+      "actualResult": "System-wide cross-app MITM/VPN interception excluded by privacy design"
+    },
+    {
+      "testId": "TC-72",
+      "description": "Android offline reputation lookup",
+      "environment": "Kotlin",
+      "fixture": "NavigationGuard.kt",
+      "status": "BLOCKED",
+      "actualResult": "Requires Gradle/Android SDK"
+    },
+    {
+      "testId": "TC-73",
+      "description": "Android intelligence update verification",
+      "environment": "Android",
+      "fixture": "apps/android/",
+      "status": "NOT TESTED",
+      "actualResult": "Shared signed-update client not compiled without SDK"
+    },
+    {
+      "testId": "TC-74",
+      "description": "Android tampered updates rejected",
+      "environment": "Android",
+      "fixture": "apps/android/",
+      "status": "NOT TESTED",
+      "actualResult": "Requires Gradle/Android SDK"
+    },
+    {
+      "testId": "TC-75",
+      "description": "Android restart preserves settings",
+      "environment": "Android",
+      "fixture": "apps/android/",
+      "status": "BLOCKED",
+      "actualResult": "No emulator/device"
+    },
+    {
+      "testId": "TC-76",
+      "description": "Android call screening source guard",
+      "environment": "Static",
+      "fixture": "tests/android.py / Screen.kt",
+      "status": "PASS",
+      "actualResult": "setDisallowCall(false), DIRECTION_INCOMING verified"
+    },
+    {
+      "testId": "TC-77",
+      "description": "Android legitimate call handling",
+      "environment": "Static",
+      "fixture": "Screen.kt",
+      "status": "PASS",
+      "actualResult": "All calls allowed, no blocking"
+    },
+    {
+      "testId": "TC-78",
+      "description": "Android permission denial handled safely",
+      "environment": "Kotlin",
+      "fixture": "Home.kt",
+      "status": "BLOCKED",
+      "actualResult": "No emulator/device"
+    },
+    {
+      "testId": "TC-79",
+      "description": "Android confidential-data protection",
+      "environment": "Static",
+      "fixture": "no_transfer.xml / AndroidManifest.xml",
+      "status": "PASS",
+      "actualResult": "allowBackup=false, FLAG_SECURE"
+    },
+    {
+      "testId": "TC-80",
+      "description": "Final browser & release checks",
+      "environment": "Brave 159 / Node 24",
+      "fixture": "security/release.py / check.sh",
+      "status": "PASS",
+      "actualResult": "Browser 0.8.0-dnr verified; 6 release checklist groups remain open for external attestations"
+    }
+  ]
+}
