@@ -1,7 +1,9 @@
 const origins=['http://*/*','https://*/*']
 const FEED_URL='https://raw.githubusercontent.com/soundar-codes/Cyber_Shield_Ai-final/threat-feed/feed.json'
-// Pinned Ed25519 public key (private signing key is stored only in CI secrets, never in extension).
+// Pinned Ed25519 public keys (private signing keys are stored only in GitHub Secrets, never in extension).
 const PINNED_JWK={kty:'OKP',crv:'Ed25519',x:'11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo'}
+const PROD_JWK={kty:'OKP',crv:'Ed25519',x:'gybqPLtA4URg6FuqYm8m5wfkAnzhonmlzXvkYujEfrI'}
+const PINNED_KEYS=new Map([['prod-2026',PROD_JWK],['lab',PINNED_JWK]])
 const SEED_HASHES=['6d767794a01c31f5f59e0d12a7e5c5f9b4c8d1e2f3a4b5c6d7e8f9a0b1c2d3e4']
 const local=chrome.storage.local
 const ready=local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'})
@@ -138,7 +140,8 @@ async function verifySignedFeed(rawManifest,rawAsset,highest,nowSec,jwk=PINNED_J
  if(!/^[0-9a-f]{64}$/.test(sha256)||!/^[0-9a-f]{128}$/.test(signature))throw Error('Invalid feed format')
  const manifest={format:1,channel:'staging',key,version,issued,expires,sha256}
  if(rawManifest!==JSON.stringify({...manifest,signature}))throw Error('Manifest mismatch')
- const pub=await crypto.subtle.importKey('jwk',jwk,{name:'Ed25519'},false,['verify'])
+ const activeJwk=PINNED_KEYS.get(key)||jwk
+ const pub=await crypto.subtle.importKey('jwk',activeJwk,{name:'Ed25519'},false,['verify'])
  const sig=Uint8Array.from(signature.match(/../g),x=>parseInt(x,16))
  const utf8=new TextEncoder()
  if(!await crypto.subtle.verify('Ed25519',pub,sig,utf8.encode(JSON.stringify(manifest))))throw Error('Invalid signature')
@@ -206,7 +209,8 @@ async function verifySignedRepDb(rawManifest,rawAsset,highest,nowSec,jwk=PINNED_
  if(!/^[0-9a-f]{64}$/.test(sha256)||!/^[0-9a-f]{128}$/.test(signature))throw Error('Invalid repDb format')
  const manifest={format:1,channel:'reputation',key,version,issued,expires,sha256}
  if(rawManifest!==JSON.stringify({...manifest,signature}))throw Error('Manifest mismatch')
- const pub=await crypto.subtle.importKey('jwk',jwk,{name:'Ed25519'},false,['verify'])
+ const activeJwk=PINNED_KEYS.get(key)||jwk
+ const pub=await crypto.subtle.importKey('jwk',activeJwk,{name:'Ed25519'},false,['verify'])
  const sig=Uint8Array.from(signature.match(/../g),x=>parseInt(x,16))
  const utf8=new TextEncoder()
  if(!await crypto.subtle.verify('Ed25519',pub,sig,utf8.encode(JSON.stringify(manifest))))throw Error('Invalid signature')

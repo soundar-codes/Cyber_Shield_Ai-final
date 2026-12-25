@@ -29,7 +29,7 @@ jobs:
               }))].sort();
               const asset = JSON.stringify(hashes);
               const now = Math.floor(Date.now()/1000);
-              const mCore = { format:1, channel:"staging", key:"ci", version:now, issued:now-5, expires:now+86400, sha256:crypto.createHash("sha256").update(asset).digest("hex") };
+              const mCore = { format:1, channel:"staging", key:"prod-2026", version:now, issued:now-5, expires:now+518400, sha256:crypto.createHash("sha256").update(asset).digest("hex") };
               const keyObj = crypto.createPrivateKey({ key: JSON.parse(process.env.SIGNING_JWK), format:"jwk" });
               const sig = crypto.sign(null, Buffer.from(JSON.stringify(mCore)), keyObj).toString("hex");
               const manifest = JSON.stringify({ ...mCore, signature: sig });
