@@ -33,30 +33,48 @@ internal object NumberSignal {
 class Screen : CallScreeningService() {
     override fun onScreenCall(callDetails: Call.Details) {
         if (callDetails.callDirection != Call.Details.DIRECTION_INCOMING) return
-        // Respond immediately so incoming call ringtone/UI is never delayed
-        respondToCall(callDetails, CallResponse.Builder().setDisallowCall(false).build())
+        val rawNumber = callDetails.handle?.schemeSpecificPart
+        val tail = rawNumber?.filter { it.isDigit() }?.takeLast(10).orEmpty()
 
+        if (tail.isNotEmpty() && tail in BrowserStore.getCallAllowlist(this)) {
+            respondToCall(callDetails, CallResponse.Builder().setDisallowCall(false).build())
+            return
+        }
+
+        val isBlocklisted = tail.isNotEmpty() && tail in BrowserStore.getCallBlocklist(this)
         val verificationStatus = if (Build.VERSION.SDK_INT >= 30) {
             callDetails.callerNumberVerificationStatus
         } else {
             Connection.VERIFICATION_STATUS_NOT_VERIFIED
         }
-        val rawNumber = callDetails.handle?.schemeSpecificPart
         val verdict = CallReputation.assessIncoming(rawNumber, verificationStatus)
+        val shouldDisallow = isBlocklisted || (verdict.risk == "HIGH" && BrowserStore.isBlockHighRiskCalls(this))
+
+        respondToCall(
+            callDetails,
+            CallResponse.Builder()
+                .setDisallowCall(shouldDisallow)
+                .setRejectCall(shouldDisallow)
+                .build()
+        )
+
+        val effectiveRisk = if (isBlocklisted) "HIGH" else verdict.risk
+        val effectiveTitle = if (isBlocklisted) "User Blocklisted Number" else verdict.title
+        val effectiveReason = if (isBlocklisted) "Blocked by your CyberShield call blocklist." else verdict.reason
 
         if (NumberSignal.visible) {
-            NumberSignal.showText("${verdict.title}: ${verdict.reason}")
+            NumberSignal.showText("$effectiveTitle: $effectiveReason")
         }
 
-        if (verdict.risk == "HIGH" || verdict.risk == "SUSPICIOUS") {
+        if (effectiveRisk == "HIGH" || effectiveRisk == "SUSPICIOUS") {
             RecentDetectionsStore.record(
                 this,
                 source = "CALL",
-                risk = verdict.risk,
+                risk = effectiveRisk,
                 indicator = verdict.maskedNumber,
-                reason = verdict.title
+                reason = effectiveTitle
             )
-            postCallAlertNotification(verdict)
+            postCallAlertNotification(verdict.copy(risk = effectiveRisk, title = effectiveTitle, reason = effectiveReason))
         }
     }
 
@@ -80,7 +98,7 @@ class Screen : CallScreeningService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val prefix = if (verdict.risk == "HIGH") "HIGH RISK CALL" else "SUSPICIOUS CALL"
+        val prefix = "SUSPICIOUS CALL"
         val notif = Notification.Builder(this, "call_alerts")
             .setSmallIcon(R.drawable.shield)
             .setContentTitle("$prefix · ${verdict.title}")

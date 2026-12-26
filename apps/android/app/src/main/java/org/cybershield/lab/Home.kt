@@ -245,6 +245,9 @@ class Home : ComponentActivity() {
                                             refresh()
                                         }) { Text("Stop VPN") }
                                     }
+                                    OutlinedButton(onClick = {
+                                        startActivity(Intent(this@Home, SafeBrowserActivity::class.java))
+                                    }) { Text("AI Browser") }
                                 }
                             }
                         }
