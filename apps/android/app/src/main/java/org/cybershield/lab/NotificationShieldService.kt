@@ -1,0 +1,121 @@
+package org.cybershield.lab
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import java.util.concurrent.ConcurrentHashMap
+
+class NotificationShieldService : NotificationListenerService() {
+    companion object {
+        private const val ALERT_COOLDOWN_MS = 60_000L
+        private val monitoredPackages = mapOf(
+            "com.whatsapp" to "WhatsApp",
+            "com.whatsapp.w4b" to "WhatsApp Business",
+            "org.telegram.messenger" to "Telegram",
+            "com.google.android.gm" to "Gmail",
+            "com.microsoft.office.outlook" to "Outlook",
+            "com.instagram.android" to "Instagram",
+            "com.facebook.orca" to "Messenger",
+            "com.discord" to "Discord",
+            "com.linkedin.android" to "LinkedIn",
+            "com.google.android.apps.messaging" to "Google Messages",
+            "com.android.mms" to "SMS Messages"
+        )
+        @Volatile var connected = false
+            private set
+        @Volatile private var cachedModel: ScamModelV2? = null
+    }
+
+    private val recentAlertHashes = ConcurrentHashMap<String, Long>()
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        connected = true
+        ThreatIntelStore.ensureLoaded(applicationContext)
+        ensureModel()
+    }
+
+    override fun onListenerDisconnected() {
+        connected = false
+        super.onListenerDisconnected()
+    }
+
+    private fun ensureModel(): ScamModelV2? {
+        cachedModel?.let { return it }
+        return runCatching {
+            assets.open("model-v2.json").use { ScamModelV2.fromStream(it) }.also { cachedModel = it }
+        }.getOrNull()
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        if (sbn == null) return
+        val pkg = sbn.packageName ?: return
+        if (pkg == packageName) return
+        val appLabel = monitoredPackages[pkg] ?: return
+
+        val extras = sbn.notification?.extras ?: return
+        val body = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.trim().orEmpty()
+        if (body.length < 8) return
+
+        // Exclude pure OTP/2FA login codes from processing & logging
+        if (MessageClassifier.isAuthenticationOtpNotification(body)) return
+
+        ThreatIntelStore.ensureLoaded(applicationContext)
+        val verdict = MessageClassifier.classify(body, ensureModel())
+        if (verdict.risk == "SAFE") return
+
+        // Deduplicate notifications for the same app + category + primary indicator
+        val dedupKey = ThreatIntelStore.sha256Hex("$pkg|${verdict.category}|${body.take(80)}".toByteArray(Charsets.UTF_8))
+        val now = System.currentTimeMillis()
+        val prev = recentAlertHashes[dedupKey] ?: 0L
+        if (now - prev < ALERT_COOLDOWN_MS) return
+        recentAlertHashes[dedupKey] = now
+
+        val indicator = verdict.extractedUrls.firstOrNull()?.let { NavigationGuard.hostOf(it) } ?: appLabel
+        RecentDetectionsStore.record(
+            applicationContext,
+            source = "MSG:$appLabel",
+            risk = verdict.risk,
+            indicator = indicator,
+            reason = verdict.category
+        )
+        postCompactSecurityNotification(appLabel, verdict)
+    }
+
+    private fun postCompactSecurityNotification(appLabel: String, verdict: MessageVerdict) {
+        val nm = getSystemService(NotificationManager::class.java) ?: return
+        if (!nm.areNotificationsEnabled()) return
+        nm.createNotificationChannel(
+            NotificationChannel("msg_alerts", "Message & Link Security Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+                description = "Compact privacy-preserving alerts for suspicious notifications"
+            }
+        )
+
+        val viewIntent = PendingIntent.getActivity(
+            this,
+            501,
+            Intent(this, Home::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val prefix = if (verdict.risk == "HIGH") "HIGH RISK" else "SUSPICIOUS"
+        // Never include raw message content, OTPs, or phone numbers in the notification
+        val summary = "$appLabel · ${verdict.reasons.firstOrNull() ?: verdict.category}"
+        val notif = Notification.Builder(this, "msg_alerts")
+            .setSmallIcon(R.drawable.shield)
+            .setContentTitle("$prefix · ${verdict.category}")
+            .setContentText(summary)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setContentIntent(viewIntent)
+            .addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?, "View Analysis", viewIntent).build())
+            .build()
+        nm.notify(5000 + (summary.hashCode() and 0xFF), notif)
+    }
+}

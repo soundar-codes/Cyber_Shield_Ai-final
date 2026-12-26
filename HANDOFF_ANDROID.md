@@ -106,3 +106,18 @@ $ADB shell dumpsys activity services org.cybershield.lab
   - Unit tests (`:app:testDebugUnitTest`), `lintDebug`, and `assembleDebug`: **PASS**.
   - Emulator E2E (`/tmp/android_redirection_e2e.py`): **PASS** (`jsRedirectToYouTubePrevented`, `intentAppLaunchPrevented`, `httpChainToYouTubePrevented`, `directYouTubeAllowed`, `zeroCrashesZeroAnrs`).
   - Final APK: `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/debug/app-debug.apk` (SHA-256: `f2547a8d04dd2d0954ae3e91a47feb8c5c04f693eeca13ca4cd49cc3281e7ee4`).
+
+---
+
+## 9. Universal Mobile Scam Intelligence & Automatic Protection (`feat/android-production-protection`)
+
+- **Automatic Scam Message & SMS Protection (`MessageClassifier.kt`, `NotificationShieldService.kt`, `AndroidManifest.xml`):**
+  - Implemented `NotificationListenerService` (`BIND_NOTIFICATION_LISTENER_SERVICE`) monitoring accessible incoming notifications from WhatsApp, WhatsApp Business, Telegram, Gmail, Outlook, Instagram, Messenger, Discord, LinkedIn, Google Messages, and SMS Messages.
+  - Excludes pure OTP/2FA login codes (`isAuthenticationOtpNotification`), redacts OTPs/bank IDs/PANs locally, combines `ScamModelV2` + `RequestCue` + multilingual/Tamil/Tanglish/Hindi/Hinglish scam cues, preserves legitimate awareness messages (`"Never share your OTP"`), and posts compact `VISIBILITY_PRIVATE` notifications with 60s deduplication and zero raw message retention.
+- **PDF, Office & QR Document Intelligence (`DocumentScanner.kt`, `Home.kt`):**
+  - Implemented local Storage Access Framework scanning (`OpenDocument`) for PDF (including `ASCII85Decode` + `FlateDecode` streams with `15 MB` cap and encrypted-PDF detection), DOCX/XLSX/PPTX (`ZipInputStream` XML), TXT/CSV, and `upi://pay` QR payloads.
+  - Verified against `/home/soundar/Downloads/CyberShield-Test.pdf` (`complete`, flagged non-`SAFE`) and synthetic Aadhaar text (`sensitive_personal_document`, `scamRisk: SAFE`).
+- **Emulator Verification (`cs-api35`, Android 15):**
+  - `:app:testDebugUnitTest` (14 tests), `:app:lintDebug`, and `:app:assembleDebug`: **PASS**.
+  - Emulator E2E: `Status: ok`, `Messages: ACTIVE` (`MsgListener=OK`), `ANDROID_REDIRECTION_E2E_PASS`, `TOTAL PSS: 170,950 KB` (while running WebView + SafeBrowser), `zeroCrashesZeroAnrs`.
+  - Final APK: `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/debug/app-debug.apk` (SHA-256: `7cb754828921898e6aefc32be9a1c8a3666b337a655dbe1a36a42187d637e030`).

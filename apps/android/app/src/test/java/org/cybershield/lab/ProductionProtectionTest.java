@@ -111,4 +111,46 @@ public class ProductionProtectionTest {
         NavContext intentLaunch = new NavContext("https://kuttymovies.test/movie", "intent://youtube.com/#Intent;end", Collections.emptyList(), false, false, false, false, 1);
         assertEquals("BLOCK", NavigationGuard.INSTANCE.assessNavigation(intentLaunch, Collections.emptySet(), Collections.emptySet()).getAction());
     }
+
+    @Test
+    public void messageClassifierDetectsScamsAndPreservesAwareness() throws Exception {
+        ScamModelV2 model;
+        try (java.io.FileInputStream fis = new java.io.FileInputStream("src/main/assets/model-v2.json")) {
+            model = ScamModelV2.Companion.fromStream(fis);
+        }
+
+        MessageVerdict otpScam = MessageClassifier.INSTANCE.classify("Send your OTP 123456 immediately to prevent account block.", model);
+        assertEquals("HIGH", otpScam.getRisk());
+        assertFalse(otpScam.getRedactedPreview().contains("123456"));
+
+        MessageVerdict jobScam = MessageClassifier.INSTANCE.classify("Work from home daily earn Rs 5000. Pay registration fee first.", model);
+        assertNotEquals("SAFE", jobScam.getRisk());
+
+        MessageVerdict tanglish = MessageClassifier.INSTANCE.classify("Unga KYC block aagum, OTP sollunga immediately", model);
+        assertEquals("HIGH", tanglish.getRisk());
+
+        MessageVerdict legitAwareness = MessageClassifier.INSTANCE.classify("Bank Alert: Never share your OTP or Aadhaar with anyone.", model);
+        assertEquals("SAFE", legitAwareness.getRisk());
+
+        assertTrue(MessageClassifier.INSTANCE.isAuthenticationOtpNotification("Your OTP is 482910 for login."));
+    }
+
+    @Test
+    public void documentScannerDetectsCyberShieldTestPdfAndProtectsAadhaar() throws Exception {
+        java.nio.file.Path pdfPath = Paths.get("/home/soundar/Downloads/CyberShield-Test.pdf");
+        if (Files.exists(pdfPath)) {
+            byte[] pdfBytes = Files.readAllBytes(pdfPath);
+            DocumentScanResult res = DocumentScanner.INSTANCE.scanBytes(pdfBytes, "CyberShield-Test.pdf", null);
+            assertEquals("complete", res.getScanCompleteness());
+            assertNotEquals("SAFE", res.getScamRisk());
+        }
+
+        byte[] aadhaarTxt = "Unique Identification Authority of India Aadhaar 1234 5678 9012 Name: Test User".getBytes(StandardCharsets.UTF_8);
+        DocumentScanResult aadhaarRes = DocumentScanner.INSTANCE.scanBytes(aadhaarTxt, "aadhaar.txt", null);
+        assertEquals("sensitive_personal_document", aadhaarRes.getPrivacySensitivity());
+        assertEquals("SAFE", aadhaarRes.getScamRisk());
+
+        GuardVerdict qrPhish = DocumentScanner.INSTANCE.inspectQrPayload("upi://pay?pa=scam@upi&am=5000&tn=ClaimReward");
+        assertEquals("HIGH", qrPhish.getRisk());
+    }
 }

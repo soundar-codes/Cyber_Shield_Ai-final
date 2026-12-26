@@ -3,9 +3,11 @@ package org.cybershield.lab
 import android.Manifest
 import android.app.NotificationManager
 import android.app.role.RoleManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.provider.OpenableColumns
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.net.VpnService
@@ -39,13 +41,16 @@ class Home : ComponentActivity() {
     private var available by mutableStateOf(false)
     private var notifGranted by mutableStateOf(false)
     private var vpnPrepared by mutableStateOf(false)
+    private var notifListenerEnabled by mutableStateOf(false)
     private var batteryIgnored by mutableStateOf(false)
     private var privateDnsWarning by mutableStateOf("")
     private var dbStatus by mutableStateOf<ThreatDbStatus?>(null)
     private var recentEvents by mutableStateOf<List<DetectionEvent>>(emptyList())
     private var modelVersion by mutableStateOf("Initializing…")
+    private var loadedModelObj by mutableStateOf<ScamModelV2?>(null)
     private var isInitializing by mutableStateOf(true)
     private var initError by mutableStateOf("")
+    private var docScanResult by mutableStateOf<DocumentScanResult?>(null)
 
     private val askRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
     private val askVpn = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -55,6 +60,28 @@ class Home : ComponentActivity() {
         refresh()
     }
     private val askNotif = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
+    private val pickDoc = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val name = queryFileName(uri)
+            Thread {
+                val res = DocumentScanner.scanUri(applicationContext, uri, name, loadedModelObj)
+                if (res.scamRisk == "HIGH" || res.scamRisk == "SUSPICIOUS") {
+                    RecentDetectionsStore.record(applicationContext, "DOC", res.scamRisk, res.fileName, res.category)
+                }
+                runOnUiThread {
+                    docScanResult = res
+                    recentEvents = RecentDetectionsStore.list(applicationContext)
+                }
+            }.start()
+        }
+    }
+
+    private fun queryFileName(uri: Uri): String {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) return c.getString(0) ?: "document"
+        }
+        return uri.lastPathSegment ?: "document"
+    }
 
     private fun refresh() {
         available = roles?.isRoleAvailable(role) == true
@@ -65,6 +92,10 @@ class Home : ComponentActivity() {
             getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
         }
         vpnPrepared = VpnService.prepare(this) == null
+        val enabledListeners = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
+        notifListenerEnabled = NotificationShieldService.connected ||
+            enabledListeners.contains(ComponentName(this, NotificationShieldService::class.java).flattenToString()) ||
+            enabledListeners.contains(packageName)
         val pm = getSystemService(PowerManager::class.java)
         batteryIgnored = pm?.isIgnoringBatteryOptimizations(packageName) == true
         val cm = getSystemService(ConnectivityManager::class.java)
@@ -101,26 +132,30 @@ class Home : ComponentActivity() {
 
         setContent {
             LaunchedEffect(Unit) {
-                val (loadedModel, loadedDb, events, errMsg) = withContext(Dispatchers.IO) {
-                    var err = ""
+                var loadedM: ScamModelV2? = null
+                var loadedMv = "Unavailable"
+                var loadedDb: ThreatDbStatus? = null
+                var loadedEv: List<DetectionEvent> = emptyList()
+                var err = ""
+                withContext(Dispatchers.IO) {
                     runCatching { ThreatIntelStore.ensureLoaded(applicationContext) }
                         .onFailure { err = "Threat DB error: ${it.message ?: "unavailable"}" }
-                    val mv = runCatching {
-                        assets.open("model-v2.json").use { s -> ScamModelV2.fromStream(s).version }
-                    }.getOrElse {
-                        if (err.isEmpty()) err = "AI model unavailable: ${it.message ?: "load error"}"
-                        "Unavailable"
+                    runCatching {
+                        assets.open("model-v2.json").use { s -> ScamModelV2.fromStream(s) }
+                    }.onSuccess { m ->
+                        loadedM = m
+                        loadedMv = m.version
+                    }.onFailure {
+                        if (err.isEmpty()) err = "AI model unavailable"
                     }
-                    val st = runCatching { ThreatIntelStore.status(applicationContext) }.getOrNull()
-                    val ev = runCatching { RecentDetectionsStore.list(applicationContext) }.getOrElse { emptyList() }
-                    listOf(mv, st, ev, err)
+                    loadedDb = runCatching { ThreatIntelStore.status(applicationContext) }.getOrNull()
+                    loadedEv = runCatching { RecentDetectionsStore.list(applicationContext) }.getOrElse { emptyList() }
                 }
-                modelVersion = loadedModel as String
-                @Suppress("UNCHECKED_CAST")
-                dbStatus = loadedDb as ThreatDbStatus?
-                @Suppress("UNCHECKED_CAST")
-                recentEvents = events as List<DetectionEvent>
-                initError = errMsg as String
+                loadedModelObj = loadedM
+                modelVersion = loadedMv
+                dbStatus = loadedDb
+                recentEvents = loadedEv
+                initError = err
                 isInitializing = false
             }
 
@@ -166,7 +201,7 @@ class Home : ComponentActivity() {
                                     else -> "PROTECTION INACTIVE"
                                 }
                                 Text(overallText, style = MaterialTheme.typography.titleLarge, color = if (callProtected && vpnActive) Color(0xFF10B981) else Color(0xFFF59E0B))
-                                Text("Call Protection: ${if (callProtected) "ACTIVE (Background)" else "INACTIVE"} · Website & DNS: ${if (vpnActive) "ACTIVE ($vpnBlocked blocked)" else "INACTIVE"} · Redirection Guard: ${if (vpnActive) "DNS + Safe Browser" else "Safe Browser Only"}")
+                                Text("Call: ${if (callProtected) "ACTIVE" else "INACTIVE"} · Messages: ${if (notifListenerEnabled) "ACTIVE" else "INACTIVE"} · VPN/DNS: ${if (vpnActive) "ACTIVE ($vpnBlocked blocked)" else "INACTIVE"} · Redirection: ${if (vpnActive) "DNS + Safe Browser" else "Safe Browser Only"}")
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = {
                                         if (Build.VERSION.SDK_INT >= 33 && !notifGranted) {
@@ -228,7 +263,10 @@ class Home : ComponentActivity() {
                                         }
                                     ) { Text(if (batteryIgnored) "Battery OK" else "Battery") }
                                 }
-                                Text("Required Permissions: Call Role=${if (held) "Granted" else "Missing"}, Notifications=${if (notifGranted) "Granted" else "Missing"}, VPN=${if (vpnPrepared) "Ready" else "Needs Consent"}", style = MaterialTheme.typography.bodySmall)
+                                Text("Required Permissions: Call=${if (held) "OK" else "Off"}, MsgListener=${if (notifListenerEnabled) "OK" else "Off"}, Notif=${if (notifGranted) "OK" else "Off"}, VPN=${if (vpnPrepared) "Ready" else "Off"}", style = MaterialTheme.typography.bodySmall)
+                                OutlinedButton(onClick = {
+                                    runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                                }) { Text(if (notifListenerEnabled) "Notification Shield Active" else "Enable Message Notification Shield") }
                                 if (privateDnsWarning.isNotEmpty()) {
                                     Text(privateDnsWarning, color = Color(0xFFF59E0B), style = MaterialTheme.typography.bodySmall)
                                 }
@@ -267,11 +305,16 @@ class Home : ComponentActivity() {
                                     singleLine = true,
                                     modifier = Modifier.fillMaxWidth()
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(onClick = { verdict = NavigationGuard.assessUrl(urlInput) }) {
-                                        Text("Scan Link")
-                                    }
-                                    OutlinedButton(onClick = {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(modifier = Modifier.weight(1f), onClick = {
+                                        val trimmed = urlInput.trim()
+                                        verdict = if (trimmed.lowercase(Locale.US).startsWith("upi://pay")) {
+                                            DocumentScanner.inspectQrPayload(trimmed)
+                                        } else {
+                                            NavigationGuard.assessUrl(trimmed)
+                                        }
+                                    }) { Text("Scan Link/QR") }
+                                    OutlinedButton(modifier = Modifier.weight(1f), onClick = {
                                         val target = urlInput.trim().ifEmpty { "https://example.com" }
                                         startActivity(Intent(this@Home, SafeBrowserActivity::class.java).putExtra("url", target))
                                     }) { Text("Safe Browser") }
@@ -279,6 +322,29 @@ class Home : ComponentActivity() {
                                 verdict?.let { v ->
                                     Text("${v.risk} · ${v.category} (${v.domain})", style = MaterialTheme.typography.titleSmall)
                                     v.reasons.forEach { r -> Text("• $r") }
+                                }
+                            }
+                        }
+
+                        // Document & PDF Intelligence Card
+                        Card {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Document & PDF Intelligence", style = MaterialTheme.typography.titleMedium)
+                                Text("Inspect PDF, DOCX, XLSX, PPTX, or TXT locally via Storage Access Framework. Distinguishes Aadhaar/PAN/bank statements from scams.", style = MaterialTheme.typography.bodySmall)
+                                Button(onClick = {
+                                    pickDoc.launch(arrayOf(
+                                        "application/pdf",
+                                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                                        "text/plain",
+                                        "text/csv"
+                                    ))
+                                }) { Text("Scan Document") }
+                                docScanResult?.let { dr ->
+                                    Text("${dr.scamRisk} · ${dr.category} (${dr.fileName})", style = MaterialTheme.typography.titleSmall)
+                                    Text("Completeness: ${dr.scanCompleteness} · Privacy: ${dr.privacySensitivity}", style = MaterialTheme.typography.bodySmall)
+                                    dr.reasons.forEach { r -> Text("• $r", style = MaterialTheme.typography.bodySmall) }
                                 }
                             }
                         }
