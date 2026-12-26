@@ -166,4 +166,16 @@ public class ProductionProtectionTest {
         assertEquals("upi://pay?pa=scam@upi&am=5000&tn=ClaimReward", decodedQr);
         assertEquals("HIGH", DocumentScanner.INSTANCE.inspectQrPayload(decodedQr).getRisk());
     }
+
+    @Test
+    public void intelligenceEngineQueueNeverDropsEventsUnderBurst() throws Exception {
+        java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(100);
+        for (int i = 0; i < 100; i++) {
+            IntelligenceEngine.INSTANCE.submitSecurityTask(latch::countDown);
+        }
+        assertTrue(latch.await(10, java.util.concurrent.TimeUnit.SECONDS));
+        QueueMetrics qm = IntelligenceEngine.INSTANCE.metrics();
+        assertEquals(0L, qm.getDropped());
+        assertTrue(qm.getCompleted() >= 100L);
+    }
 }

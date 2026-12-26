@@ -3,6 +3,7 @@ package org.cybershield.lab
 import android.content.Context
 import android.util.LruCache
 import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -28,19 +29,19 @@ object IntelligenceEngine {
     private val droppedCount = AtomicLong(0)
     private val highWaterMark = AtomicInteger(0)
 
-    private val workQueue = LinkedBlockingQueue<Runnable>(32)
+    private val workQueue = LinkedBlockingQueue<Runnable>(64)
+    private val overflowQueue = LinkedBlockingQueue<Runnable>(64)
+    private val overflowPool: ExecutorService = ThreadPoolExecutor(
+        1, 1, 30L, TimeUnit.SECONDS, overflowQueue
+    ) { _, _ -> droppedCount.incrementAndGet() }
 
-    // Bounded worker pool with CallerRuns backpressure: never silently drops a security event
+    // Never blocks caller/binder thread on saturation; spills to bounded overflow pool
     val workerPool: ExecutorService = ThreadPoolExecutor(
         1, 2, 30L, TimeUnit.SECONDS,
         workQueue
-    ) { r, executor ->
+    ) { r, _ ->
         saturatedCount.incrementAndGet()
-        if (!executor.isShutdown) {
-            r.run()
-        } else {
-            droppedCount.incrementAndGet()
-        }
+        overflowPool.execute(r)
     }
 
     private val msgCache = LruCache<String, MessageVerdict>(128)
@@ -88,7 +89,6 @@ object IntelligenceEngine {
         val key = ThreatIntelStore.sha256Hex(text.toByteArray(Charsets.UTF_8))
         msgCache.get(key)?.let { return it }
         val res = MessageClassifier.classify(text, model)
-        // Store verdict metadata ONLY in cache — never retain raw or preview message text
         val sanitizedForCache = res.copy(redactedPreview = "")
         msgCache.put(key, sanitizedForCache)
         return sanitizedForCache

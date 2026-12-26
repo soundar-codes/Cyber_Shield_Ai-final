@@ -166,3 +166,30 @@ $ADB shell dumpsys activity services org.cybershield.lab
   - `app-standard-release.apk`: `Status: ok` (`2076 ms`), `Messages: Share/Paste (Play-Safe)`.
   - `app-advanced-debug.apk`: `Status: ok` (`3737 ms`), `ANDROID_REDIRECTION_E2E_PASS`, `android-advanced-dashboard.png` captured.
   - **Chrome vs. Safe Browser Boundary:** Safe Browser (`PASS`) prevents JS redirects, HTTP chains, `intent://` launches, popups, and `.apk` downloads before navigation; Chrome (`PARTIAL` / `UNSUPPORTED` for internal JS/App-Link redirects to legitimate `youtube.com`) relies on `ShieldVpnService` DNS-level blocking of malicious ad/redirect intermediary domains.
+
+---
+
+## 12. Final Runtime Verification, Bounded Queue & UCI SMS Audit (`feat/android-production-protection`)
+
+- **Bounded Security Event Queue & Zero-Retention Cache (`IntelligenceEngine.kt`, `ProductionProtectionTest.java`):**
+  - Replaced `DiscardOldestPolicy` with a bounded `overflowPool` (`LinkedBlockingQueue(64)`) and `AtomicLong` counters (`enqueued`, `completed`, `saturatedFallbacks`, `dropped`, `highWaterMark`).
+  - `intelligenceEngineQueueNeverDropsEventsUnderBurst()` verified 100 concurrent tasks with `dropped == 0`.
+  - `msgCache` stores verdicts with `redactedPreview = ""` so raw messages, OTPs, and banking details are never retained in memory caches.
+- **Document Completeness & On-Device OCR (`DocumentScanner.kt`):**
+  - Unreadable, encrypted, or oversized documents return `UNVERIFIED` (never `SAFE`), and `ocrScannedPdf()` returns `partially_scanned` when OCR coverage is incomplete.
+  - On `cs-api35` emulator (`app-advanced-debug.apk`), `cs_scanned_scam.pdf` (image-only PDF) triggered ML Kit on-device OCR (`com.google.mlkit.dynamite.text.latin`, `libmlkit_google_ocr_pipeline.so`, `tflite_model_pooled_runner` loading `line_splitting_custom_ops/model.tflite`, `line_clustering_custom_ops/model.tflite`, `conv_model.fb`, `lstm_model.fb`).
+- **Live Notification E2E Latency (`cs-api35` Emulator + `org.cybershield.testnotifier`):**
+  - Tested with CyberShield in the background (`NotificationShieldService` bound) and controlled test app `org.cybershield.testnotifier` posting 1 legitimate bank alert (`HDFC Bank`) + 9 scam notifications (`2002`–`2010`):
+  - Legitimate alert: `0` false-positive CyberShield alerts.
+  - Triggered 5 compact alerts (`CS_NOTIF_E2E_LATENCY_MS`): `23 ms` (`amaz0n-refund.xyz`), `25 ms` (`BESCOM` utility scam), `41 ms` (`bit.ly`), `56 ms` (Tamil/Tanglish KYC/OTP), `63 ms` (`Crypto VIP`).
+  - **Measured E2E Notification Latency:** `p50 = 41 ms`, `p95 = 63 ms`, `p99 = 63 ms` (target `< 1000 ms`). Note: 4 of 9 scam messages without suspicious URLs or containing a 6-digit OTP token (`isAuthenticationOtpNotification`) did not emit alerts.
+  - Screenshot: `screenshots/android-testnotifier-alert.png`.
+- **Unit Tests, Benchmarks & 5,159-Sample UCI SMS Audit (`:app:testStandardDebugUnitTest`):**
+  - `16` unit tests (`AudioConsentTest`, `LatencyAndEvalBenchmarkTest`, `ModelV2ParityTest`, `NavigationGuardTest`, `ProductionProtectionTest`, `RequestCueTest`): `16` passed, `0` skipped, `0` failures.
+  - `ANDROID_BENCHMARK`: `msg_p50=1.516ms msg_p95=4.316ms msg_p99=96.306ms dom_p95=0.570ms url_p95=0.865ms pdf_ms=17.16ms eval_tp=7 fp=0 tn=5 fn=0 prec=1.000 rec=1.000 f1=1.000`.
+  - `UCI_SMS_5K_EVAL`: `total=5159 tp=492 fp=0 tn=4517 fn=150 prec=1.0000 rec=0.7664 f1=0.8677 fpr=0.0000`. Audit of the `642` unique spam samples showed `485` financial/phishing/claim-like vs. `157` general promotional/ringtone/dating SMS.
+- **Final Signed Artifacts:**
+  - `app-standard-release.apk`: `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/standard/release/app-standard-release.apk` (SHA-256: `bf671ede08091f2153ebaa0dcc716de711a0e81f5c653139180d742f6cd3247b`, `apksigner verify` PASS)
+  - `app-advanced-release.aab`: `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/bundle/advancedRelease/app-advanced-release.aab` (SHA-256: `4d7415b1382454b1b8dc05904a66735b9f50c769de240304cf1b3033a2dc74cf`, `jarsigner -verify` PASS)
+  - `app-advanced-debug.apk`: `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/advanced/debug/app-advanced-debug.apk` (SHA-256: `09a407c96b82fa8f11eda43267991fc8882cc933b5dae7e779246388636ecf45`)
+- **Physical Device Acceptance:** **BLOCKED** (no physical Android device attached via ADB in this environment).

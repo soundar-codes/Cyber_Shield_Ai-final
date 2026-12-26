@@ -44,10 +44,10 @@ object DocumentScanner {
 
     fun scanUri(context: Context, uri: Uri, displayName: String, model: ScamModelV2? = null): DocumentScanResult {
         val bytes = context.contentResolver.openInputStream(uri)?.use { readBounded(it, MAX_BYTES + 1) }
-            ?: return DocumentScanResult(displayName, "unable_to_inspect", "none", "NOT_SCANNED", "Unable to read document", listOf("Document stream could not be opened."), emptyList(), "")
+            ?: return DocumentScanResult(displayName, "unable_to_inspect", "none", "UNVERIFIED", "UNVERIFIED (Unable to read)", listOf("Document stream could not be opened."), emptyList(), "")
 
         if (bytes.size > MAX_BYTES) {
-            return DocumentScanResult(displayName, "size_limit", "none", "NOT_SCANNED", "Not scanned (>15 MB)", listOf("File exceeds 15 MB local inspection cap."), emptyList(), "")
+            return DocumentScanResult(displayName, "size_limit", "none", "UNVERIFIED", "UNVERIFIED (>15 MB)", listOf("File exceeds 15 MB local inspection cap."), emptyList(), "")
         }
 
         val lower = displayName.lowercase(Locale.US)
@@ -57,9 +57,9 @@ object DocumentScanner {
 
         val baseResult = scanBytes(bytes, displayName, model)
         if (baseResult.scanCompleteness == "unable_to_inspect" && (lower.endsWith(".pdf") || startsWithPdf(bytes))) {
-            val ocrText = ocrScannedPdf(context, uri)
+            val (ocrText, partial) = ocrScannedPdf(context, uri)
             if (ocrText.isNotBlank()) {
-                return classifyExtractedText(ocrText, displayName, "ocr_complete", null, model)
+                return classifyExtractedText(ocrText, displayName, if (partial) "partially_scanned" else "ocr_complete", null, model)
             }
         }
         return baseResult
@@ -68,13 +68,13 @@ object DocumentScanner {
     fun scanImageBytes(bytes: ByteArray, fileName: String, model: ScamModelV2? = null): DocumentScanResult {
         val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
         val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
-            ?: return DocumentScanResult(fileName, "unable_to_inspect", "none", "NOT_SCANNED", "Not scanned (invalid image)", listOf("Could not decode image."), emptyList(), "")
+            ?: return DocumentScanResult(fileName, "unable_to_inspect", "none", "UNVERIFIED", "UNVERIFIED (Invalid image)", listOf("Could not decode image."), emptyList(), "")
         return try {
             val qrText = extractQrFromBitmap(bmp)
             val ocrText = runOnDeviceOcr(bmp)
             val combined = listOfNotNull(qrText?.takeIf { it.isNotBlank() }, ocrText.takeIf { it.isNotBlank() }).joinToString("\n")
             if (combined.isBlank()) {
-                DocumentScanResult(fileName, "unable_to_inspect", "none", "NOT_SCANNED", "Not scanned (no text or QR found)", listOf("No QR code or readable text detected on-device."), emptyList(), "")
+                DocumentScanResult(fileName, "unable_to_inspect", "none", "UNVERIFIED", "UNVERIFIED (No text or QR found)", listOf("No QR code or readable text detected on-device."), emptyList(), "")
             } else {
                 classifyExtractedText(combined, fileName, "ocr_complete", qrText, model)
             }
@@ -88,7 +88,7 @@ object DocumentScanner {
         val extractedText = when {
             lower.endsWith(".pdf") || startsWithPdf(bytes) -> {
                 if (isEncryptedPdf(bytes)) {
-                    return DocumentScanResult(fileName, "encrypted", "none", "NOT_SCANNED", "Not scanned (encrypted)", listOf("Password-protected or encrypted PDF cannot be inspected without decryption."), emptyList(), "")
+                    return DocumentScanResult(fileName, "encrypted", "none", "UNVERIFIED", "UNVERIFIED (Encrypted PDF)", listOf("Password-protected or encrypted PDF cannot be inspected without decryption."), emptyList(), "")
                 }
                 extractPdfText(bytes)
             }
@@ -102,8 +102,8 @@ object DocumentScanner {
                 fileName,
                 "unable_to_inspect",
                 "none",
-                "NOT_SCANNED",
-                "Not scanned (no extractable text)",
+                "UNVERIFIED",
+                "UNVERIFIED (No extractable text)",
                 listOf("Scanned image-only PDF or binary content; no selectable text found."),
                 emptyList(),
                 ""
@@ -186,13 +186,14 @@ object DocumentScanner {
         }
     }
 
-    private fun ocrScannedPdf(context: Context, uri: Uri, maxPages: Int = 5): String {
+    private fun ocrScannedPdf(context: Context, uri: Uri, maxPages: Int = 5): Pair<String, Boolean> {
         var pfd: ParcelFileDescriptor? = null
         var renderer: PdfRenderer? = null
         return try {
-            pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: return ""
+            pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: return "" to false
             renderer = PdfRenderer(pfd)
             val pages = minOf(renderer.pageCount, maxPages)
+            var partial = renderer.pageCount > maxPages
             val sb = StringBuilder()
             for (i in 0 until pages) {
                 renderer.openPage(i).use { page ->
@@ -203,15 +204,15 @@ object DocumentScanner {
                         bmp.eraseColor(Color.WHITE)
                         page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                         val txt = runOnDeviceOcr(bmp)
-                        if (txt.isNotBlank()) sb.append(txt).append('\n')
+                        if (txt.isNotBlank()) sb.append(txt).append('\n') else partial = true
                     } finally {
                         bmp.recycle()
                     }
                 }
             }
-            sb.toString().trim()
+            sb.toString().trim() to partial
         } catch (_: Exception) {
-            ""
+            "" to false
         } finally {
             runCatching { renderer?.close() }
             runCatching { pfd?.close() }

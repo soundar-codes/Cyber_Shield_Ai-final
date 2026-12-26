@@ -153,6 +153,18 @@ class Home : ComponentActivity() {
                     loadedDb = runCatching { ThreatIntelStore.status(applicationContext) }.getOrNull()
                     loadedEv = runCatching { RecentDetectionsStore.list(applicationContext) }.getOrElse { emptyList() }
                 }
+                val debugPath = if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+                    intent?.getStringExtra("debug_scan_path")
+                } else null
+                if (!debugPath.isNullOrBlank()) {
+                    withContext(Dispatchers.IO) {
+                        val f = java.io.File(debugPath)
+                        if (f.exists()) {
+                            val u = Uri.fromFile(f)
+                            docScanResult = DocumentScanner.scanUri(applicationContext, u, f.name, IntelligenceEngine.model)
+                        }
+                    }
+                }
                 loadedModelObj = loadedM
                 modelVersion = loadedMv
                 dbStatus = loadedDb
