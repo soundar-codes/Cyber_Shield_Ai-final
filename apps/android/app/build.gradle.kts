@@ -10,8 +10,19 @@ android {
         applicationId = "org.cybershield.lab"
         minSdk = 29
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.7-play-safe"
+        versionCode = 8
+        versionName = "0.8"
+    }
+    flavorDimensions += "tier"
+    productFlavors {
+        create("standard") {
+            dimension = "tier"
+            versionNameSuffix = "-standard"
+        }
+        create("advanced") {
+            dimension = "tier"
+            versionNameSuffix = "-advanced"
+        }
     }
     signingConfigs {
         val ksPath = System.getenv("CS_KEYSTORE_PATH")

@@ -141,3 +141,28 @@ $ADB shell dumpsys activity services org.cybershield.lab
   - Emulator `cs-api35`: Signed `app-release.apk` cold-started in `2191 ms` (`Status: ok`, `RELEASE_ZERO_CRASHES_ZERO_ANRS`), `app-debug.apk` passed `ANDROID_REDIRECTION_E2E_PASS`.
   - **Signed Release APK:** `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/release/app-release.apk` (SHA-256: `40ffb213eee601030b54b3b2b3258b7fb8df4e41d6b9fde6ba1aaf002b09b4dd`).
   - **Debug APK:** `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/debug/app-debug.apk` (SHA-256: `09a407c96b82fa8f11eda43267991fc8882cc933b5dae7e779246388636ecf45`).
+
+---
+
+## 11. Desktop-to-Mobile Parity, Two-Variant Build & Latency Benchmarks (`feat/android-production-protection`)
+
+- **Shared Intelligence & Performance (`IntelligenceEngine.kt`, `LatencyAndEvalBenchmarkTest.java`):**
+  - Implemented persistent singleton `IntelligenceEngine` with bounded `ThreadPoolExecutor(1, 2)` queue (cap 32, `DiscardOldestPolicy`) and `LruCache` caches (`128` messages, `256` URLs) — zero per-message model/DB reloads.
+  - **Measured Latencies (JVM Unit Benchmark on `model-v2.json` + 95k-entry `reputation-db.json` + `CyberShield-Test.pdf`):**
+    - Message classification: `p50 = 1.122 ms`, `p95 = 2.448 ms`, `p99 = 61.493 ms` (target `< 1000 ms`)
+    - Domain reputation lookup (95k entries): `p95 = 0.296 ms` (target `< 100 ms`)
+    - URL analysis: `p95 = 0.616 ms` (target `< 500 ms`)
+    - `CyberShield-Test.pdf` parsing + classification: `16.53 ms` (target `1–3 s`)
+  - **Held-Out Multilingual Evaluation (12 controlled English/Tamil/Tanglish/Hindi/Hinglish/Safe fixtures):**
+    - `TP = 7, FP = 0, TN = 5, FN = 0` -> `Precision = 1.000`, `Recall = 1.000`, `F1 = 1.000` (small synthetic fixture set; never claimed as universal real-world accuracy).
+- **Two-Variant Architecture (`app/build.gradle.kts`, `src/advanced/AndroidManifest.xml`):**
+  1. **`standard` (`versionCode 8`, `0.8-standard`):** Play-Safe sideloadable APK without `BIND_NOTIFICATION_LISTENER_SERVICE`; includes Share-to-Scan, Paste-to-Scan, PDF/Office/QR Scanner, Local DNS VPN, Safe Browser, and Background Call Screening.
+     - **Signed Release APK:** `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/standard/release/app-standard-release.apk`
+     - **SHA-256:** `5a95d670ce6b65ec156ea006c5ba3e17b7e9cfee5e98a5e0f8b0a4688768bcf4`
+  2. **`advanced` (`versionCode 8`, `0.8-advanced`):** Google Play Console Internal/Closed Testing bundle declaring `NotificationShieldService` (`BIND_NOTIFICATION_LISTENER_SERVICE`) for automatic WhatsApp/Telegram/Gmail/SMS notification classification with compact `SCAM DETECTED` / `SUSPICIOUS` / `UNSAFE LINK` indications.
+     - **Signed Release AAB:** `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/bundle/advancedRelease/app-advanced-release.aab`
+     - **SHA-256:** `5b50c4b7b42e64edfb52cfe4fe671499ed8e3be67ba9475d279a6ee393cfbfce`
+- **Emulator Runtime Verification (`cs-api35`, Android 15):**
+  - `app-standard-release.apk`: `Status: ok` (`2076 ms`), `Messages: Share/Paste (Play-Safe)`.
+  - `app-advanced-debug.apk`: `Status: ok` (`3737 ms`), `ANDROID_REDIRECTION_E2E_PASS`, `android-advanced-dashboard.png` captured.
+  - **Chrome vs. Safe Browser Boundary:** Safe Browser (`PASS`) prevents JS redirects, HTTP chains, `intent://` launches, popups, and `.apk` downloads before navigation; Chrome (`PARTIAL` / `UNSUPPORTED` for internal JS/App-Link redirects to legitimate `youtube.com`) relies on `ShieldVpnService` DNS-level blocking of malicious ad/redirect intermediary domains.

@@ -138,7 +138,7 @@ object ThreatIntelStore {
         return if (idx < json.length && json[idx] == '[') idx else -1
     }
 
-    internal fun parseReputationDb(jsonStr: String) {
+    fun parseReputationDb(jsonStr: String) {
         val verIdx = jsonStr.indexOf("\"version\"")
         if (verIdx >= 0) {
             val colon = jsonStr.indexOf(':', verIdx)

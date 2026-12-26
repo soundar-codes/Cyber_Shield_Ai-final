@@ -41,6 +41,8 @@ class Home : ComponentActivity() {
     private var available by mutableStateOf(false)
     private var notifGranted by mutableStateOf(false)
     private var vpnPrepared by mutableStateOf(false)
+    private var hasNotifListenerFeature by mutableStateOf(false)
+    private var notifListenerEnabled by mutableStateOf(false)
     private var batteryIgnored by mutableStateOf(false)
     private var privateDnsWarning by mutableStateOf("")
     private var dbStatus by mutableStateOf<ThreatDbStatus?>(null)
@@ -91,6 +93,17 @@ class Home : ComponentActivity() {
             getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
         }
         vpnPrepared = VpnService.prepare(this) == null
+        val listenerComp = ComponentName(this, NotificationShieldService::class.java)
+        hasNotifListenerFeature = runCatching {
+            packageManager.getServiceInfo(listenerComp, 0)
+            true
+        }.getOrDefault(false)
+        if (hasNotifListenerFeature) {
+            val enabledListeners = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
+            notifListenerEnabled = NotificationShieldService.connected ||
+                enabledListeners.contains(listenerComp.flattenToString()) ||
+                enabledListeners.contains(packageName)
+        }
         val pm = getSystemService(PowerManager::class.java)
         batteryIgnored = pm?.isIgnoringBatteryOptimizations(packageName) == true
         val cm = getSystemService(ConnectivityManager::class.java)
@@ -133,16 +146,10 @@ class Home : ComponentActivity() {
                 var loadedEv: List<DetectionEvent> = emptyList()
                 var err = ""
                 withContext(Dispatchers.IO) {
-                    runCatching { ThreatIntelStore.ensureLoaded(applicationContext) }
-                        .onFailure { err = "Threat DB error: ${it.message ?: "unavailable"}" }
-                    runCatching {
-                        assets.open("model-v2.json").use { s -> ScamModelV2.fromStream(s) }
-                    }.onSuccess { m ->
-                        loadedM = m
-                        loadedMv = m.version
-                    }.onFailure {
-                        if (err.isEmpty()) err = "AI model unavailable"
-                    }
+                    runCatching { IntelligenceEngine.ensureInitialized(applicationContext) }
+                        .onFailure { err = "Init error: ${it.message ?: "unavailable"}" }
+                    loadedM = IntelligenceEngine.model
+                    loadedMv = loadedM?.version ?: "Unavailable"
                     loadedDb = runCatching { ThreatIntelStore.status(applicationContext) }.getOrNull()
                     loadedEv = runCatching { RecentDetectionsStore.list(applicationContext) }.getOrElse { emptyList() }
                 }
@@ -196,7 +203,12 @@ class Home : ComponentActivity() {
                                     else -> "PROTECTION INACTIVE"
                                 }
                                 Text(overallText, style = MaterialTheme.typography.titleLarge, color = if (callProtected && vpnActive) Color(0xFF10B981) else Color(0xFFF59E0B))
-                                Text("Call: ${if (callProtected) "ACTIVE" else "INACTIVE"} · Messages: Share/Paste (Play-Safe) · VPN/DNS: ${if (vpnActive) "ACTIVE ($vpnBlocked blocked)" else "INACTIVE"} · Redirection: ${if (vpnActive) "DNS + Safe Browser" else "Safe Browser Only"}")
+                                val msgLabel = when {
+                                    !hasNotifListenerFeature -> "Share/Paste (Play-Safe)"
+                                    notifListenerEnabled -> "ACTIVE (Auto)"
+                                    else -> "INACTIVE"
+                                }
+                                Text("Call: ${if (callProtected) "ACTIVE" else "INACTIVE"} · Messages: $msgLabel · VPN/DNS: ${if (vpnActive) "ACTIVE ($vpnBlocked blocked)" else "INACTIVE"} · Redirection: ${if (vpnActive) "DNS + Safe Browser" else "Safe Browser Only"}")
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = {
                                         if (Build.VERSION.SDK_INT >= 33 && !notifGranted) {
@@ -258,7 +270,12 @@ class Home : ComponentActivity() {
                                         }
                                     ) { Text(if (batteryIgnored) "Battery OK" else "Battery") }
                                 }
-                                Text("Required Permissions: Call=${if (held) "OK" else "Off"}, Notif=${if (notifGranted) "OK" else "Off"}, VPN=${if (vpnPrepared) "Ready" else "Off"}", style = MaterialTheme.typography.bodySmall)
+                                Text("Required Permissions: Call=${if (held) "OK" else "Off"},${if (hasNotifListenerFeature) " MsgListener=${if (notifListenerEnabled) "OK" else "Off"}," else ""} Notif=${if (notifGranted) "OK" else "Off"}, VPN=${if (vpnPrepared) "Ready" else "Off"}", style = MaterialTheme.typography.bodySmall)
+                                if (hasNotifListenerFeature) {
+                                    OutlinedButton(onClick = {
+                                        runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                                    }) { Text(if (notifListenerEnabled) "Notification Shield Active" else "Enable Message Notification Shield") }
+                                }
                                 if (privateDnsWarning.isNotEmpty()) {
                                     Text(privateDnsWarning, color = Color(0xFFF59E0B), style = MaterialTheme.typography.bodySmall)
                                 }

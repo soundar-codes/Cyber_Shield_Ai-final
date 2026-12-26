@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import java.util.concurrent.ConcurrentHashMap
@@ -35,8 +36,9 @@ class NotificationShieldService : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         connected = true
-        ThreatIntelStore.ensureLoaded(applicationContext)
-        ensureModel()
+        IntelligenceEngine.workerPool.execute {
+            IntelligenceEngine.ensureInitialized(applicationContext)
+        }
     }
 
     override fun onListenerDisconnected() {
@@ -55,36 +57,37 @@ class NotificationShieldService : NotificationListenerService() {
         if (sbn == null) return
         val pkg = sbn.packageName ?: return
         if (pkg == packageName) return
-        val appLabel = monitoredPackages[pkg] ?: return
+        val isDebug = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        val appLabel = monitoredPackages[pkg]
+            ?: if (isDebug && pkg == "com.android.shell") "Synthetic Test" else return
 
         val extras = sbn.notification?.extras ?: return
         val body = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.trim().orEmpty()
         if (body.length < 8) return
-
-        // Exclude pure OTP/2FA login codes from processing & logging
         if (MessageClassifier.isAuthenticationOtpNotification(body)) return
 
-        ThreatIntelStore.ensureLoaded(applicationContext)
-        val verdict = MessageClassifier.classify(body, ensureModel())
-        if (verdict.risk == "SAFE") return
+        IntelligenceEngine.workerPool.execute {
+            IntelligenceEngine.ensureInitialized(applicationContext)
+            val verdict = IntelligenceEngine.classifyMessageCached(body)
+            if (verdict.risk == "SAFE") return@execute
 
-        // Deduplicate notifications for the same app + category + primary indicator
-        val dedupKey = ThreatIntelStore.sha256Hex("$pkg|${verdict.category}|${body.take(80)}".toByteArray(Charsets.UTF_8))
-        val now = System.currentTimeMillis()
-        val prev = recentAlertHashes[dedupKey] ?: 0L
-        if (now - prev < ALERT_COOLDOWN_MS) return
-        recentAlertHashes[dedupKey] = now
+            val dedupKey = ThreatIntelStore.sha256Hex("$pkg|${verdict.category}|${body.take(80)}".toByteArray(Charsets.UTF_8))
+            val now = System.currentTimeMillis()
+            val prev = recentAlertHashes[dedupKey] ?: 0L
+            if (now - prev < ALERT_COOLDOWN_MS) return@execute
+            recentAlertHashes[dedupKey] = now
 
-        val indicator = verdict.extractedUrls.firstOrNull()?.let { NavigationGuard.hostOf(it) } ?: appLabel
-        RecentDetectionsStore.record(
-            applicationContext,
-            source = "MSG:$appLabel",
-            risk = verdict.risk,
-            indicator = indicator,
-            reason = verdict.category
-        )
-        postCompactSecurityNotification(appLabel, verdict)
+            val indicator = verdict.extractedUrls.firstOrNull()?.let { NavigationGuard.hostOf(it) } ?: appLabel
+            RecentDetectionsStore.record(
+                applicationContext,
+                source = "MSG:$appLabel",
+                risk = verdict.risk,
+                indicator = indicator,
+                reason = verdict.category
+            )
+            postCompactSecurityNotification(appLabel, verdict)
+        }
     }
 
     private fun postCompactSecurityNotification(appLabel: String, verdict: MessageVerdict) {
@@ -104,8 +107,11 @@ class NotificationShieldService : NotificationListenerService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val prefix = if (verdict.risk == "HIGH") "HIGH RISK" else "SUSPICIOUS"
-        // Never include raw message content, OTPs, or phone numbers in the notification
+        val prefix = when {
+            verdict.risk == "HIGH" && verdict.extractedUrls.isNotEmpty() && verdict.category.contains("link", ignoreCase = true) -> "UNSAFE LINK"
+            verdict.risk == "HIGH" -> "SCAM DETECTED"
+            else -> "SUSPICIOUS"
+        }
         val summary = "$appLabel · ${verdict.reasons.firstOrNull() ?: verdict.category}"
         val notif = Notification.Builder(this, "msg_alerts")
             .setSmallIcon(R.drawable.shield)

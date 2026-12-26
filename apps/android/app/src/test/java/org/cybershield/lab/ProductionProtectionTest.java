@@ -66,7 +66,7 @@ public class ProductionProtectionTest {
     @Test
     public void threatIntelParsesBundledDbAndAvoidsSubstringFalsePositives() throws Exception {
         String raw = new String(Files.readAllBytes(Paths.get("src/main/assets/reputation-db.json")), StandardCharsets.UTF_8);
-        ThreatIntelStore.INSTANCE.parseReputationDb$app_debug(raw);
+        ThreatIntelStore.INSTANCE.parseReputationDb(raw);
         assertTrue(ThreatIntelStore.INSTANCE.getPhishDomains().size() > 100);
         assertTrue(ThreatIntelStore.INSTANCE.getPopupDomains().size() > 1000);
 
