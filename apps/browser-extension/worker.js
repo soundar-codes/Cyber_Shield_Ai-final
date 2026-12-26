@@ -191,7 +191,6 @@ const recover=()=>change(async()=>{
  if(!await complete())await local.set({enabled:false})
  const cur=await local.get({threatFeed:null})
  if(!cur.threatFeed)await local.set({threatFeed:defaultFeed})
- await flushFeedbackQueue()
 })
 chrome.runtime.onInstalled.addListener(d=>{
  recover()
@@ -203,7 +202,6 @@ chrome.permissions.onRemoved.addListener(()=>change(()=>local.set({enabled:false
 chrome.alarms.onAlarm.addListener(a=>{
  if(a.name==='resume')recover()
  if(a.name==='threat-refresh')refreshThreatFeed(false)
- if(a.name==='feedback-retry')flushFeedbackQueue()
 })
 async function verifySignedRepDb(rawManifest,rawAsset,highest,nowSec,jwk=PINNED_JWK){
  if(typeof rawManifest!=='string'||rawManifest.length>4096||typeof rawAsset!=='string'||rawAsset.length>8388608)throw Error('Invalid repDb size')
@@ -224,75 +222,7 @@ async function verifySignedRepDb(rawManifest,rawAsset,highest,nowSec,jwk=PINNED_
  if(!db||typeof db!=='object'||!db.categories)throw Error('Invalid repDb payload')
  return db
 }
-const FEEDBACK_API_DEFAULT='https://cybershield-admin-view.vercel.app/api/feedback'
-async function feedbackEndpoint(){
- const {feedbackEndpoint:custom}=await local.get({feedbackEndpoint:''})
- if(custom&&/^https:\/\/cybershield-admin-view\.vercel\.app\/api\/feedback$|^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/api\/feedback$/.test(custom))return custom
- return FEEDBACK_API_DEFAULT
-}
-function sanitizeFeedbackPayload(raw){
- if(!raw||typeof raw!=='object')return null
- return{
-  category:String(raw.category||'').trim(),
-  rating:raw.rating===null||raw.rating===undefined||raw.rating===0?null:Number(raw.rating),
-  receiptId:String(raw.receiptId||'').trim(),
-  submissionHash:String(raw.submissionHash||'').trim(),
-  clientVersion:String(raw.clientVersion||'0.8.0').slice(0,32),
-  platform:'browser-extension'
- }
-}
-async function postFeedbackPayload(payload){
- const endpoint=await feedbackEndpoint()
- const res=await fetch(endpoint,{
-  method:'POST',
-  headers:{'Content-Type':'application/json'},
-  body:JSON.stringify(payload),
-  signal:AbortSignal.timeout(8000)
- })
- const data=await res.json().catch(()=>({}))
- return {status:res.status,ok:res.ok,data}
-}
-async function flushFeedbackQueue(){
- const {pendingFeedbackQueue:queue=[]}=await local.get({pendingFeedbackQueue:[]})
- if(!Array.isArray(queue)||!queue.length)return{flushed:0,remaining:0}
- const remaining=[];let flushed=0
- for(const item of queue){
-  const clean=sanitizeFeedbackPayload(item)
-  if(!clean)continue
-  try{
-   const out=await postFeedbackPayload(clean)
-   if(out.ok||out.status===409||out.status===400){flushed++;continue}
-   remaining.push(clean)
-  }catch{remaining.push(clean)}
- }
- await local.set({pendingFeedbackQueue:remaining})
- if(remaining.length)await chrome.alarms.create('feedback-retry',{periodInMinutes:5})
- else await chrome.alarms.clear('feedback-retry').catch(()=>{})
- return{flushed,remaining:remaining.length}
-}
-async function submitFeedbackToAdmin(raw){
- const clean=sanitizeFeedbackPayload(raw)
- if(!clean||!clean.category||!/^[a-zA-Z0-9_-]{12,64}$/.test(clean.receiptId))return{ok:false,error:'Invalid feedback payload.'}
- try{
-  const out=await postFeedbackPayload(clean)
-  if(out.ok)return{ok:true,receiptId:out.data?.receiptId||clean.receiptId}
-  if(out.status===409)return{ok:false,duplicate:true,receiptId:out.data?.receiptId||clean.receiptId}
-  if(out.status===429)return{ok:false,error:'Too many submissions. Please try again later.'}
-  if(out.status>=500)throw Error('Server unavailable')
-  return{ok:false,error:out.data?.error||'Submission rejected.'}
- }catch{
-  const {pendingFeedbackQueue:queue=[]}=await local.get({pendingFeedbackQueue:[]})
-  const exists=queue.some(q=>q?.receiptId===clean.receiptId||(clean.submissionHash&&q?.submissionHash===clean.submissionHash))
-  if(!exists){
-   await local.set({pendingFeedbackQueue:[...queue.slice(-19),clean]})
-   await chrome.alarms.create('feedback-retry',{periodInMinutes:5})
-  }
-  return{ok:false,queued:true,receiptId:clean.receiptId}
- }
-}
 async function manage(m){
- if(m.action==='submitFeedback')return submitFeedbackToAdmin(m.payload)
- if(m.action==='flushFeedbackQueue')return flushFeedbackQueue()
  if(m.action==='state')return settings()
  if(m.action==='repDbState'){await loadRepDb();return repStatus()}
  if(m.action==='repDbInstallSigned'){

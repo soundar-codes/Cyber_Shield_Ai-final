@@ -1,4 +1,5 @@
 const $=id=>document.getElementById(id)
+const FEEDBACK_API_DEFAULT='https://cybershield-admin-view.vercel.app/api/feedback'
 const list=[
  'Incorrect scam detection',
  'Missed scam detection',
@@ -26,6 +27,45 @@ async function computeSubmissionHash(categoryLabel,ratingVal){
  return Array.from(new Uint8Array(dig),b=>b.toString(16).padStart(2,'0')).join('').slice(0,32)
 }
 
+async function feedbackEndpoint(){
+ const {feedbackEndpoint:custom}=await chrome.storage.local.get({feedbackEndpoint:''})
+ if(custom&&/^https:\/\/cybershield-admin-view\.vercel\.app\/api\/feedback$|^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/api\/feedback$/.test(custom))return custom
+ return FEEDBACK_API_DEFAULT
+}
+
+async function postFeedback(payload){
+ const endpoint=await feedbackEndpoint()
+ const res=await fetch(endpoint,{
+  method:'POST',
+  headers:{'Content-Type':'application/json'},
+  body:JSON.stringify(payload),
+  signal:AbortSignal.timeout(8000)
+ })
+ const data=await res.json().catch(()=>({}))
+ return {status:res.status,ok:res.ok,data}
+}
+
+export async function flushFeedbackQueue(){
+ const {pendingFeedbackQueue:queue=[],sentFeedbackHashes={}}=await chrome.storage.local.get({pendingFeedbackQueue:[],sentFeedbackHashes:{}})
+ if(!Array.isArray(queue)||!queue.length)return{flushed:0,remaining:0}
+ const remaining=[];let flushed=0;const nextHashes={...sentFeedbackHashes}
+ for(const item of queue){
+  if(!item||typeof item!=='object')continue
+  try{
+   const out=await postFeedback(item)
+   if(out.ok||out.status===409){
+    if(item.submissionHash)nextHashes[item.submissionHash]=out.data?.receiptId||item.receiptId
+    flushed++;continue
+   }
+   if(out.status===400){flushed++;continue}
+   remaining.push(item)
+  }catch{remaining.push(item)}
+ }
+ await chrome.storage.local.set({pendingFeedbackQueue:remaining,sentFeedbackHashes:nextHashes})
+ return{flushed,remaining:remaining.length}
+}
+window.flushFeedbackQueue=flushFeedbackQueue
+
 $('save').onclick=async()=>{
  const c=$('category').value,r=$('rating').value
  if(!/^[0-8]$/.test(c)||!/^[0-5]$/.test(r))return status('Choose a valid category and rating.')
@@ -48,7 +88,7 @@ if($('send'))$('send').onclick=async()=>{
  $('save').disabled=true
  try{
   const submissionHash=await computeSubmissionHash(categoryLabel,r)
-  const stored=await chrome.storage.local.get({sentFeedbackHashes:{}})
+  const stored=await chrome.storage.local.get({sentFeedbackHashes:{},pendingFeedbackQueue:[]})
   const existingReceipt=stored.sentFeedbackHashes?.[submissionHash]
   if(existingReceipt){
    return status(`Duplicate feedback prevented. Receipt ID: ${existingReceipt}`)
@@ -62,21 +102,26 @@ if($('send'))$('send').onclick=async()=>{
    clientVersion:chrome.runtime?.getManifest?.().version||'0.8.0',
    platform:'browser-extension'
   }
-  const res=await chrome.runtime.sendMessage({action:'submitFeedback',payload})
-  if(res?.ok){
-   const nextHashes={...(stored.sentFeedbackHashes||{}),[submissionHash]:res.receiptId||receiptId}
-   await chrome.storage.local.set({sentFeedbackHashes:nextHashes})
-   return status(`Sent to admin. Receipt ID: ${res.receiptId||receiptId}`)
+  try{
+   const out=await postFeedback(payload)
+   if(out.ok){
+    const nextHashes={...(stored.sentFeedbackHashes||{}),[submissionHash]:out.data?.receiptId||receiptId}
+    await chrome.storage.local.set({sentFeedbackHashes:nextHashes})
+    return status(`Sent to admin. Receipt ID: ${out.data?.receiptId||receiptId}`)
+   }
+   if(out.status===409){
+    const nextHashes={...(stored.sentFeedbackHashes||{}),[submissionHash]:out.data?.receiptId||receiptId}
+    await chrome.storage.local.set({sentFeedbackHashes:nextHashes})
+    return status(`Duplicate feedback prevented. Receipt ID: ${out.data?.receiptId||receiptId}`)
+   }
+   if(out.status===429)return status('Too many submissions. Please try again later.')
+   if(out.status<500)return status(out.data?.error||'Could not send feedback right now.')
+  }catch{}
+  const queue=Array.isArray(stored.pendingFeedbackQueue)?stored.pendingFeedbackQueue:[]
+  if(!queue.some(q=>q?.receiptId===receiptId||q?.submissionHash===submissionHash)){
+   await chrome.storage.local.set({pendingFeedbackQueue:[...queue.slice(-19),payload]})
   }
-  if(res?.duplicate){
-   const nextHashes={...(stored.sentFeedbackHashes||{}),[submissionHash]:res.receiptId||receiptId}
-   await chrome.storage.local.set({sentFeedbackHashes:nextHashes})
-   return status(`Duplicate feedback prevented. Receipt ID: ${res.receiptId||receiptId}`)
-  }
-  if(res?.queued){
-   return status(`Offline: queued for automatic retry. Receipt ID: ${res.receiptId||receiptId}`)
-  }
-  status(res?.error||'Could not send feedback right now.')
+  status(`Offline: queued for automatic retry. Receipt ID: ${receiptId}`)
  }catch{
   status('Could not send feedback right now.')
  }finally{
@@ -95,3 +140,6 @@ $('erase').onclick=async()=>{
   status('Local feedback cleared.')
  }catch{status('Could not clear local feedback.')}
 }
+
+window.addEventListener('online',()=>{flushFeedbackQueue().catch(()=>{})})
+if(typeof chrome!=='undefined')flushFeedbackQueue().catch(()=>{})

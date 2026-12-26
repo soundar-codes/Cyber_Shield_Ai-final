@@ -11,8 +11,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-ADMIN_ROOT = Path('/home/soundar/CyberShield-wt-admin').resolve()
-EXT_ROOT = Path('/home/soundar/CyberShield-wt-extension/apps/browser-extension').resolve()
+EXT_ROOT = Path('/home/soundar/CyberShield-lab/apps/browser-extension').resolve()
+ADMIN_ROOT = Path('/home/soundar/CyberShield-lab').resolve()
 MAIN_ROOT = Path('/home/soundar/CyberShield-lab').resolve()
 CHROMIUM = os.getenv('CHROMIUM', '/usr/bin/brave-browser-stable')
 SHOT_DIR = Path('/home/soundar/.gemini/antigravity/brain/bf6017d5-7d28-4245-bc9b-cd3a888e73f0/screenshots')
@@ -201,7 +201,7 @@ def main():
             fb_page.evaluate(
                 """async (ep) => {
                     await chrome.storage.local.set({ feedbackEndpoint: ep });
-                    return chrome.runtime.sendMessage({ action: 'flushFeedbackQueue' });
+                    return window.flushFeedbackQueue();
                 }""",
                 f'{base}/api/feedback',
             )

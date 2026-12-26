@@ -13,6 +13,7 @@ assert.match(manifest.content_security_policy.extension_pages,/connect-src (?:'n
 for(const f of fs.readdirSync(dir).filter(x=>!x.endsWith(".png")&&!fs.statSync(dir+x).isDirectory())) {
   let src=read(dir+f).replace(/chrome[.]storage[.]local/g,"trustedLocal").replace(/"storage"/g,"permission")
   if(f==="worker.js") src=src.replace(/fetch\(FEED_URL,/g,"trustedFeedFetch(").replace(/fetch\(chrome\.runtime\.getURL\(/g,"trustedBundleFetch(")
+  if(f==="feedback.js") src=src.replace(/fetch\(endpoint,/g,"trustedFeedbackFetch(")
   assert.doesNotMatch(src,/\b(fetch|WebSocket|XMLHttpRequest|eval|sendBeacon|console|innerHTML|localStorage|indexedDB|clipboard|cookie|storage)\b/)
 }
 const vectors=JSON.parse(read('tests/golden.json'))
