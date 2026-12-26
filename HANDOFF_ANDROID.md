@@ -244,3 +244,22 @@ $ADB shell dumpsys activity services org.cybershield.lab
   - `app-advanced-release.aab`: `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/bundle/advancedRelease/app-advanced-release.aab` (`SHA-256: 2b1419adaf33821b260e0959587831fe9be1a26fe9cce38cd6d7b0a6fde621fe`, `jarsigner -verify` PASS)
   - `app-advanced-debug.apk`: `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/advanced/debug/app-advanced-debug.apk` (`SHA-256: 95cd8d1936291565bd1906c44c45a20ec42f2df8206259db9d37218e7262af9d`)
 - **Physical Device Acceptance:** **BLOCKED** (no physical device connected via ADB during this run; live WhatsApp notification testing on a real phone awaits device connection).
+
+---
+
+## 15. Pre-Acceptance Hardening (`MessagingStyle`, `IMPORTANCE_DEFAULT`, Safe Fixtures & Clean Build)
+
+- **`NotificationShieldService.kt` Improvements:**
+  - Added `extractNotificationBody()` supporting Android `MessagingStyle` (`Notification.EXTRA_MESSAGES`), `InboxStyle` / grouped summaries (`Notification.EXTRA_TEXT_LINES`), `EXTRA_BIG_TEXT`, and `EXTRA_TEXT`, ignoring empty group summaries without lines.
+  - Reduced minimum message length from `8` to `4` characters so short phishing links/demands are not skipped.
+  - Added `isOsRedactedNotification()` to handle English and localized Android 15 redaction strings safely without bypassing OS protection.
+  - Switched notification channel to `msg_alerts_compact` with `NotificationManager.IMPORTANCE_DEFAULT`, silent sound, no vibration, and `setOnlyAlertOnce(true)` so alerts appear as compact non-intrusive notifications without heads-up popups.
+- **`scripts/android_physical_acceptance.sh` Hardening:**
+  - Replaced live `kuttymovies.com` URL with controlled non-routable RFC 2606 fixture `https://sbi-kyc-fixture.invalid/verify`.
+  - Prefers `app-advanced-debug.apk` when permitted by Android/Play Protect and falls back to `app-standard-release.apk` if blocked.
+  - Filters `logcat` strictly to `CyberShieldNotif:I CyberShieldVpn:I CyberShieldCall:I SafeBrowser:I DocumentScanner:I` so confidential messages, OTPs, private URLs, and unrelated app logs are excluded.
+- **Clean-Build Artifacts (`:app:clean`):**
+  - `app-standard-release.apk`: `SHA-256: ffcd72e0bdeec52f5aaff84cb736684a97eec909f58c0609a2d37b6f4c31cb61` (`apksigner verify` PASS)
+  - `app-advanced-release.aab`: `SHA-256: 39ad7c77156f01c414679118100307d2aa7fc934d7fa0565` (`jarsigner -verify` PASS)
+  - `app-advanced-debug.apk`: `SHA-256: 63be3120e0a14a3231dd5a28dcbee8b3225c4be4032093335652f1ffe395768b`
+- **Physical-Device Status:** **WAITING FOR DEVICE** (`adb devices -l` returned `List of devices attached`).
