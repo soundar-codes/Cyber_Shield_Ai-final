@@ -147,18 +147,19 @@ class ShieldVpnService : VpnService() {
                 if (len <= 0) continue
                 val parsed = DnsPacketInspector.parseUdpDns(buf, len) ?: continue
                 val match = ThreatIntelStore.checkDomain(parsed.qname)
-                if (match.matched && match.risk == "HIGH") {
+                if (match.matched && (match.risk == "HIGH" || match.risk == "SUSPICIOUS")) {
                     val nx = DnsPacketInspector.buildNxdomainResponse(parsed)
                     synchronized(output) { output.write(nx) }
                     blockedCount.value = blockedCount.value + 1
                     RecentDetectionsStore.record(
                         this,
                         source = "VPN_DNS",
-                        risk = "HIGH",
+                        risk = match.risk,
                         indicator = parsed.qname,
                         reason = match.reason
                     )
-                    maybeNotifyBlockedDomain(parsed.qname, match.category, match.reason)
+                    android.util.Log.i("CyberShieldVpn", "CS_VPN_DNS_BLOCK risk=${match.risk} domain=${parsed.qname} cat=${match.category}")
+                    maybeNotifyBlockedDomain(parsed.qname, match.category, match.reason, match.risk)
                 } else {
                     forwardDnsAsync(parsed, output)
                 }
@@ -195,7 +196,7 @@ class ShieldVpnService : VpnService() {
         }.start()
     }
 
-    private fun maybeNotifyBlockedDomain(domain: String, category: String, reason: String) {
+    private fun maybeNotifyBlockedDomain(domain: String, category: String, reason: String, risk: String) {
         val now = System.currentTimeMillis()
         val prev = recentAlertTimestamps[domain] ?: 0L
         if (now - prev < ALERT_COOLDOWN_MS) return
@@ -204,17 +205,44 @@ class ShieldVpnService : VpnService() {
         val nm = getSystemService(NotificationManager::class.java) ?: return
         if (!nm.areNotificationsEnabled()) return
         nm.createNotificationChannel(
-            NotificationChannel("threat_blocks", "Blocked Malicious Websites", NotificationManager.IMPORTANCE_HIGH)
+            NotificationChannel(
+                "threat_blocks_compact",
+                "Blocked & Suspicious Websites",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+                setSound(null, null)
+                enableVibration(false)
+                description = "Compact non-intrusive alerts for blocked or suspicious domains"
+            }
         )
         val openIntent = PendingIntent.getActivity(
-            this, 303, Intent(this, Home::class.java), PendingIntent.FLAG_IMMUTABLE
+            this, 303, Intent(this, Home::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        val notif = Notification.Builder(this, "threat_blocks")
+        val safeBrowserIntent = PendingIntent.getActivity(
+            this,
+            304 + (domain.hashCode() and 0x3F),
+            Intent(this, SafeBrowserActivity::class.java).apply {
+                action = Intent.ACTION_VIEW
+                data = android.net.Uri.parse("https://$domain/")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            },
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val prefix = when {
+            category.contains("Redirect", ignoreCase = true) || category.contains("Advertising", ignoreCase = true) -> "REDIRECTION BLOCKED"
+            risk == "HIGH" -> "UNSAFE LINK"
+            else -> "SUSPICIOUS WEBSITE"
+        }
+        val notif = Notification.Builder(this, "threat_blocks_compact")
             .setSmallIcon(R.drawable.shield)
-            .setContentTitle("Blocked $category")
-            .setContentText("$domain · $reason")
+            .setContentTitle("$prefix · $domain")
+            .setContentText("$category · $reason")
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setOnlyAlertOnce(true)
             .setAutoCancel(true)
             .setContentIntent(openIntent)
+            .addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?, "Safe Browser", safeBrowserIntent).build())
             .build()
         nm.notify(3010 + (domain.hashCode() and 0xFF), notif)
     }

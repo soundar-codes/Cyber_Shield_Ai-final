@@ -323,3 +323,23 @@ $ADB shell dumpsys activity services org.cybershield.lab
   - `NOT TESTED`: Live third-party WhatsApp / Gmail / Discord / LinkedIn / Messages traffic, uninstalled apps (WhatsApp Business, Telegram, Outlook, Instagram, Messenger), live incoming carrier spam call, physical Wi-Fi switch & physical device reboot.
   - `UNSUPPORTED`: Carrier call conversation audio interception; Chrome-internal JS/App-Link redirect blocking to legitimate domains.
 - **PDF Report:** `docs/CyberShield-Android-Physical-Acceptance-Report.pdf` (also copied to `/home/soundar/CyberShield-lab/CyberShield-Android-Physical-Acceptance-Report.pdf`).
+
+---
+
+## 19. Browser Redirection Root-Cause Fix & Physical-Device Verification (`V2336`)
+
+- **Root Cause of Physical-Device Kuttymovies Failure:**
+  - `ThreatIntelStore.checkDomain("kuttymovies.com")` returned `matched=true, risk="SUSPICIOUS"` (`Suspected Unauthorized Streaming / Redirect Risk`), whereas `ShieldVpnService.runDnsLoop()` previously only blocked/notified when `match.risk == "HIGH"`. As a result, `kuttymovies.com` resolved normally (`74.206.228.78`) and fired zero CyberShield alerts.
+  - Additionally, Chrome Secure DNS (DoH over HTTPS port 443) and Android Private DNS can bypass UDP port 53 VPN sinkholes when enabled, and Chrome's internal JS/App-Link redirects cannot be intercepted by third-party Android apps without root/accessibility abuse.
+- **Targeted Fix (`ShieldVpnService.kt`):**
+  - Updated `ShieldVpnService.runDnsLoop()` to block (`NXDOMAIN`), record (`VPN_DNS`), and log (`CS_VPN_DNS_BLOCK`) for both `HIGH` and `SUSPICIOUS` matched domains.
+  - Replaced intrusive `threat_blocks` (`IMPORTANCE_HIGH`) with compact `threat_blocks_compact` (`IMPORTANCE_DEFAULT`, silent, no vibration, `ONLY_ALERT_ONCE`) displaying `REDIRECTION BLOCKED · <domain>`, `UNSAFE LINK · <domain>`, or `SUSPICIOUS WEBSITE · <domain>` with a `"Safe Browser"` action button.
+- **Physical-Device Verification (`V2336`, Android 16):**
+  - `ping kuttymovies.com` -> `ping: unknown host kuttymovies.com` (`CS_VPN_DNS_BLOCK risk=SUSPICIOUS domain=kuttymovies.com`).
+  - `ping doubleclick.net` -> `ping: unknown host doubleclick.net` (`CS_VPN_DNS_BLOCK risk=HIGH domain=doubleclick.net`, `phys-vpn-kuttymovies-notif.png` showing `REDIRECTION BLOCKED · doubleclick.net` on `threat_blocks_compact`, `mImportance=3`).
+  - `ping example.com` -> `64 bytes from 172.66.147.243: icmp_seq=1 ttl=54 time=50.3 ms`.
+  - Safe Browser APK download fixture (`/apk-download` via `adb reverse`): blocked with `Automatic executable / APK download destination`.
+- **Clean-Build Artifacts (`:app:clean`):**
+  - `app-standard-release.apk`: `SHA-256: 4ab4313a81e56e43e05005c04b9af22c6983447e48c03fc0556f131c81253093` (`apksigner verify` PASS)
+  - `app-advanced-release.aab`: `SHA-256: 5c1d5f53aba0c96bbe663c13ce3cb67c201d3a3c05e0301b1d56a1932a1c5766` (`jarsigner -verify` PASS)
+  - `app-advanced-debug.apk`: `SHA-256: 6975d99724be0a26a69cbbc1e7c0e7d16fffab5132b0eac1294726c000012ea9`
