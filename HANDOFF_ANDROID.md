@@ -121,3 +121,23 @@ $ADB shell dumpsys activity services org.cybershield.lab
   - `:app:testDebugUnitTest` (14 tests), `:app:lintDebug`, and `:app:assembleDebug`: **PASS**.
   - Emulator E2E: `Status: ok`, `Messages: ACTIVE` (`MsgListener=OK`), `ANDROID_REDIRECTION_E2E_PASS`, `TOTAL PSS: 170,950 KB` (while running WebView + SafeBrowser), `zeroCrashesZeroAnrs`.
   - Final APK: `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/debug/app-debug.apk` (SHA-256: `7cb754828921898e6aefc32be9a1c8a3666b337a655dbe1a36a42187d637e030`).
+
+---
+
+## 10. Play Protect Remediation & Signed Release Build (`0.7-play-safe`)
+
+- **Root Cause of India Play Protect Block (`b21bfb9` vs `c24ed41`):**
+  - `c24ed41` added `NotificationShieldService` declaring `android.permission.BIND_NOTIFICATION_LISTENER_SERVICE` in `AndroidManifest.xml`.
+  - Under Google Play Protect's Enhanced Fraud Protection in India, sideloaded APKs declaring `BIND_NOTIFICATION_LISTENER_SERVICE` (alongside `READ_SMS`/`RECEIVE_SMS`/`BIND_ACCESSIBILITY_SERVICE`/`REQUEST_INSTALL_PACKAGES`) are blocked at install time because notification listeners can read OTPs and banking alerts across all apps.
+- **Play-Safe Architecture Changes:**
+  - Removed `NotificationShieldService` (`BIND_NOTIFICATION_LISTENER_SERVICE`) from `AndroidManifest.xml` (while keeping `MessageClassifier.kt` locally for `ACTION_SEND` Share-to-Scan and paste-to-scan in `Home.kt`).
+  - Added strict release `src/release/res/xml/network_security_config.xml` (`cleartextTrafficPermitted="false"` for all domains) and configured environment-variable-driven release signing (`CS_KEYSTORE_PATH`, `CS_KEYSTORE_PASS`, `CS_KEY_ALIAS`, `CS_KEY_PASS`) in `app/build.gradle.kts` (`versionCode 7`, `versionName "0.7-play-safe"`, `isDebuggable = false`).
+- **Before vs. After Services/Permissions (`apkanalyzer manifest print`):**
+  - Preserved: `RECORD_AUDIO` (consent-gated foreground only), `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `INTERNET`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`, `BIND_SCREENING_SERVICE`, `BIND_VPN_SERVICE`.
+  - Removed: `BIND_NOTIFICATION_LISTENER_SERVICE`.
+- **Verification:**
+  - `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:lintVitalRelease`, `:app:assembleRelease`, `:app:assembleDebug`: **PASS**.
+  - `apksigner verify --print-certs` on `app-release.apk`: **PASS** (`Signer #1 certificate SHA-256 digest: dc60a8ad1c553382f65bb9c8ced5ef02e4332733a3df76c6de42971696355a6b`).
+  - Emulator `cs-api35`: Signed `app-release.apk` cold-started in `2191 ms` (`Status: ok`, `RELEASE_ZERO_CRASHES_ZERO_ANRS`), `app-debug.apk` passed `ANDROID_REDIRECTION_E2E_PASS`.
+  - **Signed Release APK:** `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/release/app-release.apk` (SHA-256: `40ffb213eee601030b54b3b2b3258b7fb8df4e41d6b9fde6ba1aaf002b09b4dd`).
+  - **Debug APK:** `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/debug/app-debug.apk` (SHA-256: `09a407c96b82fa8f11eda43267991fc8882cc933b5dae7e779246388636ecf45`).

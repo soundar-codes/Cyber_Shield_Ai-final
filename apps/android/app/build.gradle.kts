@@ -10,8 +10,27 @@ android {
         applicationId = "org.cybershield.lab"
         minSdk = 29
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.6-lab"
+        versionCode = 7
+        versionName = "0.7-play-safe"
+    }
+    signingConfigs {
+        val ksPath = System.getenv("CS_KEYSTORE_PATH")
+        if (!ksPath.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("CS_KEYSTORE_PASS")
+                keyAlias = System.getenv("CS_KEY_ALIAS")
+                keyPassword = System.getenv("CS_KEY_PASS")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            isDebuggable = false
+            val rel = signingConfigs.findByName("release")
+            if (rel != null) signingConfig = rel
+        }
     }
     buildFeatures { compose = true }
     compileOptions {

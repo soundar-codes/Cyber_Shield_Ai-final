@@ -41,7 +41,6 @@ class Home : ComponentActivity() {
     private var available by mutableStateOf(false)
     private var notifGranted by mutableStateOf(false)
     private var vpnPrepared by mutableStateOf(false)
-    private var notifListenerEnabled by mutableStateOf(false)
     private var batteryIgnored by mutableStateOf(false)
     private var privateDnsWarning by mutableStateOf("")
     private var dbStatus by mutableStateOf<ThreatDbStatus?>(null)
@@ -92,10 +91,6 @@ class Home : ComponentActivity() {
             getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
         }
         vpnPrepared = VpnService.prepare(this) == null
-        val enabledListeners = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
-        notifListenerEnabled = NotificationShieldService.connected ||
-            enabledListeners.contains(ComponentName(this, NotificationShieldService::class.java).flattenToString()) ||
-            enabledListeners.contains(packageName)
         val pm = getSystemService(PowerManager::class.java)
         batteryIgnored = pm?.isIgnoringBatteryOptimizations(packageName) == true
         val cm = getSystemService(ConnectivityManager::class.java)
@@ -201,7 +196,7 @@ class Home : ComponentActivity() {
                                     else -> "PROTECTION INACTIVE"
                                 }
                                 Text(overallText, style = MaterialTheme.typography.titleLarge, color = if (callProtected && vpnActive) Color(0xFF10B981) else Color(0xFFF59E0B))
-                                Text("Call: ${if (callProtected) "ACTIVE" else "INACTIVE"} · Messages: ${if (notifListenerEnabled) "ACTIVE" else "INACTIVE"} · VPN/DNS: ${if (vpnActive) "ACTIVE ($vpnBlocked blocked)" else "INACTIVE"} · Redirection: ${if (vpnActive) "DNS + Safe Browser" else "Safe Browser Only"}")
+                                Text("Call: ${if (callProtected) "ACTIVE" else "INACTIVE"} · Messages: Share/Paste (Play-Safe) · VPN/DNS: ${if (vpnActive) "ACTIVE ($vpnBlocked blocked)" else "INACTIVE"} · Redirection: ${if (vpnActive) "DNS + Safe Browser" else "Safe Browser Only"}")
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = {
                                         if (Build.VERSION.SDK_INT >= 33 && !notifGranted) {
@@ -263,10 +258,7 @@ class Home : ComponentActivity() {
                                         }
                                     ) { Text(if (batteryIgnored) "Battery OK" else "Battery") }
                                 }
-                                Text("Required Permissions: Call=${if (held) "OK" else "Off"}, MsgListener=${if (notifListenerEnabled) "OK" else "Off"}, Notif=${if (notifGranted) "OK" else "Off"}, VPN=${if (vpnPrepared) "Ready" else "Off"}", style = MaterialTheme.typography.bodySmall)
-                                OutlinedButton(onClick = {
-                                    runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-                                }) { Text(if (notifListenerEnabled) "Notification Shield Active" else "Enable Message Notification Shield") }
+                                Text("Required Permissions: Call=${if (held) "OK" else "Off"}, Notif=${if (notifGranted) "OK" else "Off"}, VPN=${if (vpnPrepared) "Ready" else "Off"}", style = MaterialTheme.typography.bodySmall)
                                 if (privateDnsWarning.isNotEmpty()) {
                                     Text(privateDnsWarning, color = Color(0xFFF59E0B), style = MaterialTheme.typography.bodySmall)
                                 }
@@ -295,33 +287,44 @@ class Home : ComponentActivity() {
                             )
                         }
                         var verdict by remember { mutableStateOf<GuardVerdict?>(null) }
+                        var msgVerdict by remember { mutableStateOf<MessageVerdict?>(null) }
                         Card {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("Mobile Navigation Guard & Safe Browser", style = MaterialTheme.typography.titleMedium)
+                                Text("Message, Link, QR & Safe Browser", style = MaterialTheme.typography.titleMedium)
                                 OutlinedTextField(
                                     value = urlInput,
                                     onValueChange = { urlInput = it },
-                                    label = { Text("Paste or share suspicious URL") },
-                                    singleLine = true,
+                                    label = { Text("Paste or share suspicious message, URL, or QR") },
+                                    singleLine = false,
+                                    maxLines = 3,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(modifier = Modifier.weight(1f), onClick = {
                                         val trimmed = urlInput.trim()
-                                        verdict = if (trimmed.lowercase(Locale.US).startsWith("upi://pay")) {
-                                            DocumentScanner.inspectQrPayload(trimmed)
+                                        if (trimmed.lowercase(Locale.US).startsWith("upi://pay")) {
+                                            msgVerdict = null
+                                            verdict = DocumentScanner.inspectQrPayload(trimmed)
+                                        } else if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+                                            msgVerdict = null
+                                            verdict = NavigationGuard.assessUrl(trimmed)
                                         } else {
-                                            NavigationGuard.assessUrl(trimmed)
+                                            verdict = null
+                                            msgVerdict = MessageClassifier.classify(trimmed, loadedModelObj)
                                         }
-                                    }) { Text("Scan Link/QR") }
+                                    }) { Text("Scan Text/Link") }
                                     OutlinedButton(modifier = Modifier.weight(1f), onClick = {
-                                        val target = urlInput.trim().ifEmpty { "https://example.com" }
+                                        val target = NavigationGuard.extractSharedUrl(urlInput) ?: urlInput.trim().ifEmpty { "https://example.com" }
                                         startActivity(Intent(this@Home, SafeBrowserActivity::class.java).putExtra("url", target))
                                     }) { Text("Safe Browser") }
                                 }
                                 verdict?.let { v ->
                                     Text("${v.risk} · ${v.category} (${v.domain})", style = MaterialTheme.typography.titleSmall)
                                     v.reasons.forEach { r -> Text("• $r") }
+                                }
+                                msgVerdict?.let { mv ->
+                                    Text("${mv.risk} · ${mv.category}", style = MaterialTheme.typography.titleSmall)
+                                    mv.reasons.forEach { r -> Text("• $r") }
                                 }
                             }
                         }
