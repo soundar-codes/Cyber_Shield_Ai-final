@@ -288,3 +288,22 @@ $ADB shell dumpsys activity services org.cybershield.lab
 - **Remaining Interactive Phone Checks (User Action Required):**
   - **Call Screening (`Call=Off`) & Local VPN (`VPN=Off`):** Requires interactive user approval of Android's OS `RoleManager` and `VpnService` consent dialogs via **Enable Protection** in CyberShield.
   - **Live WhatsApp Notification:** `com.whatsapp` is installed; requires an actual incoming WhatsApp message from a contact while `CyberShieldNotif:I` is monitored.
+
+---
+
+## 17. Final Physical-Device Acceptance Report (`V2336`, Android 16 / API 36, `10BE7G2CXX00178`)
+
+- **All Protection Services Active (`phys-home-enabled.png`):**
+  - `SYSTEM PROTECTION ACTIVE`: `Call: ACTIVE`, `Messages: ACTIVE (Auto)`, `VPN/DNS: ACTIVE`, `Redirection: DNS + Safe Browser`.
+  - `Required Permissions`: `Call=OK` (`android.app.role.CALL_SCREENING` holder `org.cybershield.lab`), `MsgListener=OK` (`NotificationShieldService` bound), `Notif=OK`, `VPN=Ready` (`tun0` UP at `10.215.173.1/32`).
+- **Live VPN DNS Domain Blocking (`tun0`):**
+  - Blocked ad/redirect domain: `ping -c 1 -W 2 doubleclick.net` -> `ping: unknown host doubleclick.net`.
+  - Legitimate domain: `ping -c 1 -W 2 example.com` -> `64 bytes from 104.20.23.154: icmp_seq=1 ttl=54 time=73.3 ms`.
+- **Safe Browser vs. Chrome Comparison:**
+  - `SafeBrowserActivity` (`https://sbi-kyc-fixture.invalid/verify`): `Status: ok` (`201 ms`), blocked pre-navigation (`phys-safebrowser-block.png`).
+  - `com.android.chrome` (`https://example.com/`): `Status: ok` (`1504 ms`); Chrome relies on `ShieldVpnService` DNS-level intermediary blocking and cannot block internal JS/App-Link redirects to legitimate domains (`youtube.com`).
+- **Minimized, Locked-Screen, PDF OCR & QR Verification:**
+  - Minimized (`7001`–`7003`) + Locked-screen (`7004`–`7005`): `4/4` scam alerts in `28–66 ms` (`q_sat=0, q_drop=0`), `0` false positives, compact `IMPORTANCE_DEFAULT` notifications (`msg_alerts_compact`, `mImportance=3`, no sound/vibration/heads-up).
+  - Physical-device PDF OCR (`cs_scanned_scam.pdf`) & QR (`cs_test_qr.png`) verified (`phys-doc-scan.png`, `phys-qr-scan.png`).
+- **Untested / Live External-Traffic Items:**
+  - No external WhatsApp message from a live third-party contact or live incoming carrier spam call arrived during the ADB capture window (`pkg=com.whatsapp` and `CallScreeningService` role bindings are verified active; end-to-end WhatsApp notification extraction was exercised via `NotificationShieldService` + `org.cybershield.testnotifier`, and `CallScreeningService` role assignment is active).
