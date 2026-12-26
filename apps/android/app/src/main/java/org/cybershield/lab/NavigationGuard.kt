@@ -15,7 +15,8 @@ object NavigationGuard {
     private val safeAuthPay = setOf(
         "accounts.google.com", "login.microsoftonline.com", "appleid.apple.com",
         "github.com", "checkout.stripe.com", "api.razorpay.com", "paypal.com",
-        "www.paypal.com", "youtube.com", "www.youtube.com", "netflix.com", "www.netflix.com"
+        "www.paypal.com", "youtube.com", "www.youtube.com", "netflix.com", "www.netflix.com",
+        "www.google.com", "google.com"
     )
     private val shorteners = setOf("bit.ly", "tinyurl.com", "t.co", "goo.gl", "is.gd", "rb.gy", "cutt.ly")
     private val lookalikeBrands = Regex("(?:paypa1|payp4l|sbi-?kyc|hdfc-?verify|icici-?kyc|npci-?verify|g00gle|micr0soft|amaz0n)", RegexOption.IGNORE_CASE)
@@ -29,8 +30,8 @@ object NavigationGuard {
 
     fun assessUrl(
         rawUrl: String?,
-        phishDomains: Set<String> = emptySet(),
-        popupDomains: Set<String> = emptySet()
+        phishDomains: Set<String> = ThreatIntelStore.phishDomains,
+        popupDomains: Set<String> = ThreatIntelStore.popupDomains
     ): GuardVerdict {
         val trimmed = rawUrl?.trim().orEmpty()
         if (trimmed.isEmpty()) {
@@ -64,6 +65,15 @@ object NavigationGuard {
             reasons += "Matched local malicious advertising/popup domain database"
             high = true
         }
+        if (ThreatIntelStore.checkUrlSha256(trimmed)) {
+            reasons += "Matched signed OpenPhish URL threat feed"
+            high = true
+        }
+        val storeMatch = ThreatIntelStore.checkDomain(host)
+        if (storeMatch.matched && storeMatch.reason !in reasons) {
+            reasons += storeMatch.reason
+            if (storeMatch.risk == "HIGH") high = true
+        }
         if (host.startsWith("xn--") || host.any { it.code > 127 }) {
             reasons += "Internationalized / potential homograph domain"
             high = true
@@ -86,7 +96,7 @@ object NavigationGuard {
         return when {
             high -> GuardVerdict(host, "HIGH", "High-Risk Destination", reasons, "BLOCK")
             reasons.isNotEmpty() -> GuardVerdict(host, "SUSPICIOUS", "Suspicious Link", reasons, "WARN")
-            else -> GuardVerdict(host, "SAFE", "No local threat indicators", listOf("No phishing, lookalike, or risky download patterns detected locally. Note: live remote reputation is offline-only."), "ALLOW")
+            else -> GuardVerdict(host, "SAFE", "No local threat indicators", listOf("No phishing, lookalike, or risky download patterns detected locally."), "ALLOW")
         }
     }
 }

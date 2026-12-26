@@ -1,0 +1,55 @@
+# CyberShield AI — Android Production Protection Handoff (`feat/android-production-protection`)
+
+## 1. Root-Cause Analysis (Why Previous APK Failed Physical-Device Tests)
+1. **Incoming Calls Not Detected in Background (`Screen.kt`, `Home.kt`):**
+   - `Home.onPause()` set `NumberSignal.visible = false` and cleared state; `Screen.onScreenCall()` gated its work on `NumberSignal.visible`, so minimized, closed, or lock-screen calls produced zero alerts or logs.
+2. **Suspicious/Malicious Websites Not Detected System-Wide (`NavigationGuard.kt`, `AndroidManifest.xml`):**
+   - `NavigationGuard.assessUrl()` only ran on manual paste or `ACTION_SEND` share inside `Home.kt`. There was no `VpnService`, no DNS packet inspector, and no bundled `reputation-db.json` in Android `assets/`.
+3. **Malicious Redirections Not Prevented:**
+   - There was no CyberShield-controlled `WebView` pre-navigation interceptor (`shouldOverrideUrlLoading`) or device-wide DNS sinkhole.
+4. **No System-Wide Background Service Lifecycle:**
+   - Missing `BIND_VPN_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `INTERNET`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`, and `BootReceiver`.
+
+## 2. Implemented Architecture (`org.cybershield.lab`, `minSdk 29`, `targetSdk 35`)
+- **Background Call Screening (`Screen.kt`, `CallReputation.kt`):**
+  - Responds immediately (`setDisallowCall(false)`) so ringtone/UI is never delayed.
+  - Runs local `CallReputation.assessIncoming()` (STIR/SHAKEN verification status, `140`/`160` telemarketer prefixes, repeated-digit spoofing patterns) even when `Home` is closed or the screen is locked.
+  - Posts lock-screen-visible `IMPORTANCE_HIGH` notifications (`call_alerts`) and logs masked events (`***XXXX`) to `RecentDetectionsStore`.
+- **System-Wide Local DNS Protection (`ShieldVpnService.kt`, `DnsPacketInspector.kt`, `BootReceiver.kt`):**
+  - Routes **only** virtual DNS (`10.215.173.2:53`) through the TUN interface (`10.215.173.1/32`), leaving normal TCP/QUIC/IPv6 web traffic direct over the device's network with zero HTTPS interception or root certificate installation.
+  - Parses IPv4 UDP DNS queries (`DnsPacketInspector`), blocks `HIGH`-risk phishing/malicious ad domains locally via synthetic `NXDOMAIN` responses, forwards safe queries via `protect(DatagramSocket)` to `1.1.1.1`/`8.8.8.8`, and deduplicates notifications (60s cooldown).
+  - `BootReceiver` auto-resumes VPN on `BOOT_COMPLETED` when `VpnService.prepare(context) == null` and `isProtectionDesired(context)` is true (or posts a tap-to-resume notification if VPN consent is needed).
+- **Layered Redirection & Intelligence (`SafeBrowserActivity.kt`, `NavigationGuard.kt`, `ThreatIntelStore.kt`):**
+  - Bundles `reputation-db.json` (phishing, malicious ad/popup, streaming ecosystems) + `model-v2.json` (`2.0-tfidf-lr`) in `assets/`.
+  - `SafeBrowserActivity` provides `shouldOverrideUrlLoading` pre-navigation checks, redirect-chain tracking, Risk/Domain/Reason warning overlay, `Go Back / Close`, and `Proceed with Risk` (for `SUSPICIOUS`).
+  - `ThreatIntelStore` supports signed feed verification (`prod-2026`, rollback/expiry/digest checks) and offline fallback.
+- **Live OS-Backed Dashboard (`Home.kt`):**
+  - Displays real OS/service state for Call Protection, Website & DNS Protection, Redirection Guard, AI Model, Threat DB version/sync time, Permissions, Battery Optimization shortcut, and Recent Local Detections. Never shows `ACTIVE` when disabled.
+
+## 3. Supported vs. Unsupported Feature Matrix
+| Feature | Status | Technical Boundary |
+|---|---|---|
+| Background incoming call screening (`CallScreeningService`) | **Supported** | Number reputation & carrier verification work while app is minimized/closed/locked (unless force-stopped by user in Settings). |
+| Dual-sided cellular call audio capture | **Unsupported** | Ordinary Android apps cannot capture `VOICE_CALL` audio. Microphone-only `Listen.kt` requires foreground UI + explicit consent. |
+| System-wide domain blocking across Chrome/Brave/Firefox/Edge | **Supported** | Local DNS `VpnService` blocks malicious domains at DNS resolution time without root cert or MITM. |
+| Encrypted URL path / page body inspection in 3rd-party browsers | **Unsupported** | Local DNS VPN sees domain names (`QNAME`), not HTTPS URL paths or HTML bodies; DoH/DoT Private DNS can bypass port 53. |
+| Full URL & redirect-chain pre-navigation interception | **Supported (Safe Browser)** | Enforced inside `SafeBrowserActivity` and shared-link `NavigationGuard`. |
+
+## 4. Verification & QA Results
+- **Gradle Unit Tests (`:app:testDebugUnitTest`):** **PASS** (12 tests across `ProductionProtectionTest`, `ModelV2ParityTest`, `NavigationGuardTest`, `RequestCueTest`, `AudioConsentTest`).
+- **Debug APK Build (`:app:assembleDebug`):** **PASS** (`apps/android/app/build/outputs/apk/debug/app-debug.apk`, `60M`, SHA-256 `6d01166a07c7edd2f1f39d0c9211947ce7f43386f29dd6956fecbcd310d3bab6`).
+- **`lintDebug`:** **BLOCKED** offline (`androidx.core:core:1.13.0` androidTest lint artifact not cached for `--offline`).
+- **Physical Device ADB Suite (all 16 physical-device checks):** **BLOCKED** (`adb devices -l` reported zero attached devices).
+
+## 5. Exact Installation & Physical-Device Testing Commands
+```bash
+ADB=/home/soundar/.local/android-tools/platform-tools/adb
+APK=/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/debug/app-debug.apk
+
+$ADB devices -l
+$ADB install -r "$APK"
+$ADB shell am start -W -n org.cybershield.lab/.Home
+# Verify CallScreeningService & VpnService state after granting roles in UI:
+$ADB shell dumpsys role | grep -A3 CALL_SCREENING
+$ADB shell dumpsys activity services org.cybershield.lab
+```

@@ -1,9 +1,16 @@
 package org.cybershield.lab
 
+import android.Manifest
+import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.net.VpnService
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -17,68 +24,174 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class Home : ComponentActivity() {
     private val roles by lazy { getSystemService(RoleManager::class.java) }
     private val role = RoleManager.ROLE_CALL_SCREENING
     private var held by mutableStateOf(false)
     private var available by mutableStateOf(false)
-    private val ask = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
+    private var notifGranted by mutableStateOf(false)
+    private var vpnPrepared by mutableStateOf(false)
+    private var batteryIgnored by mutableStateOf(false)
+    private var dbStatus by mutableStateOf<ThreatDbStatus?>(null)
+    private var recentEvents by mutableStateOf<List<DetectionEvent>>(emptyList())
+    private var modelVersion by mutableStateOf("Loading…")
+
+    private val askRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
+    private val askVpn = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        if (res.resultCode == RESULT_OK) {
+            ShieldVpnService.start(this)
+        }
+        refresh()
+    }
+    private val askNotif = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
 
     private fun refresh() {
         available = roles?.isRoleAvailable(role) == true
         held = available && roles?.isRoleHeld(role) == true
+        notifGranted = if (Build.VERSION.SDK_INT >= 33) {
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        } else {
+            getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
+        }
+        vpnPrepared = VpnService.prepare(this) == null
+        val pm = getSystemService(PowerManager::class.java)
+        batteryIgnored = pm?.isIgnoringBatteryOptimizations(packageName) == true
+        dbStatus = ThreatIntelStore.status(this)
+        recentEvents = RecentDetectionsStore.list(this)
     }
+
     override fun onResume() {
-        Listen.visible=true
+        Listen.visible = true
         super.onResume()
         refresh()
         NumberSignal.visible = held
     }
+
     override fun onPause() {
-        Listen.visible=false; Listen.end(this)
+        Listen.visible = false
+        Listen.end(this)
         NumberSignal.visible = false
         NumberSignal.clear()
         super.onPause()
     }
-    override fun onCreate(state: Bundle?) {
-        super.onCreate(state)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        ThreatIntelStore.ensureLoaded(this)
+        runCatching {
+            assets.open("model-v2.json").use { s ->
+                modelVersion = ScamModelV2.fromStream(s).version
+            }
+        }.onFailure { modelVersion = "Unavailable" }
+
         setContent {
             val palette = if (isSystemInDarkTheme()) darkColorScheme(
-                primary = Color(0xFF67E5CD), background = Color(0xFF091421),
-                surface = Color(0xFF112337)
+                primary = Color(0xFF22D3EE),
+                background = Color(0xFF060D1A),
+                surface = Color(0xFF0F1B2E)
             ) else lightColorScheme(primary = Color(0xFF00675E))
+
             MaterialTheme(colorScheme = palette) {
                 Surface(Modifier.fillMaxSize(), color = palette.background) {
-                    Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                        Text("CYBERSHIELD   /   LAB", color = palette.primary, style = MaterialTheme.typography.labelLarge)
-                        LiveCard()
-                        Text("Call screening", style = MaterialTheme.typography.headlineLarge)
+                    val vpnActive by ShieldVpnService.running
+                    val vpnBlocked by ShieldVpnService.blockedCount
+                    val callProtected = held && notifGranted
+                    val dateFmt = remember { SimpleDateFormat("MMM dd, HH:mm", Locale.US) }
+
+                    Column(
+                        Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Text("CYBERSHIELD AI  ·  MOBILE PROTECTION", color = palette.primary, style = MaterialTheme.typography.labelLarge)
+
+                        // Overall Enable Protection CTA
                         Card {
-                            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text(when {
-                                    held -> "Role selected · All calls allowed"
-                                    available -> "Screening role off"
-                                    else -> "Screening unavailable"
-                                }, style = MaterialTheme.typography.titleLarge)
-                                Text("This test service allows every call. It does not identify or block scams. Choosing it may replace your existing caller protection. Use a test device only.")
-                                if (available && !held) Button(onClick = {
-                                    refresh()
-                                    if (available && !held) roles?.let { ask.launch(it.createRequestRoleIntent(role)) }
-                                }) { Text("Review system role request") }
-                                Text("To change this choice, open system settings and choose your default caller ID and spam app.")
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                val overallText = when {
+                                    callProtected && vpnActive -> "SYSTEM PROTECTION ACTIVE"
+                                    callProtected || vpnActive -> "PARTIAL PROTECTION ACTIVE"
+                                    else -> "PROTECTION INACTIVE"
+                                }
+                                Text(overallText, style = MaterialTheme.typography.titleLarge, color = if (callProtected && vpnActive) Color(0xFF10B981) else Color(0xFFF59E0B))
+                                Text("Call Protection: ${if (callProtected) "ACTIVE (Background)" else "INACTIVE"} · Website & DNS: ${if (vpnActive) "ACTIVE ($vpnBlocked blocked)" else "INACTIVE"} · Redirection Guard: ${if (vpnActive) "DNS + Safe Browser" else "Safe Browser Only"}")
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = {
+                                        if (Build.VERSION.SDK_INT >= 33 && !notifGranted) {
+                                            askNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        }
+                                        if (available && !held) {
+                                            roles?.let { askRole.launch(it.createRequestRoleIntent(role)) }
+                                        }
+                                        val prep = VpnService.prepare(this@Home)
+                                        if (prep != null) {
+                                            askVpn.launch(prep)
+                                        } else if (!vpnActive) {
+                                            ShieldVpnService.start(this@Home)
+                                        }
+                                        refresh()
+                                    }) {
+                                        Text(if (vpnActive && callProtected) "Protection Active" else "Enable Protection")
+                                    }
+                                    if (vpnActive) {
+                                        OutlinedButton(onClick = {
+                                            ShieldVpnService.stop(this@Home)
+                                            refresh()
+                                        }) { Text("Stop VPN") }
+                                    }
+                                }
                             }
                         }
-                        Text("Caller ID check", style = MaterialTheme.typography.titleLarge)
-                        Text("On Android 11 or later, a carrier check may appear for 15 seconds while this screen is active. It cannot establish whether a call is safe.")
-                        if (NumberSignal.message.value.isNotEmpty()) {
-                            Text(NumberSignal.message.value)
-                            Button(onClick = { NumberSignal.clear() }) { Text("Dismiss") }
+
+                        // Status & Threat Intelligence Card
+                        Card {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Protection & Threat Intelligence", style = MaterialTheme.typography.titleMedium)
+                                Text("AI Model: $modelVersion (On-device TF-IDF + LR)")
+                                val db = dbStatus
+                                if (db != null) {
+                                    val syncStr = if (db.lastSyncMs > 0) dateFmt.format(Date(db.lastSyncMs)) else "Bundled"
+                                    Text("Threat DB v${db.version} (${db.state}) · Last update: $syncStr")
+                                    Text("Coverage: ${db.phishingCount} phishing · ${db.adPopupCount} ad/redirect · ${db.streamingCount} streaming · ${db.feedHashCount} live feed hashes")
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = {
+                                        Thread {
+                                            val updated = ThreatIntelStore.refreshFromNetwork(this@Home)
+                                            runOnUiThread {
+                                                dbStatus = updated
+                                                refresh()
+                                            }
+                                        }.start()
+                                    }) { Text("Update Threat DB") }
+                                    OutlinedButton(onClick = {
+                                        runCatching {
+                                            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                                        }
+                                    }) { Text(if (batteryIgnored) "Battery Unrestricted" else "Battery Settings") }
+                                }
+                                Text("Required Permissions: Call Role=${if (held) "Granted" else "Missing"}, Notifications=${if (notifGranted) "Granted" else "Missing"}, VPN=${if (vpnPrepared) "Ready" else "Needs Consent"}", style = MaterialTheme.typography.bodySmall)
+                                Text("Note: Force-stopping the app from Android Settings stops background services until reopened. Local VPN inspects DNS domains only (no root cert or HTTPS decryption).", style = MaterialTheme.typography.bodySmall)
+                            }
                         }
+
+                        if (NumberSignal.message.value.isNotEmpty()) {
+                            Card {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(NumberSignal.message.value)
+                                    Button(onClick = { NumberSignal.clear() }) { Text("Dismiss") }
+                                }
+                            }
+                        }
+
+                        LiveCard()
                         if (!Listen.running.value) VoiceCard()
-                        Text("Mobile Navigation Guard", style = MaterialTheme.typography.titleLarge)
+
+                        // Mobile Navigation Guard & Safe Browser
                         var urlInput by remember {
                             mutableStateOf(
                                 if (intent?.action == Intent.ACTION_SEND)
@@ -89,6 +202,7 @@ class Home : ComponentActivity() {
                         var verdict by remember { mutableStateOf<GuardVerdict?>(null) }
                         Card {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("Mobile Navigation Guard & Safe Browser", style = MaterialTheme.typography.titleMedium)
                                 OutlinedTextField(
                                     value = urlInput,
                                     onValueChange = { urlInput = it },
@@ -100,25 +214,33 @@ class Home : ComponentActivity() {
                                     Button(onClick = { verdict = NavigationGuard.assessUrl(urlInput) }) {
                                         Text("Scan Link")
                                     }
-                                    if (verdict != null && verdict?.risk != "HIGH") {
-                                        OutlinedButton(onClick = {
-                                            runCatching {
-                                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(urlInput.trim())))
-                                            }
-                                        }) { Text("Open in Browser") }
-                                    }
+                                    OutlinedButton(onClick = {
+                                        val target = urlInput.trim().ifEmpty { "https://example.com" }
+                                        startActivity(Intent(this@Home, SafeBrowserActivity::class.java).putExtra("url", target))
+                                    }) { Text("Safe Browser") }
                                 }
                                 verdict?.let { v ->
-                                    Text("${v.risk} · ${v.category} (${v.domain})", style = MaterialTheme.typography.titleMedium)
+                                    Text("${v.risk} · ${v.category} (${v.domain})", style = MaterialTheme.typography.titleSmall)
                                     v.reasons.forEach { r -> Text("• $r") }
                                 }
-                                Text("Local offline URL & domain inspection only; no private browsing history is uploaded or intercepted via MITM.")
                             }
                         }
-                        Text("India · Financial cyber fraud", style=MaterialTheme.typography.titleLarge)
-                        Text("Contact 1930 promptly or visit cybercrime.gov.in. Never share an OTP with a caller.")
-                        Text("Privacy", style = MaterialTheme.typography.titleLarge)
-                        Text("No number history, contacts, telemetry or network access requested. The service cannot hear cellular calls. Microphone mode stops when you leave this screen. Use only synthetic audio.")
+
+                        // Recent Local Threat Detections
+                        Card {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Recent Local Threat Detections (${recentEvents.size})", style = MaterialTheme.typography.titleMedium)
+                                if (recentEvents.isEmpty()) {
+                                    Text("No local threats recorded yet.")
+                                } else {
+                                    recentEvents.take(8).forEach { ev ->
+                                        Text("[${ev.source}] ${ev.risk} · ${ev.indicator} — ${ev.reason}", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
+
+                        Text("India · Financial cyber fraud: Call 1930 or visit cybercrime.gov.in. Never share an OTP.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

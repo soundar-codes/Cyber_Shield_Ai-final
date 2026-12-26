@@ -3,9 +3,21 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
-    <application android:icon="@drawable/shield" android:dataExtractionRules="@xml/no_transfer" android:label="CyberShield AI" android:allowBackup="false" android:fullBackupContent="false" android:usesCleartextTraffic="false"
+
+    <application
+        android:icon="@drawable/shield"
+        android:dataExtractionRules="@xml/no_transfer"
+        android:label="CyberShield AI"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
+
         <activity android:name=".Home" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -17,9 +29,46 @@
                 <data android:mimeType="text/plain"/>
             </intent-filter>
         </activity>
-        <service android:name=".Screen" android:permission="android.permission.BIND_SCREENING_SERVICE" android:exported="true">
-            <intent-filter><action android:name="android.telecom.CallScreeningService"/></intent-filter>
+
+        <activity
+            android:name=".SafeBrowserActivity"
+            android:exported="false"
+            android:label="CyberShield Safe Browser" />
+
+        <service
+            android:name=".Screen"
+            android:permission="android.permission.BIND_SCREENING_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService"/>
+            </intent-filter>
         </service>
-        <service android:name=".Listen" android:exported="false" android:foregroundServiceType="microphone"/>
+
+        <service
+            android:name=".Listen"
+            android:exported="false"
+            android:foregroundServiceType="microphone"/>
+
+        <service
+            android:name=".ShieldVpnService"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <intent-filter>
+                <action android:name="android.net.VpnService"/>
+            </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Local DNS-level phishing and malicious domain protection without HTTPS interception"/>
+        </service>
+
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
