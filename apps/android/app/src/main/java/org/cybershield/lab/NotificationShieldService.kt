@@ -68,30 +68,51 @@ class NotificationShieldService : NotificationListenerService() {
         val body = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.trim().orEmpty()
         if (body.length < 8) return
-        if (MessageClassifier.isAuthenticationOtpNotification(body)) return
+        if (body.equals("Sensitive notification content hidden", ignoreCase = true)) {
+            Log.d("CyberShieldNotif", "CS_NOTIF_OS_REDACTED id=${sbn.id} pkg=$pkg")
+            return
+        }
+        if (MessageClassifier.isAuthenticationOtpNotification(body)) {
+            Log.d("CyberShieldNotif", "CS_NOTIF_SAFE reason=benign_auth_otp id=${sbn.id} pkg=$pkg")
+            return
+        }
 
         IntelligenceEngine.submitSecurityTask {
-            IntelligenceEngine.ensureInitialized(applicationContext)
-            val verdict = IntelligenceEngine.classifyMessageCached(body)
-            if (verdict.risk == "SAFE") return@submitSecurityTask
+            runCatching {
+                IntelligenceEngine.ensureInitialized(applicationContext)
+                val verdict = IntelligenceEngine.classifyMessageCached(body)
+                if (verdict.risk == "SAFE") {
+                    Log.d("CyberShieldNotif", "CS_NOTIF_SAFE reason=safe_verdict id=${sbn.id} pkg=$pkg")
+                    return@submitSecurityTask
+                }
 
-            val dedupKey = ThreatIntelStore.sha256Hex("$pkg|${verdict.category}|${body.take(80)}".toByteArray(Charsets.UTF_8))
-            val now = System.currentTimeMillis()
-            val prev = recentAlertHashes[dedupKey] ?: 0L
-            if (now - prev < ALERT_COOLDOWN_MS) return@submitSecurityTask
-            recentAlertHashes[dedupKey] = now
+                val dedupKey = ThreatIntelStore.sha256Hex("$pkg|${verdict.category}|${body.take(80)}".toByteArray(Charsets.UTF_8))
+                val now = System.currentTimeMillis()
+                val prev = recentAlertHashes[dedupKey] ?: 0L
+                if (now - prev < ALERT_COOLDOWN_MS) {
+                    Log.d("CyberShieldNotif", "CS_NOTIF_DEDUP id=${sbn.id} pkg=$pkg risk=${verdict.risk}")
+                    return@submitSecurityTask
+                }
+                recentAlertHashes[dedupKey] = now
 
-            val indicator = verdict.extractedUrls.firstOrNull()?.let { NavigationGuard.hostOf(it) } ?: appLabel
-            RecentDetectionsStore.record(
-                applicationContext,
-                source = "MSG:$appLabel",
-                risk = verdict.risk,
-                indicator = indicator,
-                reason = verdict.category
-            )
-            postCompactSecurityNotification(appLabel, verdict)
-            val latencyMs = SystemClock.elapsedRealtime() - tArrive
-            Log.i("CyberShieldNotif", "CS_NOTIF_E2E_LATENCY_MS=$latencyMs pkg=$pkg risk=${verdict.risk} cat=${verdict.category}")
+                val indicator = verdict.extractedUrls.firstOrNull()?.let { NavigationGuard.hostOf(it) } ?: appLabel
+                RecentDetectionsStore.record(
+                    applicationContext,
+                    source = "MSG:$appLabel",
+                    risk = verdict.risk,
+                    indicator = indicator,
+                    reason = verdict.category
+                )
+                postCompactSecurityNotification(appLabel, verdict)
+                val latencyMs = SystemClock.elapsedRealtime() - tArrive
+                val qm = IntelligenceEngine.metrics()
+                Log.i(
+                    "CyberShieldNotif",
+                    "CS_NOTIF_E2E_LATENCY_MS=$latencyMs id=${sbn.id} pkg=$pkg risk=${verdict.risk} cat=${verdict.category} q_sat=${qm.saturatedFallbacks} q_drop=${qm.dropped} q_hwm=${qm.highWaterMark}"
+                )
+            }.onFailure { err ->
+                Log.e("CyberShieldNotif", "CS_NOTIF_ERR id=${sbn.id} pkg=$pkg err=${err.javaClass.simpleName}")
+            }
         }
     }
 

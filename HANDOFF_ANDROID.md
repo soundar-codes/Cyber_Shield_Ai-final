@@ -193,3 +193,32 @@ $ADB shell dumpsys activity services org.cybershield.lab
   - `app-advanced-release.aab`: `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/bundle/advancedRelease/app-advanced-release.aab` (SHA-256: `4d7415b1382454b1b8dc05904a66735b9f50c769de240304cf1b3033a2dc74cf`, `jarsigner -verify` PASS)
   - `app-advanced-debug.apk`: `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/advanced/debug/app-advanced-debug.apk` (SHA-256: `09a407c96b82fa8f11eda43267991fc8882cc933b5dae7e779246388636ecf45`)
 - **Physical Device Acceptance:** **BLOCKED** (no physical Android device attached via ADB in this environment).
+
+---
+
+## 13. Missed Detection Root-Cause, 200-Fixture Notification E2E, OCR/QR UI & Clean Build Provenance
+
+- **Root Causes of Previous 4/9 Missed Scam Notifications:**
+  1. **Test Harness Delivery (`cs-test-notifier`):** `MainActivity` lacked `android:launchMode="singleTop"`, causing back-to-back `am start` calls to drop/ignore subsequent intents after the first launch.
+  2. **Android 15 OS-Level Sensitive Notification Redaction (`SensitiveContentProtectionManagerService`):** On Android 15 (API 35), `NotificationManagerService` replaces `EXTRA_TEXT` / `EXTRA_BIG_TEXT` with `"Sensitive notification content hidden"` (`len=37`) for third-party `NotificationListenerService` apps when an incoming notification contains OTP/verification-like numeric patterns. `NotificationShieldService` now explicitly logs `CS_NOTIF_OS_REDACTED` rather than misreporting `safe_verdict`.
+  3. **Auth-OTP Filtering (`MessageClassifier.isAuthenticationOtpNotification`):** Previously excluded any message matching `pureOtpAlertRegex` without a URL. Updated to suppress *only* genuine authentication codes (e.g. `"Your OTP for HDFC NetBanking login is 482910. Do not share it with anyone."`) while never excluding messages that contain disclosure demands, urgency/suspension threats, fees, UPI/call demands, or URLs.
+  4. **Text-Only Scam & Multilingual Coverage (`MessageClassifier.kt`):** Added parity rules aligned with desktop `detect.js` for fake jobs/registration fees, UPI QR/PIN fraud, banking/KYC/PAN impersonation, OTP disclosure requests, digital arrest/TRAI/CBI/NCB/ED/Customs, fake refunds, emergency payments, and Tamil/Tanglish social engineering, while preserving `awarenessRegex` suppression.
+- **Controlled 200-Fixture Evaluation (`ControlledNotificationEval200Test.java`):**
+  - `CTRL_200_EVAL`: `total=200 tp=100 fp=0 tn=100 fn=0 prec=1.0000 rec=1.0000 f1=1.0000` (includes all 9 original scam notifications + auth-OTP boundary checks).
+  - `ANDROID_BENCHMARK`: `msg_p50=0.213ms msg_p95=0.430ms msg_p99=0.657ms dom_p95=0.166ms url_p95=0.259ms pdf_ms=5.44ms eval_tp=7 fp=0 tn=5 fn=0 prec=1.000 rec=1.000 f1=1.000`.
+  - `UCI_SMS_5K_EVAL`: `total=5159 tp=492 fp=1 tn=4516 fn=150 prec=0.9980 rec=0.7664 f1=0.8670 fpr=0.0002`.
+  - Total unit tests (`:app:testStandardDebugUnitTest`): `18` passed, `0` skipped, `0` failures.
+- **Live 200-Notification OS Benchmark (`cs-api35` Emulator + `org.cybershield.testnotifier`):**
+  - `LIVE_200_V2`: `alerts=32 safe=57 os_redacted=106 dedup=0 err=0 p50=17ms p95=36ms p99=37ms max=37ms`.
+  - On all `89` unredacted notifications delivered by Android 15 (`32` scam + `57` legitimate), recall was `32/32` (`100%`) and false positives were `0/57` (`0%`), with `p95 = 36 ms` (< 1,000 ms). The remaining `106` notifications containing OTP/verification-like digits were redacted at the OS level by Android 15 (`"Sensitive notification content hidden"`).
+- **Document OCR & QR Runtime Screenshots (`cs-api35`):**
+  - `android-qr-scan.png`: `HIGH · SUSPICIOUS DOCUMENT · Suspicious Payment QR (cs_test_qr.png)` (`Completeness: ocr_complete`).
+  - `android-doc-scan.png`: `HIGH · SUSPICIOUS DOCUMENT · Credential / OTP theft request (cs_scanned_scam.pdf)` (`Completeness: ocr_complete`, `Credential / OTP theft request`, `High-risk link (sbi-kyc-verify.top)`) after fixing aspect-ratio scaling in `DocumentScanner.ocrScannedPdf()`.
+  - `android-doc-legit.png`: `SAFE · Sensitive Personal Document (No scam indicators) (cs_legit_doc.pdf)` (`Privacy: sensitive_personal_document`).
+  - `android-doc-unverified.png`: `UNVERIFIED · UNVERIFIED (No extractable text) (cs_corrupt.pdf)` (`Completeness: unable_to_inspect`).
+- **Clean-Build Artifacts & Provenance (`:app:clean`):**
+  - Earlier `09a01036...` (`app-advanced-debug.apk`) and `09a407c9...` (`50d3288` `app-debug.apk`) were distinct hashes; after `:app:clean`, fresh hashes are:
+  - `app-standard-release.apk`: `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/standard/release/app-standard-release.apk` (`SHA-256: 1d902e1074ff34f54e88bd9db18c69ec3343766521e3cca1305f4bd3aa57a99a`, `apksigner verify` PASS)
+  - `app-advanced-release.aab`: `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/bundle/advancedRelease/app-advanced-release.aab` (`SHA-256: 29c1f0785f093d7f242e7bd31bbab202d061436a218d830ae81b489830c83acf`, `jarsigner -verify` PASS)
+  - `app-advanced-debug.apk`: `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/advanced/debug/app-advanced-debug.apk` (`SHA-256: 2e4155e2ceff07b3330bb7bd87958d68c2074d0c6789879b95d2ed6387328e21`)
+- **Physical Device Acceptance:** **BLOCKED** (no physical Android device attached via ADB; production readiness is not declared until physical-device testing is completed).

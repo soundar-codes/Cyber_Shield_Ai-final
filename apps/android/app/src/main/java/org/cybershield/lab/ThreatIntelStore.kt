@@ -391,6 +391,7 @@ object RecentDetectionsStore {
     private const val PREFS = "cybershield_detections"
     private const val MAX_ITEMS = 30
 
+    @Synchronized
     fun record(context: Context, source: String, risk: String, indicator: String, reason: String) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val existing = JSONArray(prefs.getString("items", "[]"))

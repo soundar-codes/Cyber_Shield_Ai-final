@@ -197,8 +197,9 @@ object DocumentScanner {
             val sb = StringBuilder()
             for (i in 0 until pages) {
                 renderer.openPage(i).use { page ->
-                    val w = minOf(maxOf(page.width * 2, 720), 1600)
-                    val h = minOf(maxOf(page.height * 2, 960), 2200)
+                    val scale = minOf(1600f / maxOf(page.width, 1), 2200f / maxOf(page.height, 1)).coerceIn(1.5f, 3.0f)
+                    val w = maxOf((page.width * scale).toInt(), 1)
+                    val h = maxOf((page.height * scale).toInt(), 1)
                     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
                     try {
                         bmp.eraseColor(Color.WHITE)
