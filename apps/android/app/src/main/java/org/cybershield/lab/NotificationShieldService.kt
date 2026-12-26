@@ -69,11 +69,29 @@ class NotificationShieldService : NotificationListenerService() {
             ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()?.trim().orEmpty()
         if (body.length < 8) return
         if (body.equals("Sensitive notification content hidden", ignoreCase = true)) {
-            Log.d("CyberShieldNotif", "CS_NOTIF_OS_REDACTED id=${sbn.id} pkg=$pkg")
+            if (isDebug) Log.d("CyberShieldNotif", "CS_NOTIF_OS_REDACTED id=${sbn.id} pkg=$pkg")
+            IntelligenceEngine.submitSecurityTask {
+                runCatching {
+                    val now = System.currentTimeMillis()
+                    val key = "os_redacted|$pkg"
+                    val prev = recentAlertHashes[key] ?: 0L
+                    if (now - prev >= ALERT_COOLDOWN_MS) {
+                        recentAlertHashes[key] = now
+                        RecentDetectionsStore.record(
+                            applicationContext,
+                            source = "MSG:$appLabel",
+                            risk = "UNVERIFIED",
+                            indicator = appLabel,
+                            reason = "OS-redacted notification — use Share-to-Scan"
+                        )
+                        postUnableToVerifyNotification(appLabel)
+                    }
+                }
+            }
             return
         }
         if (MessageClassifier.isAuthenticationOtpNotification(body)) {
-            Log.d("CyberShieldNotif", "CS_NOTIF_SAFE reason=benign_auth_otp id=${sbn.id} pkg=$pkg")
+            if (isDebug) Log.d("CyberShieldNotif", "CS_NOTIF_SAFE reason=benign_auth_otp id=${sbn.id} pkg=$pkg")
             return
         }
 
@@ -82,7 +100,7 @@ class NotificationShieldService : NotificationListenerService() {
                 IntelligenceEngine.ensureInitialized(applicationContext)
                 val verdict = IntelligenceEngine.classifyMessageCached(body)
                 if (verdict.risk == "SAFE") {
-                    Log.d("CyberShieldNotif", "CS_NOTIF_SAFE reason=safe_verdict id=${sbn.id} pkg=$pkg")
+                    if (isDebug) Log.d("CyberShieldNotif", "CS_NOTIF_SAFE reason=safe_verdict id=${sbn.id} pkg=$pkg")
                     return@submitSecurityTask
                 }
 
@@ -90,7 +108,7 @@ class NotificationShieldService : NotificationListenerService() {
                 val now = System.currentTimeMillis()
                 val prev = recentAlertHashes[dedupKey] ?: 0L
                 if (now - prev < ALERT_COOLDOWN_MS) {
-                    Log.d("CyberShieldNotif", "CS_NOTIF_DEDUP id=${sbn.id} pkg=$pkg risk=${verdict.risk}")
+                    if (isDebug) Log.d("CyberShieldNotif", "CS_NOTIF_DEDUP id=${sbn.id} pkg=$pkg risk=${verdict.risk}")
                     return@submitSecurityTask
                 }
                 recentAlertHashes[dedupKey] = now
@@ -149,5 +167,32 @@ class NotificationShieldService : NotificationListenerService() {
             .addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?, "View Analysis", viewIntent).build())
             .build()
         nm.notify(5000 + (summary.hashCode() and 0xFF), notif)
+    }
+
+    private fun postUnableToVerifyNotification(appLabel: String) {
+        val nm = getSystemService(NotificationManager::class.java) ?: return
+        if (!nm.areNotificationsEnabled()) return
+        nm.createNotificationChannel(
+            NotificationChannel("msg_alerts", "Message & Link Security Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+                description = "Compact privacy-preserving alerts for suspicious notifications"
+            }
+        )
+        val shareIntent = PendingIntent.getActivity(
+            this,
+            502,
+            Intent(this, Home::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val notif = Notification.Builder(this, "msg_alerts")
+            .setSmallIcon(R.drawable.shield)
+            .setContentTitle("UNABLE TO VERIFY · $appLabel")
+            .setContentText("OS hid sensitive content. Use Share-to-Scan in CyberShield to inspect.")
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setContentIntent(shareIntent)
+            .addAction(Notification.Action.Builder(null as android.graphics.drawable.Icon?, "Share to Scan", shareIntent).build())
+            .build()
+        nm.notify(5400 + (appLabel.hashCode() and 0x3F), notif)
     }
 }

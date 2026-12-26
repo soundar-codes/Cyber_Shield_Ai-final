@@ -222,3 +222,25 @@ $ADB shell dumpsys activity services org.cybershield.lab
   - `app-advanced-release.aab`: `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/bundle/advancedRelease/app-advanced-release.aab` (`SHA-256: 29c1f0785f093d7f242e7bd31bbab202d061436a218d830ae81b489830c83acf`, `jarsigner -verify` PASS)
   - `app-advanced-debug.apk`: `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/advanced/debug/app-advanced-debug.apk` (`SHA-256: 2e4155e2ceff07b3330bb7bd87958d68c2074d0c6789879b95d2ed6387328e21`)
 - **Physical Device Acceptance:** **BLOCKED** (no physical Android device attached via ADB; production readiness is not declared until physical-device testing is completed).
+
+---
+
+## 14. 200/200 Coverage Accounting, `UNABLE TO VERIFY`, Log Audit & Physical-Device Runner
+
+- **Investigation of the 5 Missing Notifications (`195/200` -> `200/200`):**
+  - Root cause: `cs-test-notifier` reused 20 rolling IDs (`3000 + idx % 20`) with `nm.cancel(slotId)` + `nm.notify(slotId, n)` at 150 ms spacing, causing Android's `NotificationManagerService` to coalesce 5 rapid same-ID updates.
+  - Using unique IDs (`4000..4199`, `250 ms` interval, cancelling `idx - 20` after 20 active):
+    `LIVE_200_V3 total_seen=200 unique_ids=200 alerts=32 safe=60 os_redacted=108 dedup=0 err=0 missing_count=0 p50=17ms p95=41ms p99=59ms max=59ms`.
+- **`UNABLE TO VERIFY` Handling for OS-Redacted Notifications:**
+  - `NotificationShieldService` never classifies `"Sensitive notification content hidden"` as `SAFE`. Instead, it records `UNVERIFIED` (`"OS-redacted notification — use Share-to-Scan"`) in `RecentDetectionsStore` and posts a compact rate-limited notification (`"UNABLE TO VERIFY · <App>"` with a `"Share to Scan"` action opening `Home`) without bypassing Android sensitive notification protection.
+- **Production Log Audit (`grep -rn "Log\." apps/android/app/src/main/`):**
+  - Verified zero notification body, prefix, or OTP values are logged anywhere. Diagnostic `Log.d` tags (`CS_NOTIF_OS_REDACTED`, `CS_NOTIF_SAFE`, `CS_NOTIF_DEDUP`) are gated by `if (isDebug)` (`FLAG_DEBUGGABLE != 0`).
+- **Component Verification (`cs-api35` Emulator):**
+  - `CallScreeningService` (`Screen`), `ShieldVpnService` (`BIND_VPN_SERVICE`), `NotificationShieldService` (`BIND_NOTIFICATION_LISTENER_SERVICE`), and `SafeBrowserActivity` (`https://kuttymovies.com/` launch `Status: ok`, `146 ms`) verified via `dumpsys package` / `am start -W`. `com.android.chrome` present; Chrome-internal JS/App-Link redirects remain unsupported (`ShieldVpnService` provides DNS-level intermediary blocking).
+- **Physical-Device ADB Acceptance Script:**
+  - Added `/home/soundar/CyberShield-wt-android/scripts/android_physical_acceptance.sh` (waits for authorized physical device, installs APK, tests `Home`, `SafeBrowserActivity`, `CallScreeningService`/`NotificationListenerService` bindings, Chrome comparison, and streams `logcat`).
+- **Clean-Build Artifacts (`:app:clean`):**
+  - `app-standard-release.apk`: `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/standard/release/app-standard-release.apk` (`SHA-256: dda54268a6b0da4196b5b1076908235b00e0714f403422ecfd279ed4ecfd332b`, `apksigner verify` PASS)
+  - `app-advanced-release.aab`: `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/bundle/advancedRelease/app-advanced-release.aab` (`SHA-256: 2b1419adaf33821b260e0959587831fe9be1a26fe9cce38cd6d7b0a6fde621fe`, `jarsigner -verify` PASS)
+  - `app-advanced-debug.apk`: `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/advanced/debug/app-advanced-debug.apk` (`SHA-256: 95cd8d1936291565bd1906c44c45a20ec42f2df8206259db9d37218e7262af9d`)
+- **Physical Device Acceptance:** **BLOCKED** (no physical device connected via ADB during this run; live WhatsApp notification testing on a real phone awaits device connection).
