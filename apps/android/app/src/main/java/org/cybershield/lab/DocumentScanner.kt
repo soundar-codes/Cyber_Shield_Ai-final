@@ -1,22 +1,37 @@
 package org.cybershield.lab
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import android.os.ParcelFileDescriptor
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import java.util.zip.Inflater
 import java.util.zip.ZipInputStream
 
 data class DocumentScanResult(
     val fileName: String,
-    val scanCompleteness: String, // "complete", "encrypted", "unable_to_inspect", "size_limit"
+    val scanCompleteness: String, // "complete", "ocr_complete", "encrypted", "unable_to_inspect", "size_limit"
     val privacySensitivity: String, // "sensitive_personal_document" or "none"
     val scamRisk: String, // "SAFE", "SUSPICIOUS", "HIGH", "NOT_SCANNED"
     val category: String,
     val reasons: List<String>,
     val extractedUrls: List<String>,
-    val sanitizedExcerpt: String
+    val sanitizedExcerpt: String,
+    val qrPayload: String? = null
 )
 
 object DocumentScanner {
@@ -34,7 +49,38 @@ object DocumentScanner {
         if (bytes.size > MAX_BYTES) {
             return DocumentScanResult(displayName, "size_limit", "none", "NOT_SCANNED", "Not scanned (>15 MB)", listOf("File exceeds 15 MB local inspection cap."), emptyList(), "")
         }
-        return scanBytes(bytes, displayName, model)
+
+        val lower = displayName.lowercase(Locale.US)
+        if (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".webp")) {
+            return scanImageBytes(bytes, displayName, model)
+        }
+
+        val baseResult = scanBytes(bytes, displayName, model)
+        if (baseResult.scanCompleteness == "unable_to_inspect" && (lower.endsWith(".pdf") || startsWithPdf(bytes))) {
+            val ocrText = ocrScannedPdf(context, uri)
+            if (ocrText.isNotBlank()) {
+                return classifyExtractedText(ocrText, displayName, "ocr_complete", null, model)
+            }
+        }
+        return baseResult
+    }
+
+    fun scanImageBytes(bytes: ByteArray, fileName: String, model: ScamModelV2? = null): DocumentScanResult {
+        val opts = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.ARGB_8888 }
+        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+            ?: return DocumentScanResult(fileName, "unable_to_inspect", "none", "NOT_SCANNED", "Not scanned (invalid image)", listOf("Could not decode image."), emptyList(), "")
+        return try {
+            val qrText = extractQrFromBitmap(bmp)
+            val ocrText = runOnDeviceOcr(bmp)
+            val combined = listOfNotNull(qrText?.takeIf { it.isNotBlank() }, ocrText.takeIf { it.isNotBlank() }).joinToString("\n")
+            if (combined.isBlank()) {
+                DocumentScanResult(fileName, "unable_to_inspect", "none", "NOT_SCANNED", "Not scanned (no text or QR found)", listOf("No QR code or readable text detected on-device."), emptyList(), "")
+            } else {
+                classifyExtractedText(combined, fileName, "ocr_complete", qrText, model)
+            }
+        } finally {
+            bmp.recycle()
+        }
     }
 
     fun scanBytes(bytes: ByteArray, fileName: String, model: ScamModelV2? = null): DocumentScanResult {
@@ -64,35 +110,112 @@ object DocumentScanner {
             )
         }
 
+        return classifyExtractedText(extractedText, fileName, "complete", null, model)
+    }
+
+    private fun classifyExtractedText(
+        extractedText: String,
+        fileName: String,
+        completeness: String,
+        qrPayload: String?,
+        model: ScamModelV2?
+    ): DocumentScanResult {
         val isSensitiveId = aadhaarRegex.containsMatchIn(extractedText) ||
             panDocRegex.containsMatchIn(extractedText) ||
             bankDocRegex.containsMatchIn(extractedText)
         val privacySensitivity = if (isSensitiveId) "sensitive_personal_document" else "none"
 
         val msgVerdict = MessageClassifier.classify(extractedText, model)
-        // A genuine Aadhaar/PAN/bank statement must NOT be flagged as scam merely for containing identity keywords
-        val scamRisk = if (isSensitiveId && msgVerdict.risk == "SUSPICIOUS" && msgVerdict.extractedUrls.isEmpty() && msgVerdict.reasons.size <= 1) {
+        val qrVerdict = qrPayload?.let { inspectQrPayload(it) }
+
+        var scamRisk = if (isSensitiveId && msgVerdict.risk == "SUSPICIOUS" && msgVerdict.extractedUrls.isEmpty() && msgVerdict.reasons.size <= 1) {
             "SAFE"
         } else {
             msgVerdict.risk
         }
+        val reasons = msgVerdict.reasons.toMutableList()
+        if (qrVerdict != null && qrVerdict.risk != "SAFE") {
+            if (qrVerdict.risk == "HIGH") scamRisk = "HIGH"
+            else if (scamRisk == "SAFE") scamRisk = "SUSPICIOUS"
+            reasons.addAll(qrVerdict.reasons)
+        }
 
         val category = when {
-            scamRisk == "HIGH" || scamRisk == "SUSPICIOUS" -> msgVerdict.category
+            scamRisk == "HIGH" || scamRisk == "SUSPICIOUS" -> "SUSPICIOUS DOCUMENT · ${qrVerdict?.category ?: msgVerdict.category}"
             isSensitiveId -> "Sensitive Personal Document (No scam indicators)"
             else -> "No scam indicators found"
         }
 
         return DocumentScanResult(
             fileName = fileName,
-            scanCompleteness = "complete",
+            scanCompleteness = completeness,
             privacySensitivity = privacySensitivity,
             scamRisk = scamRisk,
             category = category,
-            reasons = if (scamRisk == "SAFE" && isSensitiveId) listOf("Personal identity/financial record detected locally; not classified as fraudulent.") else msgVerdict.reasons,
+            reasons = if (scamRisk == "SAFE" && isSensitiveId) listOf("Personal identity/financial record detected locally; not classified as fraudulent.") else reasons.distinct(),
             extractedUrls = msgVerdict.extractedUrls,
-            sanitizedExcerpt = msgVerdict.redactedPreview
+            sanitizedExcerpt = msgVerdict.redactedPreview,
+            qrPayload = qrPayload
         )
+    }
+
+    fun decodeQrFromArgb(pixels: IntArray, width: Int, height: Int): String? {
+        return try {
+            val source = RGBLuminanceSource(width, height, pixels)
+            val bitmap = BinaryBitmap(HybridBinarizer(source))
+            MultiFormatReader().decode(bitmap).text
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun extractQrFromBitmap(bmp: Bitmap): String? {
+        val pixels = IntArray(bmp.width * bmp.height)
+        bmp.getPixels(pixels, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+        return decodeQrFromArgb(pixels, bmp.width, bmp.height)
+    }
+
+    private fun runOnDeviceOcr(bmp: Bitmap): String {
+        return try {
+            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            val image = InputImage.fromBitmap(bmp, 0)
+            val result = Tasks.await(recognizer.process(image), 8, TimeUnit.SECONDS)
+            result.text ?: ""
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun ocrScannedPdf(context: Context, uri: Uri, maxPages: Int = 5): String {
+        var pfd: ParcelFileDescriptor? = null
+        var renderer: PdfRenderer? = null
+        return try {
+            pfd = context.contentResolver.openFileDescriptor(uri, "r") ?: return ""
+            renderer = PdfRenderer(pfd)
+            val pages = minOf(renderer.pageCount, maxPages)
+            val sb = StringBuilder()
+            for (i in 0 until pages) {
+                renderer.openPage(i).use { page ->
+                    val w = minOf(maxOf(page.width * 2, 720), 1600)
+                    val h = minOf(maxOf(page.height * 2, 960), 2200)
+                    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                    try {
+                        bmp.eraseColor(Color.WHITE)
+                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        val txt = runOnDeviceOcr(bmp)
+                        if (txt.isNotBlank()) sb.append(txt).append('\n')
+                    } finally {
+                        bmp.recycle()
+                    }
+                }
+            }
+            sb.toString().trim()
+        } catch (_: Exception) {
+            ""
+        } finally {
+            runCatching { renderer?.close() }
+            runCatching { pfd?.close() }
+        }
     }
 
     fun inspectQrPayload(rawPayload: String): GuardVerdict {
@@ -134,7 +257,6 @@ object DocumentScanner {
         val raw = String(bytes, Charsets.ISO_8859_1)
         val sb = StringBuilder()
 
-        // 1. Decompress FlateDecode PDF streams safely
         var idx = 0
         while (idx < raw.length && sb.length < 120_000) {
             val streamStart = raw.indexOf("stream", idx)
@@ -160,7 +282,6 @@ object DocumentScanner {
             }
             idx = streamEnd + 9
         }
-        // Fallback: direct literal strings outside streams
         if (sb.isEmpty()) collectPdfOperators(raw, sb)
         return sb.toString().trim()
     }

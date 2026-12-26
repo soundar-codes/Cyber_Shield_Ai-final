@@ -6,21 +6,66 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+
+data class QueueMetrics(
+    val enqueued: Long,
+    val completed: Long,
+    val saturatedFallbacks: Long,
+    val dropped: Long,
+    val highWaterMark: Int
+)
 
 object IntelligenceEngine {
     @Volatile private var initialized = false
     @Volatile var model: ScamModelV2? = null
         private set
 
-    // Bounded worker queue (drops oldest queued work if overwhelmed to prevent OOM/battery drain)
+    private val enqueuedCount = AtomicLong(0)
+    private val completedCount = AtomicLong(0)
+    private val saturatedCount = AtomicLong(0)
+    private val droppedCount = AtomicLong(0)
+    private val highWaterMark = AtomicInteger(0)
+
+    private val workQueue = LinkedBlockingQueue<Runnable>(32)
+
+    // Bounded worker pool with CallerRuns backpressure: never silently drops a security event
     val workerPool: ExecutorService = ThreadPoolExecutor(
         1, 2, 30L, TimeUnit.SECONDS,
-        LinkedBlockingQueue(32),
-        ThreadPoolExecutor.DiscardOldestPolicy()
-    )
+        workQueue
+    ) { r, executor ->
+        saturatedCount.incrementAndGet()
+        if (!executor.isShutdown) {
+            r.run()
+        } else {
+            droppedCount.incrementAndGet()
+        }
+    }
 
     private val msgCache = LruCache<String, MessageVerdict>(128)
     private val urlCache = LruCache<String, GuardVerdict>(256)
+
+    fun submitSecurityTask(task: Runnable) {
+        enqueuedCount.incrementAndGet()
+        val qSize = workQueue.size + 1
+        highWaterMark.updateAndGet { cur -> maxOf(cur, qSize) }
+        workerPool.execute {
+            try {
+                task.run()
+            } finally {
+                completedCount.incrementAndGet()
+            }
+        }
+    }
+
+    fun metrics(): QueueMetrics = QueueMetrics(
+        enqueued = enqueuedCount.get(),
+        completed = completedCount.get(),
+        saturatedFallbacks = saturatedCount.get(),
+        dropped = droppedCount.get(),
+        highWaterMark = highWaterMark.get()
+    )
 
     fun ensureInitialized(context: Context) {
         if (initialized && model != null) return
@@ -43,8 +88,10 @@ object IntelligenceEngine {
         val key = ThreatIntelStore.sha256Hex(text.toByteArray(Charsets.UTF_8))
         msgCache.get(key)?.let { return it }
         val res = MessageClassifier.classify(text, model)
-        msgCache.put(key, res)
-        return res
+        // Store verdict metadata ONLY in cache — never retain raw or preview message text
+        val sanitizedForCache = res.copy(redactedPreview = "")
+        msgCache.put(key, sanitizedForCache)
+        return sanitizedForCache
     }
 
     fun assessUrlCached(rawUrl: String?): GuardVerdict {

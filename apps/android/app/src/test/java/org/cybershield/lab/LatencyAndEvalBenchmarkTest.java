@@ -118,5 +118,37 @@ public class LatencyAndEvalBenchmarkTest {
         assertTrue("Expected domain p95 < 100ms", percentile(domMs, 95) < 100.0);
         assertEquals("Zero false positives on held-out safe set", 0, fp);
         assertEquals("100% recall on held-out scam set", 0, fn);
+
+        // 6. Large 5,000+ sample independent UCI SMS evaluation (if /tmp/cs_eval_sms.tsv is present)
+        java.nio.file.Path smsPath = Paths.get("/tmp/cs_eval_sms.tsv");
+        if (Files.exists(smsPath)) {
+            java.util.List<String> lines = Files.readAllLines(smsPath, StandardCharsets.UTF_8);
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            int uTp = 0, uFp = 0, uTn = 0, uFn = 0;
+            for (String line : lines) {
+                int tab = line.indexOf('\t');
+                if (tab <= 0) continue;
+                String lbl = line.substring(0, tab).trim().toLowerCase();
+                String txt = line.substring(tab + 1).trim();
+                if (txt.isEmpty() || (!"ham".equals(lbl) && !"spam".equals(lbl))) continue;
+                if (!seen.add(lbl + "\0" + txt.toLowerCase())) continue;
+                boolean isSpam = "spam".equals(lbl);
+                boolean pred = !"SAFE".equals(MessageClassifier.INSTANCE.classify(txt, model).getRisk());
+                if (isSpam && pred) uTp++;
+                else if (!isSpam && pred) uFp++;
+                else if (!isSpam && !pred) uTn++;
+                else uFn++;
+            }
+            int uTotal = uTp + uFp + uTn + uFn;
+            double uPrec = (uTp + uFp) == 0 ? 0 : (double) uTp / (uTp + uFp);
+            double uRec = (uTp + uFn) == 0 ? 0 : (double) uTp / (uTp + uFn);
+            double uF1 = (uPrec + uRec) == 0 ? 0 : 2 * uPrec * uRec / (uPrec + uRec);
+            double uFpr = (uFp + uTn) == 0 ? 0 : (double) uFp / (uFp + uTn);
+            System.out.printf(
+                "UCI_SMS_5K_EVAL total=%d tp=%d fp=%d tn=%d fn=%d prec=%.4f rec=%.4f f1=%.4f fpr=%.4f%n",
+                uTotal, uTp, uFp, uTn, uFn, uPrec, uRec, uF1, uFpr
+            );
+            assertTrue("Expected > 5000 unique SMS samples", uTotal >= 5000);
+        }
     }
 }

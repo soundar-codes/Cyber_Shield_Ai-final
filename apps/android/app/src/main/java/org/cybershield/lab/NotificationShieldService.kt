@@ -6,8 +6,10 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.util.Log
 import java.util.concurrent.ConcurrentHashMap
 
 class NotificationShieldService : NotificationListenerService() {
@@ -57,9 +59,10 @@ class NotificationShieldService : NotificationListenerService() {
         if (sbn == null) return
         val pkg = sbn.packageName ?: return
         if (pkg == packageName) return
+        val tArrive = SystemClock.elapsedRealtime()
         val isDebug = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         val appLabel = monitoredPackages[pkg]
-            ?: if (isDebug && pkg == "com.android.shell") "Synthetic Test" else return
+            ?: if (isDebug && (pkg == "com.android.shell" || pkg == "org.cybershield.testnotifier")) "Synthetic Test App" else return
 
         val extras = sbn.notification?.extras ?: return
         val body = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
@@ -67,15 +70,15 @@ class NotificationShieldService : NotificationListenerService() {
         if (body.length < 8) return
         if (MessageClassifier.isAuthenticationOtpNotification(body)) return
 
-        IntelligenceEngine.workerPool.execute {
+        IntelligenceEngine.submitSecurityTask {
             IntelligenceEngine.ensureInitialized(applicationContext)
             val verdict = IntelligenceEngine.classifyMessageCached(body)
-            if (verdict.risk == "SAFE") return@execute
+            if (verdict.risk == "SAFE") return@submitSecurityTask
 
             val dedupKey = ThreatIntelStore.sha256Hex("$pkg|${verdict.category}|${body.take(80)}".toByteArray(Charsets.UTF_8))
             val now = System.currentTimeMillis()
             val prev = recentAlertHashes[dedupKey] ?: 0L
-            if (now - prev < ALERT_COOLDOWN_MS) return@execute
+            if (now - prev < ALERT_COOLDOWN_MS) return@submitSecurityTask
             recentAlertHashes[dedupKey] = now
 
             val indicator = verdict.extractedUrls.firstOrNull()?.let { NavigationGuard.hostOf(it) } ?: appLabel
@@ -87,6 +90,8 @@ class NotificationShieldService : NotificationListenerService() {
                 reason = verdict.category
             )
             postCompactSecurityNotification(appLabel, verdict)
+            val latencyMs = SystemClock.elapsedRealtime() - tArrive
+            Log.i("CyberShieldNotif", "CS_NOTIF_E2E_LATENCY_MS=$latencyMs pkg=$pkg risk=${verdict.risk} cat=${verdict.category}")
         }
     }
 

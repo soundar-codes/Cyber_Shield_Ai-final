@@ -350,7 +350,7 @@ class Home : ComponentActivity() {
                         Card {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("Document & PDF Intelligence", style = MaterialTheme.typography.titleMedium)
-                                Text("Inspect PDF, DOCX, XLSX, PPTX, or TXT locally via Storage Access Framework. Distinguishes Aadhaar/PAN/bank statements from scams.", style = MaterialTheme.typography.bodySmall)
+                                Text("Inspect PDF, DOCX, XLSX, PPTX, TXT, or QR/image files locally via Storage Access Framework (includes on-device OCR for scanned PDFs/images).", style = MaterialTheme.typography.bodySmall)
                                 Button(onClick = {
                                     pickDoc.launch(arrayOf(
                                         "application/pdf",
@@ -358,9 +358,12 @@ class Home : ComponentActivity() {
                                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                                         "application/vnd.openxmlformats-officedocument.presentationml.presentation",
                                         "text/plain",
-                                        "text/csv"
+                                        "text/csv",
+                                        "image/png",
+                                        "image/jpeg",
+                                        "image/webp"
                                     ))
-                                }) { Text("Scan Document") }
+                                }) { Text("Scan Document / QR Image") }
                                 docScanResult?.let { dr ->
                                     Text("${dr.scamRisk} · ${dr.category} (${dr.fileName})", style = MaterialTheme.typography.titleSmall)
                                     Text("Completeness: ${dr.scanCompleteness} · Privacy: ${dr.privacySensitivity}", style = MaterialTheme.typography.bodySmall)

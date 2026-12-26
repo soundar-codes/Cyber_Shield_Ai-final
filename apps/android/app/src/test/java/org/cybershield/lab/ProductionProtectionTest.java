@@ -152,5 +152,18 @@ public class ProductionProtectionTest {
 
         GuardVerdict qrPhish = DocumentScanner.INSTANCE.inspectQrPayload("upi://pay?pa=scam@upi&am=5000&tn=ClaimReward");
         assertEquals("HIGH", qrPhish.getRisk());
+
+        // Real QR image encode -> decode via ZXing (not just string inspection)
+        com.google.zxing.qrcode.QRCodeWriter writer = new com.google.zxing.qrcode.QRCodeWriter();
+        com.google.zxing.common.BitMatrix bm = writer.encode("upi://pay?pa=scam@upi&am=5000&tn=ClaimReward", com.google.zxing.BarcodeFormat.QR_CODE, 160, 160);
+        int[] pixels = new int[160 * 160];
+        for (int y = 0; y < 160; y++) {
+            for (int x = 0; x < 160; x++) {
+                pixels[y * 160 + x] = bm.get(x, y) ? 0xFF000000 : 0xFFFFFFFF;
+            }
+        }
+        String decodedQr = DocumentScanner.INSTANCE.decodeQrFromArgb(pixels, 160, 160);
+        assertEquals("upi://pay?pa=scam@upi&am=5000&tn=ClaimReward", decodedQr);
+        assertEquals("HIGH", DocumentScanner.INSTANCE.inspectQrPayload(decodedQr).getRisk());
     }
 }
