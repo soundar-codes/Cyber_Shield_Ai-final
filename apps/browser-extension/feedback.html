@@ -1,9 +1,10 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Private feedback · CyberShield</title><link rel="stylesheet" href="ui.css">
-<main class="feedback"><header>◈ CyberShield AI <small>DEVICE ONLY</small></header>
-<h1>How did the check go?</h1><p>Save a category and optional rating on this device. No message, account, website address or attachment is included. Remote submission is disabled.</p>
+<main class="feedback"><header>◈ CyberShield AI <small>PRIVACY PRESERVING</small></header>
+<h1>How did the check go?</h1><p>Choose a category and optional rating (1–5). Only your selected category, optional rating, and a random receipt ID are sent if you choose <strong>Send to admin</strong>. Messages, OTPs, passwords, banking details, Aadhaar numbers, documents, and browsing history are never uploaded.</p>
 <section><label for="category">Feedback category</label><select id="category"><option value="">Choose a category</option></select>
-<label for="rating">Rating · optional</label><select id="rating"><option value="0">Skip rating</option><option value="1">1 · Poor</option><option>2</option><option>3</option><option>4</option><option value="5">5 · Excellent</option></select>
-<button id="save">Save locally</button><span role="status" id="result"></span>
-<button id="erase" class="quiet">Clear local feedback</button></section>
+<label for="rating">Rating · optional (1 to 5)</label><select id="rating"><option value="0">Skip rating</option><option value="1">1 · Poor</option><option>2</option><option>3</option><option>4</option><option value="5">5 · Excellent</option></select>
+<div class="controls"><button id="send" type="button">Send to admin</button><button id="save" type="button" class="quiet">Save locally only</button></div>
+<span role="status" id="result"></span>
+<button id="erase" type="button" class="quiet">Clear local feedback</button></section>
 <nav><a href="dashboard.html">Back to dashboard</a></nav></main><script type="module" src="feedback.js"></script></html>
