@@ -263,3 +263,28 @@ $ADB shell dumpsys activity services org.cybershield.lab
   - `app-advanced-release.aab`: `SHA-256: 39ad7c77156f01c414679118100307d2aa7fc934d7fa0565` (`jarsigner -verify` PASS)
   - `app-advanced-debug.apk`: `SHA-256: 63be3120e0a14a3231dd5a28dcbee8b3225c4be4032093335652f1ffe395768b`
 - **Physical-Device Status:** **WAITING FOR DEVICE** (`adb devices -l` returned `List of devices attached`).
+
+---
+
+## 16. Physical-Device Acceptance Results (`V2336`, Android 16 / API 36, Serial `10BE7G2CXX00178`)
+
+- **Installation & Play Protect:**
+  - `app-advanced-debug.apk` installed via `adb install -r` with Google Play Protect enabled (`Success`).
+  - `Home` launched (`Status: ok`, `2537 ms`), `NotificationShieldService` bound (`INotificationListener$Stub$Proxy@dcecbfb`), `Messages: ACTIVE (Auto)` (`phys-home-top.png`).
+- **Safe Browser Redirection Prevention (`phys-safebrowser-block.png`):**
+  - `https://sbi-kyc-fixture.invalid/verify` intercepted in `SafeBrowserActivity` (`166 ms`, `HIGH · High-Risk Destination / Blocked Redirect`, `Brand impersonation / lookalike domain pattern`).
+- **Document OCR & QR Scanning (`V2336`):**
+  - `cs_test_qr.png` (`phys-qr-scan.png`): `HIGH · SUSPICIOUS DOCUMENT · Suspicious Payment QR`.
+  - `cs_scanned_scam.pdf` (`phys-doc-scan.png`): `HIGH · SUSPICIOUS DOCUMENT · Credential / OTP theft request` + `High-risk link (sbi-kyc-verify.top)` via ML Kit on-device OCR.
+- **Minimized & Locked-Screen Notification Detection (`org.cybershield.testnotifier`, privacy-filtered `logcat`):**
+  - Minimized (`KEYCODE_HOME`):
+    - `7001` (OTP + `sbi-kyc-verify.top`): `CS_NOTIF_E2E_LATENCY_MS=66` (`HIGH`, `Credential / OTP theft request`)
+    - `7002` (Fake job + registration fee): `CS_NOTIF_E2E_LATENCY_MS=31` (`SUSPICIOUS`, `Fake job / advance-fee scam`)
+    - `7003` (Tamil/Tanglish KYC/OTP): `CS_NOTIF_E2E_LATENCY_MS=28` (`HIGH`, `Banking / KYC impersonation`)
+  - Locked Screen (`KEYCODE_SLEEP`):
+    - `7004` (BESCOM utility scam): `CS_NOTIF_E2E_LATENCY_MS=30` (`SUSPICIOUS`, `Utility disconnection scam`)
+    - `7005` (HDFC legitimate awareness): `0` false-positive alerts.
+  - Channel verified in `dumpsys notification`: `msg_alerts_compact`, `mImportance=3` (`IMPORTANCE_DEFAULT`), `mSound=null`, `mVibrationEnabled=false`, `ONLY_ALERT_ONCE`.
+- **Remaining Interactive Phone Checks (User Action Required):**
+  - **Call Screening (`Call=Off`) & Local VPN (`VPN=Off`):** Requires interactive user approval of Android's OS `RoleManager` and `VpnService` consent dialogs via **Enable Protection** in CyberShield.
+  - **Live WhatsApp Notification:** `com.whatsapp` is installed; requires an actual incoming WhatsApp message from a contact while `CyberShieldNotif:I` is monitored.
