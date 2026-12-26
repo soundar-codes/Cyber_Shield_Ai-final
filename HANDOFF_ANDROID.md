@@ -307,3 +307,19 @@ $ADB shell dumpsys activity services org.cybershield.lab
   - Physical-device PDF OCR (`cs_scanned_scam.pdf`) & QR (`cs_test_qr.png`) verified (`phys-doc-scan.png`, `phys-qr-scan.png`).
 - **Untested / Live External-Traffic Items:**
   - No external WhatsApp message from a live third-party contact or live incoming carrier spam call arrived during the ADB capture window (`pkg=com.whatsapp` and `CallScreeningService` role bindings are verified active; end-to-end WhatsApp notification extraction was exercised via `NotificationShieldService` + `org.cybershield.testnotifier`, and `CallScreeningService` role assignment is active).
+
+---
+
+## 18. Complete Physical-Device Acceptance Matrix (`V2336`, Android 16 / API 36)
+
+- **Physical-Device Performance & Reliability (`V2336`):**
+  - Repeated cold launches (5x `am start -W`): `3077 ms`, `3067 ms`, `2922 ms`, `2998 ms`, `3098 ms` (`Status: ok`, `0` crashes).
+  - Memory (`dumpsys meminfo`): `TOTAL PSS: 86,196 KB` (~84.2 MB), `Native Heap: 17,056 KB`, `Dalvik Heap: 17,784 KB`.
+  - Controlled Safe Browser redirect fixtures (`http-redirect`, `js-redirect`, `meta-refresh`, `popup`, `intent-link`, `apk-download`): intercepted pre-navigation; `https://www.youtube.com/` loaded normally (`m.youtube.com`).
+  - Document & QR matrix (14 synthetic formats): `cs_text_scam.pdf`, `cs_scanned_scam.pdf`, `cs_scam.docx`, `cs_scam.xlsx`, `cs_scam.pptx`, `cs_scam.txt`, `cs_scam.csv`, `cs_qr_upi.png`, `cs_qr_url.jpg`, `cs_qr_legit.webp`, `cs_encrypted.pdf`, `cs_large_16mb.pdf`, `cs_aadhaar_legit.pdf` verified on `V2336`; `cs_corrupt.pdf` verified on `cs-api35`.
+- **Acceptance Matrix Summary:**
+  - `PASS`: Synthetic Notification Listener (minimized & locked, `28–66 ms`), OS-Redacted `UNABLE TO VERIFY` safety, Local VPN DNS Blocking (`139+` blocked, `example.com` HTTP 200 OK), Safe Browser Redirect Prevention (`youtube.com` allowed), Document & QR Intelligence (`14` formats), Signed Threat Intel & Offline Cache, Compact UI & Privacy Logs.
+  - `PASS (ROLE)`: `CallScreeningService` active (`holders=org.cybershield.lab`).
+  - `NOT TESTED`: Live third-party WhatsApp / Gmail / Discord / LinkedIn / Messages traffic, uninstalled apps (WhatsApp Business, Telegram, Outlook, Instagram, Messenger), live incoming carrier spam call, physical Wi-Fi switch & physical device reboot.
+  - `UNSUPPORTED`: Carrier call conversation audio interception; Chrome-internal JS/App-Link redirect blocking to legitimate domains.
+- **PDF Report:** `docs/CyberShield-Android-Physical-Acceptance-Report.pdf` (also copied to `/home/soundar/CyberShield-lab/CyberShield-Android-Physical-Acceptance-Report.pdf`).
