@@ -26,7 +26,7 @@
     "default_title": "Manage site protection"
   },
   "content_security_policy": {
-    "extension_pages": "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; object-src 'none'; connect-src https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'"
+    "extension_pages": "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; object-src 'none'; connect-src https://raw.githubusercontent.com https://cybershield-admin-view.vercel.app http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'"
   },
   "side_panel": {
     "default_path": "panel.html"
