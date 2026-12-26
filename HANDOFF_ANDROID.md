@@ -86,3 +86,23 @@ $ADB shell dumpsys activity services org.cybershield.lab
   - Memory (`dumpsys meminfo`): `TOTAL PSS: 79,399 KB` (~77.5 MB).
   - Screenshots: `android-before-fix.png`, `android-dashboard-top.png`.
 - **Final APK:** `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/debug/app-debug.apk` (SHA-256: `456ff1a43d5b9b79d31de17cbe52808e9c56d89792e1eba234904295deead39c`).
+
+---
+
+## 8. Behavioral Redirection & App-Launch Protection (`feat/android-production-protection`)
+
+- **Why DNS VPN Alone Could Not Block Kuttymovies -> YouTube:**
+  - `youtube.com` / `m.youtube.com` are legitimate domains; blocking them at DNS level would break user-requested YouTube. Third-party browsers execute internal JS/HTTP redirects and `ACTION_VIEW` / `intent://` launches inside their own process.
+- **Behavioral Navigation Guard (`NavigationGuard.kt`, `SafeBrowserActivity.kt`, `AndroidManifest.xml`):**
+  - Added `assessNavigation(NavContext)` evaluating `sourceUrl`, `targetUrl`, `redirectChain`, `isRedirect`, `isUserGesture`, `isNewWindow`, `isDownload`, and `recentNavCount`.
+  - Intercepts `intent://`, `vnd.youtube://`, `market://`, `tg://`, `whatsapp://` app launches, JS `window.location` / `onPageStarted` redirects, HTTP `302` chains, `WebChromeClient.onCreateWindow` popups, and automatic `.apk`/executable downloads.
+  - Recognizes same-site mobile subdomains (`baseSite()` so `www.youtube.com` -> `m.youtube.com` works when user-requested) while blocking cross-domain hijacks (`kuttymovies.test` -> `youtube.com`).
+  - Exported `SafeBrowserActivity` with `ACTION_VIEW` + `CATEGORY_BROWSABLE` + `CATEGORY_APP_BROWSER` (`http`/`https`) so links from WhatsApp/Telegram/Gmail can open directly in CyberShield Safe Browser when chosen as default browser or via chooser.
+  - Added `network_security_config.xml` permitting cleartext only for `10.0.2.2` / `127.0.0.1` / `localhost`.
+- **Per-Application Capability Matrix:**
+  - **CyberShield Safe Browser:** Prevented before navigation (JS/HTTP redirects, popups, `intent://` app launches, automatic `.apk` downloads, multi-hop loops).
+  - **Chrome / Brave / Firefox / Edge / WhatsApp / Telegram / Gmail (when Safe Browser is NOT used):** Malicious ad/redirect/phishing intermediary domains **Blocked at DNS level** via `ShieldVpnService`; internal JS redirects to legitimate domains (`youtube.com`) and third-party `startActivity` app links are **Unsupported by Android** without root unless opened in CyberShield Safe Browser.
+- **Emulator Verification (`cs-api35`, Android 15):**
+  - Unit tests (`:app:testDebugUnitTest`), `lintDebug`, and `assembleDebug`: **PASS**.
+  - Emulator E2E (`/tmp/android_redirection_e2e.py`): **PASS** (`jsRedirectToYouTubePrevented`, `intentAppLaunchPrevented`, `httpChainToYouTubePrevented`, `directYouTubeAllowed`, `zeroCrashesZeroAnrs`).
+  - Final APK: `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/debug/app-debug.apk` (SHA-256: `f2547a8d04dd2d0954ae3e91a47feb8c5c04f693eeca13ca4cd49cc3281e7ee4`).

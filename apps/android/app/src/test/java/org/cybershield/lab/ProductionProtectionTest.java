@@ -92,5 +92,23 @@ public class ProductionProtectionTest {
         GuardVerdict apk = NavigationGuard.INSTANCE.assessUrl("https://untrusted.example/update.apk", Collections.emptySet(), Collections.emptySet());
         assertEquals("HIGH", apk.getRisk());
         assertEquals("BLOCK", apk.getAction());
+
+        // Kuttymovies -> YouTube automatic cross-domain redirect must be prevented
+        NavContext ytRedirect = new NavContext(
+            "https://kuttymovies.test/movie",
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            java.util.Arrays.asList("https://kuttymovies.test/movie", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"),
+            true, false, false, false, 1
+        );
+        GuardVerdict ytHijack = NavigationGuard.INSTANCE.assessNavigation(ytRedirect, Collections.emptySet(), Collections.emptySet());
+        assertNotEquals("SAFE", ytHijack.getRisk());
+
+        // Direct user-requested YouTube must remain SAFE
+        NavContext ytDirect = new NavContext("", "https://www.youtube.com/watch?v=dQw4w9WgXcQ", Collections.emptyList(), false, true, false, false, 0);
+        assertEquals("SAFE", NavigationGuard.INSTANCE.assessNavigation(ytDirect, Collections.emptySet(), Collections.emptySet()).getRisk());
+
+        // External app intent:// launch must be blocked
+        NavContext intentLaunch = new NavContext("https://kuttymovies.test/movie", "intent://youtube.com/#Intent;end", Collections.emptyList(), false, false, false, false, 1);
+        assertEquals("BLOCK", NavigationGuard.INSTANCE.assessNavigation(intentLaunch, Collections.emptySet(), Collections.emptySet()).getAction());
     }
 }
