@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CyberShield Premium — Protected Feedback &amp; Threat Admin</title>
+  <style>
+    :root {
+      --bg: #050a14;
+      --surface: #0b1424;
+      --surface-2: #111e34;
+      --border: rgba(56, 189, 248, 0.18);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --cyan: #22d3ee;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #0f223d 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header.topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 24px;
+      background: rgba(11, 20, 36, 0.9);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, rgba(34,211,238,0.22), rgba(16,185,129,0.2));
+      border: 1px solid rgba(34,211,238,0.45);
+      display: grid; place-items: center; color: var(--cyan); font-weight: 800;
+    }
+    .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.04em; }
+    .brand small { display: block; color: var(--muted); font-size: 12px; }
+    .top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .pill {
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
+    }
+    .pill.ok { color: var(--emerald); border-color: rgba(16,185,129,0.45); background: rgba(16,185,129,0.1); }
+    .pill.err { color: var(--rose); border-color: rgba(244,63,94,0.45); background: rgba(244,63,94,0.1); }
+    main { max-width: 1280px; margin: 0 auto; padding: 24px; }
+    .card {
+      background: rgba(11, 20, 36, 0.88);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    .login-box { max-width: 440px; margin: 64px auto; }
+    .login-box h2 { margin-top: 0; font-size: 20px; }
+    .login-box p { color: var(--muted); font-size: 14px; line-height: 1.5; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    input, select {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      font-size: 14px;
+    }
+    button {
+      cursor: pointer; border-radius: 10px; padding: 9px 14px; font-size: 13px; font-weight: 600;
+      border: 1px solid rgba(34,211,238,0.4);
+      background: linear-gradient(135deg, rgba(34,211,238,0.2), rgba(16,185,129,0.18));
+      color: var(--text);
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    button:hover:not(:disabled) { transform: translateY(-1px); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.sec {
+      background: var(--surface-2); border-color: var(--border); color: var(--muted);
+    }
+    button.warn {
+      background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.45); color: #fcd34d;
+    }
+    button.good {
+      background: rgba(16,185,129,0.16); border-color: rgba(16,185,129,0.45); color: #6ee7b7;
+    }
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 14px; margin-bottom: 20px;
+    }
+    .kpi { padding: 16px; }
+    .kpi .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi .val { font-size: 28px; font-weight: 700; margin-top: 6px; color: var(--cyan); }
+    .kpi.pending .val { color: var(--amber); }
+    .kpi.reviewed .val { color: var(--emerald); }
+    .kpi.fp .val, .kpi.fn .val { color: var(--rose); }
+    .filters {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px; align-items: end; margin-bottom: 18px;
+    }
+    .cat-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px; margin-top: 12px;
+    }
+    .cat-item {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; font-size: 13px;
+    }
+    .feedback-list { display: grid; gap: 12px; margin-top: 16px; }
+    .fb-row {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 16px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center;
+    }
+    .fb-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; font-size: 12px; color: var(--muted); }
+    .badge {
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; text-transform: uppercase;
+    }
+    .badge.pending { background: rgba(245,158,11,0.16); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
+    .badge.reviewed { background: rgba(16,185,129,0.16); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.4); }
+    .badge.legacy { background: rgba(148,163,184,0.15); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.3); }
+    .pager { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; gap: 12px; flex-wrap: wrap; }
+    .hidden { display: none !important; }
+    .status-msg { margin-top: 10px; font-size: 13px; color: var(--amber); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">◈</div>
+      <div>
+        <h1>CYBERSHIELD ADMIN</h1>
+        <small>Protected Feedback Inbox · cyber-shield-2026 (asia-south1)</small>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="connBadge" class="pill">Checking auth…</span>
+      <label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer">
+        <input id="autoRefresh" type="checkbox" checked style="width:auto"> Auto-refresh (15s)
+      </label>
+      <button id="refreshBtn" type="button" class="sec hidden">Refresh</button>
+      <button id="logoutBtn" type="button" class="sec hidden">Logout</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="loginView" class="card login-box">
+      <h2>Protected Admin Sign-In</h2>
+      <p>Enter your <code>CS_REVIEW_TOKEN</code> to view sanitized extension feedback receipts. Private messages, OTPs, passwords, documents, and browsing history are never collected. Unverified feedback is never used for automatic AI training.</p>
+      <form id="loginForm">
+        <label for="adminToken">Admin Review Token</label>
+        <input id="adminToken" type="password" autocomplete="current-password" placeholder="Enter CS_REVIEW_TOKEN" required>
+        <div style="margin-top:14px">
+          <button id="loginBtn" type="submit">Sign In</button>
+        </div>
+        <div id="loginStatus" class="status-msg" role="status"></div>
+      </form>
+    </section>
+
+    <section id="dashboardView" class="hidden">
+      <div class="kpi-grid">
+        <article class="card kpi"><div class="label">Total Feedback</div><div id="kpiTotal" class="val">0</div></article>
+        <article class="card kpi pending"><div class="label">Pending Review</div><div id="kpiPending" class="val">0</div></article>
+        <article class="card kpi reviewed"><div class="label">Reviewed</div><div id="kpiReviewed" class="val">0</div></article>
+        <article class="card kpi fp"><div class="label">False Positives</div><div id="kpiFalsePositive" class="val">0</div></article>
+        <article class="card kpi fn"><div class="label">Missed Scams</div><div id="kpiMissedScam" class="val">0</div></article>
+        <article class="card kpi"><div class="label">Avg Rating</div><div id="kpiAvgRating" class="val">—</div></article>
+      </div>
+
+      <section class="card" style="margin-bottom:20px">
+        <h2 style="margin:0 0 6px;font-size:16px">Category-Wise Analytics</h2>
+        <div id="categoryAnalytics" class="cat-grid"></div>
+      </section>
+
+      <section class="card">
+        <div class="filters">
+          <div>
+            <label for="statusFilter">Status</label>
+            <select id="statusFilter">
+              <option value="all">All statuses</option>
+              <option value="pending">Pending</option>
+              <option value="reviewed">Reviewed</option>
+            </select>
+          </div>
+          <div>
+            <label for="categoryFilter">Category</label>
+            <select id="categoryFilter">
+              <option value="all">All categories</option>
+            </select>
+          </div>
+          <div>
+            <label for="fromDate">From date</label>
+            <input id="fromDate" type="date">
+          </div>
+          <div>
+            <label for="toDate">To date</label>
+            <input id="toDate" type="date">
+          </div>
+          <div style="display:flex;gap:8px">
+            <button id="applyFilters" type="button">Apply</button>
+            <button id="toggleLegacy" type="button" class="sec">Show Legacy (Separate)</button>
+          </div>
+        </div>
+
+        <div id="feedbackList" class="feedback-list"></div>
+
+        <div class="pager">
+          <span id="pageInfo" style="font-size:13px;color:var(--muted)">Page 1 of 1</span>
+          <div style="display:flex;gap:8px">
+            <button id="prevPage" type="button" class="sec">Prev</button>
+            <button id="nextPage" type="button" class="sec">Next</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="legacySection" class="card hidden" style="margin-top:20px">
+        <h2 style="margin:0 0 6px;font-size:16px">Legacy Records (Read-Only Separation)</h2>
+        <p style="margin:0 0 12px;font-size:12px;color:var(--muted)">Historical <code>feedback_submissions</code> records kept isolated from <code>extensionFeedback</code>. Never used for automatic training.</p>
+        <div id="legacyList" class="feedback-list"></div>
+      </section>
+    </section>
+  </main>
+  <script src="/cybershield-premium.js"></script>
+</body>
+</html>
