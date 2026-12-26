@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.net.VpnService
 import android.os.Build
@@ -36,6 +37,7 @@ class Home : ComponentActivity() {
     private var notifGranted by mutableStateOf(false)
     private var vpnPrepared by mutableStateOf(false)
     private var batteryIgnored by mutableStateOf(false)
+    private var privateDnsWarning by mutableStateOf("")
     private var dbStatus by mutableStateOf<ThreatDbStatus?>(null)
     private var recentEvents by mutableStateOf<List<DetectionEvent>>(emptyList())
     private var modelVersion by mutableStateOf("Loading…")
@@ -60,6 +62,11 @@ class Home : ComponentActivity() {
         vpnPrepared = VpnService.prepare(this) == null
         val pm = getSystemService(PowerManager::class.java)
         batteryIgnored = pm?.isIgnoringBatteryOptimizations(packageName) == true
+        val cm = getSystemService(ConnectivityManager::class.java)
+        val lp = cm?.getLinkProperties(cm.activeNetwork)
+        privateDnsWarning = if (lp?.isPrivateDnsActive == true) {
+            "Private DNS active (${lp.privateDnsServerName ?: "Auto"}) — may bypass local port-53 DNS filtering."
+        } else ""
         dbStatus = ThreatIntelStore.status(this)
         recentEvents = RecentDetectionsStore.list(this)
     }
@@ -175,6 +182,9 @@ class Home : ComponentActivity() {
                                     }) { Text(if (batteryIgnored) "Battery Unrestricted" else "Battery Settings") }
                                 }
                                 Text("Required Permissions: Call Role=${if (held) "Granted" else "Missing"}, Notifications=${if (notifGranted) "Granted" else "Missing"}, VPN=${if (vpnPrepared) "Ready" else "Needs Consent"}", style = MaterialTheme.typography.bodySmall)
+                                if (privateDnsWarning.isNotEmpty()) {
+                                    Text(privateDnsWarning, color = Color(0xFFF59E0B), style = MaterialTheme.typography.bodySmall)
+                                }
                                 Text("Note: Force-stopping the app from Android Settings stops background services until reopened. Local VPN inspects DNS domains only (no root cert or HTTPS decryption).", style = MaterialTheme.typography.bodySmall)
                             }
                         }

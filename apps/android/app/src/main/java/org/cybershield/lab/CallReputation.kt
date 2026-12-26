@@ -10,7 +10,7 @@ data class CallReputationVerdict(
 )
 
 object CallReputation {
-    // Common Indian telemarketing / promotional / scam-abused prefixes (140x, 160x) and synthetic test numbers
+    // Common Indian telemarketing / promotional / scam-abused prefixes (140x, 160x)
     private val telemarketerPrefix = Regex("^(?:\\+?91)?1(?:40|60)\\d{4,}$")
     private val repeatedDigits = Regex("(\\d)\\1{6,}")
 
@@ -48,18 +48,19 @@ object CallReputation {
                 maskedNumber = masked
             )
         }
-        if (verificationStatus != Connection.VERIFICATION_STATUS_PASSED) {
+        if (verificationStatus == Connection.VERIFICATION_STATUS_PASSED) {
             return CallReputationVerdict(
-                risk = "SUSPICIOUS",
-                title = "Unverified Incoming Caller",
-                reason = "Carrier verification unavailable for $masked. Treat unsolicited urgency or OTP requests as suspicious.",
+                risk = "SAFE",
+                title = "Carrier Verification Passed",
+                reason = "Network caller ID check passed for $masked. Caller intent cannot be verified by number alone.",
                 maskedNumber = masked
             )
         }
+        // Legitimate Indian/international numbers often have VERIFICATION_STATUS_NOT_VERIFIED when carrier lacks STIR/SHAKEN
         return CallReputationVerdict(
             risk = "SAFE",
-            title = "Carrier Verification Passed",
-            reason = "Network caller ID check passed for $masked. Caller intent cannot be verified by number alone.",
+            title = "Standard Incoming Call",
+            reason = "No local spoofing or bulk-telemarketer indicators for $masked (carrier STIR/SHAKEN unavailable).",
             maskedNumber = masked
         )
     }

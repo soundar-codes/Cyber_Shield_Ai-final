@@ -53,3 +53,17 @@ $ADB shell am start -W -n org.cybershield.lab/.Home
 $ADB shell dumpsys role | grep -A3 CALL_SCREENING
 $ADB shell dumpsys activity services org.cybershield.lab
 ```
+
+---
+
+## 6. Post-Audit Hardening & `lintDebug` Resolution (`feat/android-production-protection`)
+
+- **Resolved `lintDebug` Dependency:** Ran online Gradle build (`:app:testDebugUnitTest :app:lintDebug :app:assembleDebug`), resolving `androidx.core:core:1.13.0` androidTest lint artifacts — all 3 tasks passed (`BUILD SUCCESSFUL`).
+- **IPv6, Private DNS & Cache Bypass Hardening (`ShieldVpnService.kt`, `DnsPacketInspector.kt`, `Home.kt`):**
+  - Added IPv6 virtual DNS routing (`fd00:10:215:173::1/128`, `fd00:10:215:173::2/128`) and IPv6 UDP DNS parsing / `NXDOMAIN` builder in `DnsPacketInspector.kt` so dual-stack IPv6 networks do not bypass IPv4 DNS filtering.
+  - Added live Private DNS (`ConnectivityManager.getLinkProperties(...).isPrivateDnsActive`) detection in `Home.kt` warning the user when DoT/Private DNS bypasses port-53 filtering.
+- **Legitimate Indian Number & Website Accuracy (`CallReputation.kt`, `ProductionProtectionTest.java`):**
+  - Fixed `CallReputation.assessIncoming()` so standard Indian numbers without carrier STIR/SHAKEN (`VERIFICATION_STATUS_NOT_VERIFIED`, e.g. `+919876543210`) return `SAFE` instead of `SUSPICIOUS`, while `140`/`160` telemarketer prefixes, repeated-digit spoofs, and `VERIFICATION_STATUS_FAILED` remain flagged.
+  - Verified `onlinesbi.sbi`, `hdfcbank.com`, `uidai.gov.in`, and `cybercrime.gov.in` are not false-positived.
+- **Updated APK:** `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/debug/app-debug.apk` (`60M`, SHA-256: `e88373dfc16d1a59749cae95f29c9c40071edcf726f98958fe17bc2bf12f92bb`).
+- **ADB Physical-Device Validation Monitor:** Added `tests/android_device_monitor.sh` (`adb devices -l` currently shows 0 attached devices, so all physical-device tests remain `BLOCKED` until a device is connected).

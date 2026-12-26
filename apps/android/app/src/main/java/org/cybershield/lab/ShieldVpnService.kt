@@ -22,6 +22,8 @@ class ShieldVpnService : VpnService() {
         const val ACTION_STOP = "org.cybershield.lab.VPN_STOP"
         private const val VPN_ADDR = "10.215.173.1"
         private const val VIRTUAL_DNS = "10.215.173.2"
+        private const val VPN_ADDR_V6 = "fd00:10:215:173::1"
+        private const val VIRTUAL_DNS_V6 = "fd00:10:215:173::2"
         private const val UPSTREAM_DNS_PRIMARY = "1.1.1.1"
         private const val UPSTREAM_DNS_SECONDARY = "8.8.8.8"
         private const val NOTIF_ID = 3001
@@ -108,6 +110,9 @@ class ShieldVpnService : VpnService() {
                 .addAddress(VPN_ADDR, 32)
                 .addDnsServer(VIRTUAL_DNS)
                 .addRoute(VIRTUAL_DNS, 32)
+                .addAddress(VPN_ADDR_V6, 128)
+                .addDnsServer(VIRTUAL_DNS_V6)
+                .addRoute(VIRTUAL_DNS_V6, 128)
                 .setMtu(1500)
             // Exclude CyberShield itself so ThreatIntelStore feed sync never loops
             runCatching { builder.addDisallowedApplication(packageName) }
@@ -140,10 +145,10 @@ class ShieldVpnService : VpnService() {
             try {
                 val len = input.read(buf)
                 if (len <= 0) continue
-                val parsed = DnsPacketInspector.parseIpv4UdpDns(buf, len) ?: continue
+                val parsed = DnsPacketInspector.parseUdpDns(buf, len) ?: continue
                 val match = ThreatIntelStore.checkDomain(parsed.qname)
                 if (match.matched && match.risk == "HIGH") {
-                    val nx = DnsPacketInspector.buildNxdomainIpv4UdpResponse(parsed)
+                    val nx = DnsPacketInspector.buildNxdomainResponse(parsed)
                     synchronized(output) { output.write(nx) }
                     blockedCount.value = blockedCount.value + 1
                     RecentDetectionsStore.record(

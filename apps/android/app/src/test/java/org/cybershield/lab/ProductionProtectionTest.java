@@ -21,6 +21,10 @@ public class ProductionProtectionTest {
 
         CallReputationVerdict verified = CallReputation.INSTANCE.assessIncoming("+919876543210", Connection.VERIFICATION_STATUS_PASSED);
         assertEquals("SAFE", verified.getRisk());
+
+        // Legitimate Indian mobile number without STIR/SHAKEN must NOT be flagged suspicious
+        CallReputationVerdict legitIndian = CallReputation.INSTANCE.assessIncoming("+919876543210", Connection.VERIFICATION_STATUS_NOT_VERIFIED);
+        assertEquals("SAFE", legitIndian.getRisk());
     }
 
     @Test
@@ -72,6 +76,12 @@ public class ProductionProtectionTest {
 
         ThreatDomainMatch benign = ThreatIntelStore.INSTANCE.checkDomain("planetfree.com");
         assertFalse(benign.getMatched());
+
+        // Legitimate Indian banking/government domains must not be flagged
+        assertFalse(ThreatIntelStore.INSTANCE.checkDomain("onlinesbi.sbi").getMatched());
+        assertFalse(ThreatIntelStore.INSTANCE.checkDomain("hdfcbank.com").getMatched());
+        assertFalse(ThreatIntelStore.INSTANCE.checkDomain("uidai.gov.in").getMatched());
+        assertFalse(ThreatIntelStore.INSTANCE.checkDomain("cybercrime.gov.in").getMatched());
     }
 
     @Test
