@@ -67,3 +67,22 @@ $ADB shell dumpsys activity services org.cybershield.lab
   - Verified `onlinesbi.sbi`, `hdfcbank.com`, `uidai.gov.in`, and `cybercrime.gov.in` are not false-positived.
 - **Updated APK:** `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/debug/app-debug.apk` (`60M`, SHA-256: `e88373dfc16d1a59749cae95f29c9c40071edcf726f98958fe17bc2bf12f92bb`).
 - **ADB Physical-Device Validation Monitor:** Added `tests/android_device_monitor.sh` (`adb devices -l` currently shows 0 attached devices, so all physical-device tests remain `BLOCKED` until a device is connected).
+
+---
+
+## 7. Startup Black-Screen Root Cause & Emulator Validation (`feat/android-production-protection`)
+
+- **Root Cause Reproduced on Android 15 Emulator (`emulator-5554`, `google_apis/x86_64`, KVM):**
+  - Installing and launching the `d9723d3` APK timed out (`am start -W` -> `Status: timeout`, `LaunchState: UNKNOWN (-1)`, `WaitTime: 11403 ms`, `uiautomator dump` failed, stuck on splash/black screen).
+  - `Home.onCreate()` previously executed `ThreatIntelStore.ensureLoaded(this)` (regex `DOT_MATCHES_ALL` + `findAll` over `2.1 MB` `reputation-db.json` / ~95,000 domains) and `ScamModelV2.fromStream()` synchronously on the main UI thread before `setContent()`, blocking the first frame.
+- **Fixes Applied (`ThreatIntelStore.kt`, `Home.kt`):**
+  1. Replaced `Regex(..., DOT_MATCHES_ALL)` in `ThreatIntelStore.parseReputationDb()` with a single-pass `O(N)` string-array scanner.
+  2. Updated `Home.onCreate()` to call `setContent()` immediately with a visible `LinearProgressIndicator` (`"Initializing local AI model & threat intelligence…"`), loading `ThreatIntelStore` and `ScamModelV2` asynchronously on `Dispatchers.IO` with error handling.
+  3. Guarded `WindowManager.LayoutParams.FLAG_SECURE` with `FLAG_DEBUGGABLE == 0` so release builds remain protected while debug QA builds allow ADB screenshot verification.
+  4. Balanced `Update DB` and `Battery` buttons (`Modifier.weight(1f)`) so neither wraps awkwardly on narrow screens.
+- **Emulator Runtime Verification (`cs-api35`, Android 15, KVM):**
+  - Cold/warm/repeated launches (3x): `Status: ok` (`3543 ms` – `4132 ms`, zero timeouts, zero ANRs, zero `FATAL EXCEPTION`).
+  - Offline launch (`svc wifi disable; svc data disable`): `Status: ok` (`3449 ms`), `AI Model: 2.0-tfidf-lr`, `Threat DB v2 (offline_cached)` (`261 phishing · 94653 ad/redirect · 12 streaming`).
+  - Memory (`dumpsys meminfo`): `TOTAL PSS: 79,399 KB` (~77.5 MB).
+  - Screenshots: `android-before-fix.png`, `android-dashboard-top.png`.
+- **Final APK:** `/home/soundar/CyberShield-wt-android/apps/android/app/build/outputs/apk/debug/app-debug.apk` (SHA-256: `456ff1a43d5b9b79d31de17cbe52808e9c56d89792e1eba234904295deead39c`).

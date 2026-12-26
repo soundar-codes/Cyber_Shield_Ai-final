@@ -106,29 +106,87 @@ object ThreatIntelStore {
         }
     }
 
-    private fun extractJsonStringArray(json: String, key: String): List<String> {
-        val m = Regex("\"${Regex.escape(key)}\"\\s*:\\s*\\[(.*?)\\]", RegexOption.DOT_MATCHES_ALL).find(json)
-            ?: return emptyList()
-        return Regex("\"([^\"]+)\"").findAll(m.groupValues[1])
-            .map { it.groupValues[1].trim().lowercase(Locale.US) }
-            .filter { it.isNotEmpty() }
-            .toList()
+    private fun readStringArrayAt(json: String, startBracket: Int): Pair<HashSet<String>, Int> {
+        val out = HashSet<String>()
+        var i = startBracket + 1
+        val n = json.length
+        while (i < n) {
+            when (val ch = json[i]) {
+                ']' -> return out to (i + 1)
+                '"' -> {
+                    val end = json.indexOf('"', i + 1)
+                    if (end < 0) return out to n
+                    val s = json.substring(i + 1, end).trim().lowercase(Locale.US)
+                    if (s.isNotEmpty()) out.add(s)
+                    i = end + 1
+                }
+                else -> i++
+            }
+        }
+        return out to n
+    }
+
+    private fun findArrayStart(json: String, key: String, fromIndex: Int = 0): Int {
+        val token = "\"$key\""
+        var idx = json.indexOf(token, fromIndex)
+        if (idx < 0) return -1
+        idx += token.length
+        while (idx < json.length && json[idx] != '[') {
+            if (json[idx] == '}' && idx > fromIndex + token.length + 16) return -1
+            idx++
+        }
+        return if (idx < json.length && json[idx] == '[') idx else -1
     }
 
     internal fun parseReputationDb(jsonStr: String) {
-        dbVersion = Regex("\"version\"\\s*:\\s*(\\d+)").find(jsonStr)?.groupValues?.get(1)?.toIntOrNull() ?: 1
-        phishDomains = extractJsonStringArray(jsonStr, "phishing").toHashSet()
-        popupDomains = extractJsonStringArray(jsonStr, "malicious_ad_popup").toHashSet()
+        val verIdx = jsonStr.indexOf("\"version\"")
+        if (verIdx >= 0) {
+            val colon = jsonStr.indexOf(':', verIdx)
+            if (colon > 0) {
+                var j = colon + 1
+                while (j < jsonStr.length && jsonStr[j].isWhitespace()) j++
+                val sb = StringBuilder()
+                while (j < jsonStr.length && jsonStr[j].isDigit()) {
+                    sb.append(jsonStr[j])
+                    j++
+                }
+                dbVersion = sb.toString().toIntOrNull() ?: 1
+            }
+        }
+
+        val phishStart = findArrayStart(jsonStr, "phishing")
+        phishDomains = if (phishStart >= 0) readStringArrayAt(jsonStr, phishStart).first else emptySet()
+
+        val popupStart = findArrayStart(jsonStr, "malicious_ad_popup")
+        popupDomains = if (popupStart >= 0) readStringArrayAt(jsonStr, popupStart).first else emptySet()
 
         val aliases = HashSet<String>()
         val revoked = HashSet<String>()
-        val ecoBlock = Regex("\"streaming_ecosystems\"\\s*:\\s*\\[(.*?)\\]\\s*\\}", RegexOption.DOT_MATCHES_ALL)
-            .find(jsonStr)?.groupValues?.get(1).orEmpty()
-        for (objMatch in Regex("\\{[^{}]*\\}", RegexOption.DOT_MATCHES_ALL).findAll(ecoBlock)) {
-            val obj = objMatch.value
-            val isRevoked = Regex("\"revoked\"\\s*:\\s*true").containsMatchIn(obj)
-            for (al in extractJsonStringArray(obj, "aliases")) {
-                if (isRevoked) revoked.add(al) else aliases.add(al)
+        val ecoStart = findArrayStart(jsonStr, "streaming_ecosystems")
+        if (ecoStart >= 0) {
+            var i = ecoStart + 1
+            var depth = 0
+            var objStart = -1
+            while (i < jsonStr.length) {
+                val ch = jsonStr[i]
+                if (ch == ']' && depth == 0) break
+                if (ch == '{') {
+                    if (depth == 0) objStart = i
+                    depth++
+                } else if (ch == '}') {
+                    depth--
+                    if (depth == 0 && objStart >= 0) {
+                        val obj = jsonStr.substring(objStart, i + 1)
+                        val isRevoked = obj.contains("\"revoked\":true") || obj.contains("\"revoked\": true")
+                        val alStart = findArrayStart(obj, "aliases")
+                        if (alStart >= 0) {
+                            val items = readStringArrayAt(obj, alStart).first
+                            if (isRevoked) revoked.addAll(items) else aliases.addAll(items)
+                        }
+                        objStart = -1
+                    }
+                }
+                i++
             }
         }
         streamingAliases = aliases

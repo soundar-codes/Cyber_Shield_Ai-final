@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Uri
@@ -25,6 +26,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -40,7 +43,9 @@ class Home : ComponentActivity() {
     private var privateDnsWarning by mutableStateOf("")
     private var dbStatus by mutableStateOf<ThreatDbStatus?>(null)
     private var recentEvents by mutableStateOf<List<DetectionEvent>>(emptyList())
-    private var modelVersion by mutableStateOf("Loading…")
+    private var modelVersion by mutableStateOf("Initializing…")
+    private var isInitializing by mutableStateOf(true)
+    private var initError by mutableStateOf("")
 
     private val askRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
     private val askVpn = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -67,8 +72,10 @@ class Home : ComponentActivity() {
         privateDnsWarning = if (lp?.isPrivateDnsActive == true) {
             "Private DNS active (${lp.privateDnsServerName ?: "Auto"}) — may bypass local port-53 DNS filtering."
         } else ""
-        dbStatus = ThreatIntelStore.status(this)
-        recentEvents = RecentDetectionsStore.list(this)
+        if (!isInitializing) {
+            dbStatus = ThreatIntelStore.status(this)
+            recentEvents = RecentDetectionsStore.list(this)
+        }
     }
 
     override fun onResume() {
@@ -88,15 +95,35 @@ class Home : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        ThreatIntelStore.ensureLoaded(this)
-        runCatching {
-            assets.open("model-v2.json").use { s ->
-                modelVersion = ScamModelV2.fromStream(s).version
-            }
-        }.onFailure { modelVersion = "Unavailable" }
+        if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
 
         setContent {
+            LaunchedEffect(Unit) {
+                val (loadedModel, loadedDb, events, errMsg) = withContext(Dispatchers.IO) {
+                    var err = ""
+                    runCatching { ThreatIntelStore.ensureLoaded(applicationContext) }
+                        .onFailure { err = "Threat DB error: ${it.message ?: "unavailable"}" }
+                    val mv = runCatching {
+                        assets.open("model-v2.json").use { s -> ScamModelV2.fromStream(s).version }
+                    }.getOrElse {
+                        if (err.isEmpty()) err = "AI model unavailable: ${it.message ?: "load error"}"
+                        "Unavailable"
+                    }
+                    val st = runCatching { ThreatIntelStore.status(applicationContext) }.getOrNull()
+                    val ev = runCatching { RecentDetectionsStore.list(applicationContext) }.getOrElse { emptyList() }
+                    listOf(mv, st, ev, err)
+                }
+                modelVersion = loadedModel as String
+                @Suppress("UNCHECKED_CAST")
+                dbStatus = loadedDb as ThreatDbStatus?
+                @Suppress("UNCHECKED_CAST")
+                recentEvents = events as List<DetectionEvent>
+                initError = errMsg as String
+                isInitializing = false
+            }
+
             val palette = if (isSystemInDarkTheme()) darkColorScheme(
                 primary = Color(0xFF22D3EE),
                 background = Color(0xFF060D1A),
@@ -115,6 +142,20 @@ class Home : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Text("CYBERSHIELD AI  ·  MOBILE PROTECTION", color = palette.primary, style = MaterialTheme.typography.labelLarge)
+
+                        if (isInitializing) {
+                            Card {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Initializing local AI model & threat intelligence…", style = MaterialTheme.typography.bodyMedium)
+                                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                                }
+                            }
+                        }
+                        if (initError.isNotEmpty()) {
+                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF3B1219))) {
+                                Text(initError, Modifier.padding(14.dp), color = Color(0xFFFCA5A5))
+                            }
+                        }
 
                         // Overall Enable Protection CTA
                         Card {
@@ -165,21 +206,27 @@ class Home : ComponentActivity() {
                                     Text("Threat DB v${db.version} (${db.state}) · Last update: $syncStr")
                                     Text("Coverage: ${db.phishingCount} phishing · ${db.adPopupCount} ad/redirect · ${db.streamingCount} streaming · ${db.feedHashCount} live feed hashes")
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(onClick = {
-                                        Thread {
-                                            val updated = ThreatIntelStore.refreshFromNetwork(this@Home)
-                                            runOnUiThread {
-                                                dbStatus = updated
-                                                refresh()
-                                            }
-                                        }.start()
-                                    }) { Text("Update Threat DB") }
-                                    OutlinedButton(onClick = {
-                                        runCatching {
-                                            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        modifier = Modifier.weight(1f),
+                                        onClick = {
+                                            Thread {
+                                                val updated = ThreatIntelStore.refreshFromNetwork(this@Home)
+                                                runOnUiThread {
+                                                    dbStatus = updated
+                                                    refresh()
+                                                }
+                                            }.start()
                                         }
-                                    }) { Text(if (batteryIgnored) "Battery Unrestricted" else "Battery Settings") }
+                                    ) { Text("Update DB") }
+                                    OutlinedButton(
+                                        modifier = Modifier.weight(1f),
+                                        onClick = {
+                                            runCatching {
+                                                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                                            }
+                                        }
+                                    ) { Text(if (batteryIgnored) "Battery OK" else "Battery") }
                                 }
                                 Text("Required Permissions: Call Role=${if (held) "Granted" else "Missing"}, Notifications=${if (notifGranted) "Granted" else "Missing"}, VPN=${if (vpnPrepared) "Ready" else "Needs Consent"}", style = MaterialTheme.typography.bodySmall)
                                 if (privateDnsWarning.isNotEmpty()) {
