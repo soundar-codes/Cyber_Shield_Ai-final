@@ -1,0 +1,22 @@
+{
+  "generatedAt": "2026-12-25T08:14:40Z",
+  "datasets": [
+    {
+      "name": "UCI SMS Spam Collection",
+      "source": "https://raw.githubusercontent.com/justmarkham/DAT8/master/data/sms.tsv",
+      "license": "CC0 / Public Research Corpus",
+      "language": "en",
+      "uniqueSamples": 5159,
+      "duplicatesRemoved": 415,
+      "role": "80% train / 20% independent holdout (stratified)"
+    },
+    {
+      "name": "Job Scam Curated Dataset",
+      "source": "quarantine/job_scam_training_dataset.csv",
+      "license": "Repository Research Fixture",
+      "language": "en",
+      "uniqueSamples": 102,
+      "role": "80% train / 20% independent holdout (stratified)"
+    }
+  ]
+}

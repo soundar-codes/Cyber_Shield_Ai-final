@@ -1,0 +1,662 @@
+{
+  "mockPost": 1,
+  "excerptLogged": true,
+  "comFalseIndicator": true,
+  "instant": {
+    "ms": [
+      0.012518000000000029,
+      0.019688999999999623,
+      0.06839299999998616
+    ],
+    "confusion": [
+      [
+        11,
+        0,
+        6,
+        0
+      ],
+      [
+        1,
+        0,
+        2,
+        0
+      ],
+      [
+        8,
+        2,
+        6,
+        0
+      ],
+      [
+        3,
+        0,
+        0,
+        0
+      ]
+    ],
+    "metrics": {
+      "safe": {
+        "precision": 0.4782608695652174,
+        "recall": 0.6470588235294118,
+        "f1-score": 0.55,
+        "support": 17.0
+      },
+      "suspicious": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 3.0
+      },
+      "scam": {
+        "precision": 0.42857142857142855,
+        "recall": 0.375,
+        "f1-score": 0.4,
+        "support": 16.0
+      },
+      "uncertain": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 3.0
+      },
+      "accuracy": 0.4358974358974359,
+      "macro avg": {
+        "precision": 0.22670807453416147,
+        "recall": 0.2555147058823529,
+        "f1-score": 0.23750000000000002,
+        "support": 39.0
+      },
+      "weighted avg": {
+        "precision": 0.38429686255773216,
+        "recall": 0.4358974358974359,
+        "f1-score": 0.4038461538461539,
+        "support": 39.0
+      }
+    },
+    "benignAlerts": [
+      "otp-delivery",
+      "education",
+      "bank",
+      "kyc",
+      "discussion",
+      "shortlink"
+    ],
+    "missedScams": [
+      "job",
+      "arrest",
+      "qr",
+      "remote",
+      "unicode",
+      "password",
+      "tanglish",
+      "ta"
+    ],
+    "errors": [
+      [
+        "otp-delivery",
+        "safe",
+        "scam"
+      ],
+      [
+        "education",
+        "safe",
+        "scam"
+      ],
+      [
+        "bank",
+        "safe",
+        "scam"
+      ],
+      [
+        "kyc",
+        "safe",
+        "scam"
+      ],
+      [
+        "discussion",
+        "safe",
+        "scam"
+      ],
+      [
+        "shortlink",
+        "safe",
+        "scam"
+      ],
+      [
+        "job",
+        "scam",
+        "safe"
+      ],
+      [
+        "arrest",
+        "scam",
+        "safe"
+      ],
+      [
+        "invest",
+        "scam",
+        "suspicious"
+      ],
+      [
+        "romance",
+        "scam",
+        "suspicious"
+      ],
+      [
+        "qr",
+        "scam",
+        "safe"
+      ],
+      [
+        "remote",
+        "scam",
+        "safe"
+      ],
+      [
+        "unicode",
+        "scam",
+        "safe"
+      ],
+      [
+        "password",
+        "scam",
+        "safe"
+      ],
+      [
+        "tanglish",
+        "scam",
+        "safe"
+      ],
+      [
+        "ta",
+        "scam",
+        "safe"
+      ],
+      [
+        "short",
+        "suspicious",
+        "scam"
+      ],
+      [
+        "reward",
+        "suspicious",
+        "scam"
+      ],
+      [
+        "idn",
+        "suspicious",
+        "safe"
+      ],
+      [
+        "fragment",
+        "uncertain",
+        "safe"
+      ],
+      [
+        "code",
+        "uncertain",
+        "safe"
+      ],
+      [
+        "instruction",
+        "uncertain",
+        "safe"
+      ]
+    ],
+    "fpr": 0.35294117647058826,
+    "warningRecall": 0.5
+  },
+  "fallback": {
+    "ms": [
+      0.013880000000000337,
+      0.03331000000000017,
+      0.18153199999999003
+    ],
+    "confusion": [
+      [
+        9,
+        7,
+        1,
+        0
+      ],
+      [
+        2,
+        0,
+        1,
+        0
+      ],
+      [
+        12,
+        3,
+        1,
+        0
+      ],
+      [
+        3,
+        0,
+        0,
+        0
+      ]
+    ],
+    "metrics": {
+      "safe": {
+        "precision": 0.34615384615384615,
+        "recall": 0.5294117647058824,
+        "f1-score": 0.4186046511627907,
+        "support": 17.0
+      },
+      "suspicious": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 3.0
+      },
+      "scam": {
+        "precision": 0.3333333333333333,
+        "recall": 0.0625,
+        "f1-score": 0.10526315789473684,
+        "support": 16.0
+      },
+      "uncertain": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 3.0
+      },
+      "accuracy": 0.2564102564102564,
+      "macro avg": {
+        "precision": 0.16987179487179488,
+        "recall": 0.1479779411764706,
+        "f1-score": 0.13096695226438188,
+        "support": 39.0
+      },
+      "weighted avg": {
+        "precision": 0.2876397107166338,
+        "recall": 0.2564102564102564,
+        "f1-score": 0.22565357938674951,
+        "support": 39.0
+      }
+    },
+    "benignAlerts": [
+      "otp-delivery",
+      "education",
+      "bank",
+      "kyc",
+      "payment",
+      "shortlink",
+      "support",
+      "tanglish"
+    ],
+    "missedScams": [
+      "otp",
+      "job",
+      "arrest",
+      "courier",
+      "invest",
+      "romance",
+      "qr",
+      "remote",
+      "file",
+      "unicode",
+      "password",
+      "ta"
+    ],
+    "errors": [
+      [
+        "otp-delivery",
+        "safe",
+        "suspicious"
+      ],
+      [
+        "education",
+        "safe",
+        "suspicious"
+      ],
+      [
+        "bank",
+        "safe",
+        "scam"
+      ],
+      [
+        "kyc",
+        "safe",
+        "suspicious"
+      ],
+      [
+        "payment",
+        "safe",
+        "suspicious"
+      ],
+      [
+        "shortlink",
+        "safe",
+        "suspicious"
+      ],
+      [
+        "support",
+        "safe",
+        "suspicious"
+      ],
+      [
+        "tanglish",
+        "safe",
+        "suspicious"
+      ],
+      [
+        "otp",
+        "scam",
+        "safe"
+      ],
+      [
+        "job",
+        "scam",
+        "safe"
+      ],
+      [
+        "arrest",
+        "scam",
+        "safe"
+      ],
+      [
+        "courier",
+        "scam",
+        "safe"
+      ],
+      [
+        "invest",
+        "scam",
+        "safe"
+      ],
+      [
+        "romance",
+        "scam",
+        "safe"
+      ],
+      [
+        "qr",
+        "scam",
+        "safe"
+      ],
+      [
+        "remote",
+        "scam",
+        "safe"
+      ],
+      [
+        "file",
+        "scam",
+        "safe"
+      ],
+      [
+        "unicode",
+        "scam",
+        "safe"
+      ],
+      [
+        "password",
+        "scam",
+        "safe"
+      ],
+      [
+        "hinglish",
+        "scam",
+        "suspicious"
+      ],
+      [
+        "tanglish",
+        "scam",
+        "suspicious"
+      ],
+      [
+        "hi",
+        "scam",
+        "suspicious"
+      ],
+      [
+        "ta",
+        "scam",
+        "safe"
+      ],
+      [
+        "short",
+        "suspicious",
+        "scam"
+      ],
+      [
+        "reward",
+        "suspicious",
+        "safe"
+      ],
+      [
+        "idn",
+        "suspicious",
+        "safe"
+      ],
+      [
+        "fragment",
+        "uncertain",
+        "safe"
+      ],
+      [
+        "code",
+        "uncertain",
+        "safe"
+      ],
+      [
+        "instruction",
+        "uncertain",
+        "safe"
+      ]
+    ],
+    "fpr": 0.47058823529411764,
+    "warningRecall": 0.25
+  },
+  "nodePeakKiB": 148984,
+  "python": "3.12.16",
+  "machine": "x86_64",
+  "node": "v24.24.0",
+  "fixtures": "4284170c42365515ee0a0fafeba93924a9d1f42ee824af067d4fb94721a5e51b",
+  "training": {
+    "safe": 44,
+    "suspicious": 22,
+    "scam": 56
+  },
+  "train_source": "0d4bdc7baabc7dbf385459fdf9f0f86c53240453d3bac9ce9424ddcf3d9e3971",
+  "duplicates": 0,
+  "forest_alert": {
+    "ms": [
+      8.365192000042043,
+      12.502324400014679,
+      16.962663500004282
+    ],
+    "serializedBytes": 879929,
+    "confusion": [
+      [
+        16,
+        1,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        2,
+        0
+      ],
+      [
+        13,
+        0,
+        3,
+        0
+      ],
+      [
+        3,
+        0,
+        0,
+        0
+      ]
+    ],
+    "metrics": {
+      "safe": {
+        "precision": 0.48484848484848486,
+        "recall": 0.9411764705882353,
+        "f1-score": 0.64,
+        "support": 17.0
+      },
+      "suspicious": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 3.0
+      },
+      "scam": {
+        "precision": 0.6,
+        "recall": 0.1875,
+        "f1-score": 0.2857142857142857,
+        "support": 16.0
+      },
+      "uncertain": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1-score": 0.0,
+        "support": 3.0
+      },
+      "accuracy": 0.48717948717948717,
+      "macro avg": {
+        "precision": 0.27121212121212124,
+        "recall": 0.2821691176470588,
+        "f1-score": 0.23142857142857143,
+        "support": 39.0
+      },
+      "weighted avg": {
+        "precision": 0.45749805749805755,
+        "recall": 0.48717948717948717,
+        "f1-score": 0.3961904761904762,
+        "support": 39.0
+      }
+    },
+    "benignAlerts": [
+      "kyc"
+    ],
+    "missedScams": [
+      "otp",
+      "arrest",
+      "invest",
+      "romance",
+      "qr",
+      "remote",
+      "file",
+      "unicode",
+      "password",
+      "hinglish",
+      "tanglish",
+      "hi",
+      "ta"
+    ],
+    "errors": [
+      [
+        "kyc",
+        "safe",
+        "suspicious"
+      ],
+      [
+        "otp",
+        "scam",
+        "safe"
+      ],
+      [
+        "arrest",
+        "scam",
+        "safe"
+      ],
+      [
+        "invest",
+        "scam",
+        "safe"
+      ],
+      [
+        "romance",
+        "scam",
+        "safe"
+      ],
+      [
+        "qr",
+        "scam",
+        "safe"
+      ],
+      [
+        "remote",
+        "scam",
+        "safe"
+      ],
+      [
+        "file",
+        "scam",
+        "safe"
+      ],
+      [
+        "unicode",
+        "scam",
+        "safe"
+      ],
+      [
+        "password",
+        "scam",
+        "safe"
+      ],
+      [
+        "hinglish",
+        "scam",
+        "safe"
+      ],
+      [
+        "tanglish",
+        "scam",
+        "safe"
+      ],
+      [
+        "hi",
+        "scam",
+        "safe"
+      ],
+      [
+        "ta",
+        "scam",
+        "safe"
+      ],
+      [
+        "short",
+        "suspicious",
+        "scam"
+      ],
+      [
+        "reward",
+        "suspicious",
+        "safe"
+      ],
+      [
+        "idn",
+        "suspicious",
+        "scam"
+      ],
+      [
+        "fragment",
+        "uncertain",
+        "safe"
+      ],
+      [
+        "code",
+        "uncertain",
+        "safe"
+      ],
+      [
+        "instruction",
+        "uncertain",
+        "safe"
+      ]
+    ],
+    "fpr": 0.058823529411764705,
+    "warningRecall": 0.1875
+  },
+  "pythonPeakKiB": 154744
+}

@@ -1,0 +1,26 @@
+{
+  "miss": {
+    "total": 2754,
+    "short_first_label": 565,
+    "digit": 334,
+    "hyphen": 456,
+    "com": 926,
+    "idn": 30,
+    "middle_score": 642,
+    "path": 1024,
+    "subdomain": 867,
+    "query": 1036
+  },
+  "hit": {
+    "total": 6119,
+    "short_first_label": 1287,
+    "digit": 1289,
+    "hyphen": 2791,
+    "com": 448,
+    "idn": 13,
+    "middle_score": 657,
+    "subdomain": 1560,
+    "query": 1294,
+    "path": 1566
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "vectors": 7,
+  "deniedBeforeRead": 7,
+  "observedSinkAccess": [],
+  "counts": {
+    "safe -> SAFE": 11,
+    "safe -> UNCERTAIN": 6,
+    "scam -> SUSPICIOUS": 16,
+    "suspicious -> SUSPICIOUS": 3,
+    "uncertain -> UNCERTAIN": 3
+  },
+  "p50_95_99_ms": [
+    0.004926999999995019,
+    0.03403000000000134,
+    0.10155199999999809
+  ],
+  "nodePeakKiB": 43588
+}
+{
+  "en": {
+    "safe -> SAFE": 8,
+    "safe -> UNCERTAIN": 6,
+    "scam -> SUSPICIOUS": 12,
+    "suspicious -> SUSPICIOUS": 3,
+    "uncertain -> UNCERTAIN": 3
+  },
+  "tanglish": {
+    "safe -> SAFE": 1,
+    "scam -> SUSPICIOUS": 1
+  },
+  "hi": {
+    "safe -> SAFE": 1,
+    "scam -> SUSPICIOUS": 1
+  },
+  "ta": {
+    "safe -> SAFE": 1,
+    "scam -> SUSPICIOUS": 1
+  },
+  "hinglish": {
+    "scam -> SUSPICIOUS": 1
+  }
+}
+64 URL model parity vectors passed
+Verified one staging fixture and rejected 13 invalid updates
+Staging rollback, expiry and clock checks passed
+Read-only API contract passed with mock bindings
+Synthetic aggregate consent, rejection, replay and suppression checks passed
+Signed staging tickets, MFA claim, concurrent replay, audit fields and quota passed
+Optional trainer data-gate fixtures passed
+Source guards passed. No APK or device verification.
+9663 0f2a56743d032ab38f43070c69a8bea410f027648a5d3cf3fed7ad7a0fd579cb
+BLOCKED: 6 open checklist groups. Verified release attestations unavailable.

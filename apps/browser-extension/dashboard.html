@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CyberShield AI · Local controls</title><link rel="stylesheet" href="ui.css">
+<main class="dash"><header>CyberShield AI <small>LOCAL LAB / 07</small></header>
+<div class="overview"><div><small>ACCESS</small><strong>Opt in</strong></div><div><small>INFERENCE</small><strong>On device</strong></div><div><small>TELEMETRY</small><strong>Off</strong></div></div>
+<h1>Review a message privately</h1>
+<p>Approve automatic checks once. Warnings appear on the page even with the popup closed. No saved history, account or online detection.</p>
+<div class="grid">
+<section><small>01 / GET STARTED</small><h2>Automatic protection</h2>
+<p>Allow access to all HTTP and HTTPS sites to check visible supported messages locally, including future tabs. No message uploads. Exclude hosts from the toolbar. Test only on synthetic pages.</p>
+<p><button id="global">Review permission</button><button id="pause" class="quiet">Pause 15 minutes</button><button id="revoke" class="quiet">Revoke all access</button><span role="status" id="result"></span></p></section>
+<section><small>02 / TRY A SAMPLE</small><h2>Compare the wording</h2>
+<label for="sample">Built-in examples only</label>
+<select id="sample"><option>Never share your OTP.</option><option>Refund ke liye abhi OTP bhejo.</option><option>OTP share pannatheenga.</option><option>पासवर्ड किसी को मत भेजें।</option><option>ஓடிபியை அனுப்புங்கள்.</option><option>Please do it</option><option>Your payment was processed.</option><option>Pay a registration fee now to secure the job.</option><option>The police safety workshop is tomorrow.</option></select>
+<p id="example" role="status"></p></section>
+<section><small>03 / PRIVACY</small><h2>Privacy &amp; Local AI Status</h2>
+<p>On-device AI: <strong id="priv-ai">Active (local weights &amp; rules)</strong></p>
+<p>Local processing: <strong id="priv-local">Messages, documents &amp; QR decoded on-device</strong></p>
+<p>Sensitive redaction: <strong id="priv-redact">Active (OTP, PIN, card, Aadhaar, PAN, tokens, URL query params)</strong></p>
+<p>External communication: <strong id="priv-egress">None (offline mode)</strong></p>
+<label><input type="checkbox" id="size"> Larger dashboard text</label>
+<p>Telemetry and automatic message uploads are disabled.</p>
+<button id="clear">Reset this view</button></section>
+<section><small>04 / LIMITS</small><h2>Read results cautiously</h2>
+<p>Routine wording cannot verify a sender. A warning points to a pattern. If uncertain, contact the organization independently.</p>
+<p>The experimental watch samples visible text and may miss messages. Split text, frames, editors and hidden passages may be unavailable. No file or QR analysis.</p></section>
+<section><small>05 / PLATFORM ACCESS</small><h2>Excluded hosts &amp; Strict mode</h2>
+<p>Exclusions are saved only on this device. Manual side panel sessions are separate.</p>
+<label><input type="checkbox" id="strict-mode"> Strict Browsing Protection mode (require confirmation for unsolicited external redirects on suspicious sites)</label>
+<label><input type="checkbox" id="auto-strict-streaming"> Automatically enable Strict Protection on high-risk streaming and download websites</label>
+<div class="controls" style="margin:6px 0"><input id="exc-host" type="text" placeholder="trusted.example" style="max-width:170px"><button id="exc-add" type="button" class="quiet">Add trusted exception</button></div>
+<div id="exc-list"></div>
+<div id="hosts"></div><details><summary>Experimental selectors</summary><p>WhatsApp Web, Gmail, Instagram, LinkedIn, Facebook, Messenger, Telegram Web, Discord, Outlook, X and Reddit. Other HTTPS pages use article paragraphs. Fixture tests only.</p></details></section>
+<section><small>06 / MODEL &amp; PRIVACY</small><h2>Bundled pilot</h2>
+<p>Extension 0.8.0-dnr · Engine v2.0-tfidf-lr (3,500 TF-IDF features) + v1 fallback · Local contextual rules.</p>
+<p>Telemetry off · No report uploads · No stored message history.</p>
+<label for="theme">Appearance</label><select id="theme"><option value="auto">System</option><option value="dark">Dark</option><option value="light">Light</option></select></section>
+<section><small>07 / THREAT INTELLIGENCE</small><h2>Local feed status</h2>
+<p>Provider: <strong id="ti-provider">Bundled offline seed</strong></p>
+<p>Availability: <strong id="ti-state">offline_cached</strong> · Cached: <strong id="ti-count">0 SHA-256 hashes</strong></p>
+<p>Last sync: <span id="ti-last">Never</span> · Next update: <span id="ti-next">Manual / Offline</span></p>
+<label><input type="checkbox" id="ti-auto"> Enable automatic signed updates (connects only to raw.githubusercontent.com)</label>
+<p><button id="ti-sync" class="quiet">Sync now</button></p></section>
+<section><small>08 / DIAGNOSTICS</small><h2>Local extraction telemetry</h2>
+<p id="diag-summary">Active tab diagnostics load when protection is running on a supported page. Zero message text is exposed.</p>
+<p><button id="diag-refresh" class="quiet">Refresh diagnostics</button></p></section>
+</div><section id="file-inspector"><h2>09 / LOCAL FILE &amp; QR INSPECTOR</h2><p>Inspect PDF, DOCX, XLSX, PPTX, TXT, CSV, HTML, PNG/JPEG/WebP QR codes, or archive metadata locally in an isolated Web Worker. Files are never uploaded or executed.</p><div id="file-drop" class="controls" style="border:1px dashed #475569;border-radius:10px;padding:12px"><span>Drag &amp; drop a file here or</span> <input id="file-input" type="file" accept=".pdf,.docx,.xlsx,.pptx,.txt,.csv,.html,.htm,.png,.jpg,.jpeg,.webp,.zip,.exe,.apk"><button id="file-cancel" type="button" disabled>Cancel scan</button></div><label><input id="hash-consent" type="checkbox"> Allow opt-in SHA-256 hash reputation check against local threat feed (never uploads file bytes)</label><p id="file-status" role="status">Ready · Select a local file to inspect</p><div id="file-result" class="note"></div></section><section id="website-protection"><small>10 / WEBSITE PROTECTION &amp; DIAGNOSTICS</small><h2>Website reputation &amp; redirect enforcement</h2><p>Build: <strong id="wp-build">0.8.0-dnr</strong> · Category: <strong id="wp-category">Uncategorized</strong> · Reputation: <strong id="wp-rep">unknown</strong></p><p>Active DNR rules: <strong id="wp-dnr">250 static, 0 dynamic</strong> · Last DB sync: <strong id="wp-sync">Bundled</strong></p><p>Enforcement: <span id="wp-stats">0 pre-request blocks · 0 nav cancelled · 0 tabs closed · 0 downloads warned</span></p><details><summary>Advanced diagnostics</summary><p id="wp-diag" class="note">Loading diagnostics…</p></details><div class="controls"><button id="wp-refresh" type="button" class="quiet">Refresh website diagnostics</button></div></section><p><a href="feedback.html">Private feedback</a></p></main><script type="module" src="dashboard.js"></script></html>

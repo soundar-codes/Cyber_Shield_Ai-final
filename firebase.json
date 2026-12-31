@@ -1,18 +1,23 @@
 {
   "hosting": {
-    "public": ".",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
-    "cleanUrls": true,
-    "rewrites": [
-      { "source": "/cybershield-feedback", "destination": "/feedback.html" },
-      { "source": "/cybershield-feedback/", "destination": "/feedback.html" },
-      { "source": "/feedback", "destination": "/feedback.html" }
-    ]
+    "public": "public",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "cleanUrls": true
   },
   "firestore": {
     "database": "(default)",
     "location": "asia-south1",
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
+  },
+  "emulators": {
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 8085
+    }
   }
 }

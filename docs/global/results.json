@@ -1,0 +1,214 @@
+{
+  "environment": "Linux",
+  "python": "3.12.16",
+  "counts": {
+    "PASS": 28,
+    "FAIL": 0,
+    "BLOCKED": 1
+  },
+  "commands": [
+    {
+      "group": "unit",
+      "command": "bash tests/check.sh",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 5.351
+    },
+    {
+      "group": "datasets",
+      "command": "python tests/inventory_check.py",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 2.801
+    },
+    {
+      "group": "datasets",
+      "command": "python tests/intake.py",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 0.028
+    },
+    {
+      "group": "datasets",
+      "command": "python tests/data_gate.py",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 0.036
+    },
+    {
+      "group": "browser",
+      "command": "python tests/renderer.py",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 1.876
+    },
+    {
+      "group": "browser",
+      "command": "python tests/dashboard.py",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 0.86
+    },
+    {
+      "group": "browser",
+      "command": "python tests/sites.py",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 1.212
+    },
+    {
+      "group": "browser",
+      "command": "python tests/panel.py",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 1.996
+    },
+    {
+      "group": "browser",
+      "command": "python tests/adapters.py",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 1.374
+    },
+    {
+      "group": "browser",
+      "command": "python tests/grid.py",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 0.607
+    },
+    {
+      "group": "browser",
+      "command": "python tests/popup_flow.py",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 1.892
+    },
+    {
+      "group": "browser",
+      "command": "python tests/screens.py OUT",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 1.171
+    },
+    {
+      "group": "warnings",
+      "command": "python tests/automatic.py OUT",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 7.281
+    },
+    {
+      "group": "warnings",
+      "command": "python tests/alerts.py OUT",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 17.124
+    },
+    {
+      "group": "feedback",
+      "command": "python tests/feedback.py OUT",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 1.096
+    },
+    {
+      "group": "admin",
+      "command": "python tests/admin_ui.py OUT",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 1.685
+    },
+    {
+      "group": "admin",
+      "command": "node tests/admin.mjs",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 0.087
+    },
+    {
+      "group": "admin",
+      "command": "node tests/identity.mjs",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 0.21
+    },
+    {
+      "group": "admin",
+      "command": "python tests/approval.py",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 0.046
+    },
+    {
+      "group": "security",
+      "command": "node tests/worker.mjs",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 0.075
+    },
+    {
+      "group": "security",
+      "command": "node tests/updates.mjs",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 0.069
+    },
+    {
+      "group": "security",
+      "command": "node tests/legacy.mjs",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 0.111
+    },
+    {
+      "group": "performance",
+      "command": "node tests/local.mjs",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 0.096
+    },
+    {
+      "group": "android",
+      "command": "python tests/android.py",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 0.032
+    },
+    {
+      "group": "android",
+      "command": "gradle --offline --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 28.422
+    },
+    {
+      "group": "ai",
+      "command": "node tests/english.mjs",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 0.082
+    },
+    {
+      "group": "ai",
+      "command": "node tests/hard-negatives.mjs",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 0.071
+    },
+    {
+      "group": "ai",
+      "command": "node tests/url.mjs",
+      "status": "PASS",
+      "code": 0,
+      "seconds": 0.088
+    },
+    {
+      "group": "privacy",
+      "command": "bash tests/ubuntu-browser.sh",
+      "status": "BLOCKED",
+      "code": null,
+      "seconds": 0.0
+    }
+  ]
+}

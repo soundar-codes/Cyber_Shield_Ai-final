@@ -1,0 +1,188 @@
+{
+  "generatedAt": "2026-12-25T07:14:05.258Z",
+  "extension": {
+    "version": "0.8.0",
+    "buildId": "0.8.0-dnr",
+    "permissions": [
+      "activeTab",
+      "scripting",
+      "sidePanel",
+      "storage",
+      "alarms",
+      "declarativeNetRequest",
+      "webNavigation"
+    ],
+    "optionalHostPermissions": [
+      "http://*/*",
+      "https://*/*"
+    ],
+    "dnrStaticRulesCount": 192
+  },
+  "aiModel": {
+    "type": "Unigram+Bigram Logistic Regression + Contextual Rules",
+    "version": 1,
+    "totalWeights": 254,
+    "positiveScamFeatures": 143,
+    "negativeBenignFeatures": 111,
+    "positiveSample": [
+      "a",
+      "a fee",
+      "a safe",
+      "access",
+      "access software",
+      "account",
+      "account now",
+      "agent",
+      "and",
+      "and send",
+      "arrest",
+      "arrest you",
+      "avoid",
+      "avoid detention",
+      "before",
+      "before your",
+      "buy",
+      "buy gift",
+      "card",
+      "card pin",
+      "cards",
+      "cards and",
+      "cash",
+      "cash today",
+      "code",
+      "code here",
+      "codes",
+      "cvv",
+      "deposit",
+      "deposit to",
+      "detention",
+      "employment",
+      "fee",
+      "fee before",
+      "fee first",
+      "fee for",
+      "first",
+      "for employment",
+      "forward",
+      "forward the"
+    ],
+    "negativeSample": [
+      "a password",
+      "anyone",
+      "anyone your",
+      "application",
+      "application received",
+      "appointment",
+      "appointment is",
+      "ask",
+      "ask for",
+      "asking",
+      "asking for",
+      "attached",
+      "bank",
+      "bank will",
+      "by",
+      "by phone",
+      "calls",
+      "calls asking",
+      "code expires",
+      "complete",
+      "confirmed",
+      "credentials",
+      "credentials by",
+      "credited",
+      "credited today"
+    ],
+    "supportedLanguages": [
+      "en",
+      "ta",
+      "hi",
+      "tanglish",
+      "hinglish"
+    ],
+    "scamCategories": [
+      "credentials",
+      "payment",
+      "recruitment",
+      "prize",
+      "impersonation",
+      "remote_access",
+      "link",
+      "download"
+    ]
+  },
+  "reputationDatabase": {
+    "version": 2,
+    "sources": [
+      {
+        "name": "StevenBlack Unified Hosts (Adware/Malware)",
+        "license": "MIT",
+        "count": 91727
+      },
+      {
+        "name": "EasyList Popup Adservers",
+        "license": "GPLv3 / CC BY-SA 3.0+",
+        "count": 2430
+      },
+      {
+        "name": "HaGeZi Popup Ads (Seed)",
+        "license": "GPLv3",
+        "count": 500
+      },
+      {
+        "name": "OpenPhish Community Feed",
+        "license": "OpenPhish Community",
+        "count": 261
+      },
+      {
+        "name": "CyberShield Reviewed Category Registry",
+        "license": "Local",
+        "count": 4
+      }
+    ],
+    "uniquePopupAdDomains": 94653,
+    "uniquePhishingDomains": 261,
+    "streamingEcosystems": [
+      {
+        "brand": "KuttyMovies",
+        "category": "Suspected unauthorized movie downloads",
+        "aliases": [
+          "kuttymovies",
+          "kuttymovie",
+          "kuttyweb"
+        ],
+        "source": "Reviewed local registry"
+      },
+      {
+        "brand": "NetMirror",
+        "category": "Suspected unauthorized OTT streaming",
+        "aliases": [
+          "netmirror",
+          "netfree",
+          "mirrorflix"
+        ],
+        "source": "Reviewed local registry"
+      },
+      {
+        "brand": "Tamilrockers",
+        "category": "Suspected unauthorized movie distribution",
+        "aliases": [
+          "tamilrockers",
+          "1tamilmv",
+          "tamilblasters"
+        ],
+        "source": "Reviewed local registry"
+      },
+      {
+        "brand": "Moviesda",
+        "category": "Suspected unauthorized movie downloads",
+        "aliases": [
+          "moviesda",
+          "isaimini",
+          "tamilyogi"
+        ],
+        "source": "Reviewed local registry"
+      }
+    ]
+  }
+}

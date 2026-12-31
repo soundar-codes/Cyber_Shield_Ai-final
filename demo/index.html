@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><meta charset="UTF-8"><title>CyberShield • synthetic inbox</title>
+<style>body{background:#eef3f7;color:#112338;font:17px/1.6 system-ui;max-width:730px;margin:6vh auto;padding:0 24px}small{font-weight:bold;letter-spacing:2px;color:#12645f}h1{margin:5px 0 20px;letter-spacing:-1px}p{padding:16px 22px;background:white;border:1px solid #d3dfe8;border-radius:4px 20px 20px;margin:12px 0}button{background:#12304b;color:white;border:0;border-radius:9px;padding:13px 18px;margin:4px;font:bold 15px system-ui}button:first-of-type{background:#00685d}article{margin-top:28px}</style>
+<small>CYBERSHIELD  /  SYNTHETIC INBOX</small><h1>Incoming messages</h1>
+<button id="risk">Add OTP request</button><button id="fee">Add job offer</button><button id="safe">Add routine notice</button><button id="clear">Clear</button>
+<article><p>Your salary has been credited.</p><p>Your OTP is 123456. Do not share it.</p><p>Transfer money now or the police will arrest you.</p></article>
+<script>
+const inbox=document.querySelector('article')
+function add(text){const line=document.createElement('p');line.textContent=text;inbox.prepend(line)}
+document.querySelector('#risk').onclick=()=>add('Tell me your OTP so I can unblock your bank account.')
+document.querySelector('#fee').onclick=()=>add('Pay a registration fee before receiving your job offer.')
+document.querySelector('#safe').onclick=()=>add('Your appointment is confirmed.')
+document.querySelector('#clear').onclick=()=>inbox.replaceChildren()
+</script></html>

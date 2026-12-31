@@ -1,0 +1,126 @@
+{
+  "mini-data/config.json": {
+    "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/config.json",
+    "sha256": "953f9c0d463486b10a6871cc2fd59f223b2c70184f49815e7efbcab5d8908b41"
+  },
+  "mini-data/model.safetensors": {
+    "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/model.safetensors",
+    "sha256": "53aa51172d142c89d9012cce15ae4d6cc0ca6895895114379cacb4fab128d9db"
+  },
+  "mini-data/tokenizer.json": {
+    "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/tokenizer.json",
+    "sha256": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037"
+  },
+  "mini-data/tokenizer_config.json": {
+    "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/tokenizer_config.json",
+    "sha256": "acb92769e8195aabd29b7b2137a9e6d6e25c476a4f15aa4355c233426c61576b"
+  },
+  "mini-data/vocab.txt": {
+    "url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/1110a243fdf4706b3f48f1d95db1a4f5529b4d41/vocab.txt",
+    "sha256": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+  },
+  "multi-data/config.json": {
+    "url": "https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/resolve/e8f8c211226b894fcb81acc59f3b34ba3efd5f42/config.json",
+    "sha256": "6300193cb75e01cf80c96decef7187dfb33094d97cc1490b7ead6ff134476e4e"
+  },
+  "multi-data/model.safetensors": {
+    "url": "https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/resolve/e8f8c211226b894fcb81acc59f3b34ba3efd5f42/model.safetensors",
+    "sha256": "eaa086f0ffee582aeb45b36e34cdd1fe2d6de2bef61f8a559a1bbc9bd955917b"
+  },
+  "multi-data/sentencepiece.bpe.model": {
+    "url": "https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/resolve/e8f8c211226b894fcb81acc59f3b34ba3efd5f42/sentencepiece.bpe.model",
+    "sha256": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865"
+  },
+  "multi-data/special_tokens_map.json": {
+    "url": "https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/resolve/e8f8c211226b894fcb81acc59f3b34ba3efd5f42/special_tokens_map.json",
+    "sha256": "378eb3bf733eb16e65792d7e3fda5b8a4631387ca04d2015199c4d4f22ae554d"
+  },
+  "multi-data/tokenizer.json": {
+    "url": "https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/resolve/e8f8c211226b894fcb81acc59f3b34ba3efd5f42/tokenizer.json",
+    "sha256": "2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8"
+  },
+  "multi-data/tokenizer_config.json": {
+    "url": "https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/resolve/e8f8c211226b894fcb81acc59f3b34ba3efd5f42/tokenizer_config.json",
+    "sha256": "5036ea374ffedd706e3bef33e2e0d6953cb868ef8a490e76e32ba0faa37a6b9b"
+  },
+  "distil-data/config.json": {
+    "url": "https://huggingface.co/distilbert/distilbert-base-uncased/resolve/12040accade4e8a0f71eabdb258fecc2e7e948be/config.json",
+    "sha256": "69c94b0222d5d1f4b0ad027ca7416cdafb98378cbbb8305d0bf47c9365c60c83"
+  },
+  "distil-data/model.safetensors": {
+    "url": "https://huggingface.co/distilbert/distilbert-base-uncased/resolve/12040accade4e8a0f71eabdb258fecc2e7e948be/model.safetensors",
+    "sha256": "5e3f1108e3cb34ee048634875d8482665b65ac713291a7e32396fb18f6ff0063"
+  },
+  "distil-data/tokenizer.json": {
+    "url": "https://huggingface.co/distilbert/distilbert-base-uncased/resolve/12040accade4e8a0f71eabdb258fecc2e7e948be/tokenizer.json",
+    "sha256": "ce64fce797c24f68df90b40a3f74f579b336a493db14bd583fd520ea0d8c9a98"
+  },
+  "distil-data/tokenizer_config.json": {
+    "url": "https://huggingface.co/distilbert/distilbert-base-uncased/resolve/12040accade4e8a0f71eabdb258fecc2e7e948be/tokenizer_config.json",
+    "sha256": "a025160ef0431f1a392f6f050c1310f4c5d9fb6f275932dbccba73c4d214bf10"
+  },
+  "distil-data/vocab.txt": {
+    "url": "https://huggingface.co/distilbert/distilbert-base-uncased/resolve/12040accade4e8a0f71eabdb258fecc2e7e948be/vocab.txt",
+    "sha256": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+  },
+  "ind-data/synthetic_audited.csv": {
+    "url": "https://huggingface.co/datasets/Ridham115/indian-scam-sms-synthetic-audited/resolve/45e92c38ba20e973ef3ff5d1893a0a710f622018/data/synthetic_audited.csv",
+    "sha256": "45bde5f156a1a42698bab209e32bcd41b3639013d772f644cc3208ed39fb61e2"
+  },
+  "pi": {
+    "url": "https://huggingface.co/datasets/pirocheto/phishing-url/resolve/1375d450d4540205ac11781b807249c9509739cd/data/train.parquet",
+    "sha256": "79a776a41e7f5c8a51d24ec6802284887fbdee296c5e09e8d881fc6c4852cc43"
+  },
+  "old": {
+    "url": "https://huggingface.co/datasets/pirocheto/phishing-url/resolve/1375d450d4540205ac11781b807249c9509739cd/data/test.parquet",
+    "sha256": "8131f6e48b58136dac0222b419104d19d7d47938483d0a458403113750222a07"
+  },
+  "voice.zip": {
+    "url": "https://alphacephei.com/vosk/models/vosk-model-small-en-in-0.4.zip",
+    "sha256": "20663dcac4d5cb783a579c54d98339344a688e4ec6e1b4a4b059fd1235454cc7"
+  },
+  "phi.csv": {
+    "url": "https://archive.ics.uci.edu/static/public/967/data.csv",
+    "sha256": "a236549cd369cd80bd478ff8e1779cbf44c58d5c3f79f7a51a1adbed7d06d1c6"
+  },
+  "test-000.parquet": {
+    "url": "https://huggingface.co/datasets/minhhau203/phreshphish/resolve/3794f3d4bd9b4233d975e3d59bf9c2e218544f2e/data/test-000.parquet",
+    "sha256": "9ae7908b64cc75669e4be4cbd0fec884ac2b3f4984211eacfbf013a2ada12851"
+  },
+  "test-001.parquet": {
+    "url": "https://huggingface.co/datasets/minhhau203/phreshphish/resolve/3794f3d4bd9b4233d975e3d59bf9c2e218544f2e/data/test-001.parquet",
+    "sha256": "bb122ccb309436b92e7edf11792d53efdbde46c4b5d2ad7d39a7d48b50d2b00f"
+  },
+  "test-002.parquet": {
+    "url": "https://huggingface.co/datasets/minhhau203/phreshphish/resolve/3794f3d4bd9b4233d975e3d59bf9c2e218544f2e/data/test-002.parquet",
+    "sha256": "da3e9b1fb7e537ea951bb6e9ac68ae5a0c48e6590714f2b90ecf5dd96276d894"
+  },
+  "test-003.parquet": {
+    "url": "https://huggingface.co/datasets/minhhau203/phreshphish/resolve/3794f3d4bd9b4233d975e3d59bf9c2e218544f2e/data/test-003.parquet",
+    "sha256": "c6157aeddfc5eff2728e88ccc61186464e4e6861bee0ae841a830be9ebc7cf17"
+  },
+  "test-004.parquet": {
+    "url": "https://huggingface.co/datasets/minhhau203/phreshphish/resolve/3794f3d4bd9b4233d975e3d59bf9c2e218544f2e/data/test-004.parquet",
+    "sha256": "b20de434400f3030dd711a1e4f6e012397d1c2889d575b21aa747f8c5ae04df1"
+  },
+  "train-000.parquet": {
+    "url": "https://huggingface.co/datasets/minhhau203/phreshphish/resolve/3794f3d4bd9b4233d975e3d59bf9c2e218544f2e/data/train-000.parquet",
+    "sha256": "9a9c693a95daeddb127c4446df4c5673b3f1a39e457ffe964b9849069bd739fe"
+  },
+  "train-001.parquet": {
+    "url": "https://huggingface.co/datasets/minhhau203/phreshphish/resolve/3794f3d4bd9b4233d975e3d59bf9c2e218544f2e/data/train-001.parquet",
+    "sha256": "260cb9c93299f6b244d48321fe115523159770f4e73446b382473628c6e81d74"
+  },
+  "train-002.parquet": {
+    "url": "https://huggingface.co/datasets/minhhau203/phreshphish/resolve/3794f3d4bd9b4233d975e3d59bf9c2e218544f2e/data/train-002.parquet",
+    "sha256": "75d891908c1f921542ea9e4f94578f8442da05333621f1cb3ef386c9698935a7"
+  },
+  "train-003.parquet": {
+    "url": "https://huggingface.co/datasets/minhhau203/phreshphish/resolve/3794f3d4bd9b4233d975e3d59bf9c2e218544f2e/data/train-003.parquet",
+    "sha256": "0f6bd169f813a9446294597602d1b93457da62c753594d8d1ecb78d20d5dec40"
+  },
+  "train-004.parquet": {
+    "url": "https://huggingface.co/datasets/minhhau203/phreshphish/resolve/3794f3d4bd9b4233d975e3d59bf9c2e218544f2e/data/train-004.parquet",
+    "sha256": "82fa46160b9d7779994f7f7ec8cb612f942b8410a0a3325e26134bad72c708ab"
+  }
+}

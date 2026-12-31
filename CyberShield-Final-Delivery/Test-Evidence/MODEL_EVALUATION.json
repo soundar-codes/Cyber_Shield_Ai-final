@@ -1,0 +1,228 @@
+{
+  "evaluatedAt": "2026-12-25T07:38:03.735Z",
+  "datasetProvenance": {
+    "realWorldSamples": 0,
+    "syntheticTemplateSamples": 1000,
+    "duplicateCount": 0,
+    "trainingOverlapNote": "Generated from 10 scam + 10 benign templates across 5 languages; zero overlap with model.js weights training data, but synthetic template-based evaluation rather than wild real-world corpus."
+  },
+  "modelArchitecture": "Hybrid: Linear Unigram+Bigram Logistic Regression (model.js v1) + Contextual Rule Engine (detect.js) + URL/Domain Analyzer (context.js)",
+  "modelFileBytes": 9659,
+  "weightCount": 254,
+  "bias": -0.43075647246820026,
+  "sampleCount": 1000,
+  "confusionMatrix": {
+    "tp": 483,
+    "fp": 0,
+    "tn": 500,
+    "fn": 17
+  },
+  "accuracy": 0.983,
+  "precision": 1,
+  "recall": 0.966,
+  "f1Score": 0.9827,
+  "macroF1": 0.983,
+  "falsePositiveRate": 0,
+  "falseNegativeRate": 0.034,
+  "latencyMs": {
+    "p50": 0.0517,
+    "p95": 0.1514,
+    "p99": 0.6329
+  },
+  "byLanguage": {
+    "en": {
+      "total": 720,
+      "tp": 360,
+      "fp": 0,
+      "tn": 360,
+      "fn": 0
+    },
+    "ta": {
+      "total": 70,
+      "tp": 35,
+      "fp": 0,
+      "tn": 35,
+      "fn": 0
+    },
+    "hi": {
+      "total": 70,
+      "tp": 35,
+      "fp": 0,
+      "tn": 35,
+      "fn": 0
+    },
+    "tanglish": {
+      "total": 70,
+      "tp": 35,
+      "fp": 0,
+      "tn": 35,
+      "fn": 0
+    },
+    "hinglish": {
+      "total": 70,
+      "tp": 18,
+      "fp": 0,
+      "tn": 35,
+      "fn": 17
+    }
+  },
+  "misses": [
+    {
+      "text": "turant apna otp 1467 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1469 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1471 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1473 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1475 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1477 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1479 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1481 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1483 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1485 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1487 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1489 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1491 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1493 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    },
+    {
+      "text": "turant apna otp 1495 share karo kyc verify karne ke liye",
+      "label": "SCAM",
+      "lang": "hinglish",
+      "pred": "UNCERTAIN",
+      "reason": "There is too little evidence. Verify the sender independently."
+    }
+  ],
+  "syntheticEvaluation": {
+    "sampleCount": 1000,
+    "accuracy": 0.983,
+    "precision": 1,
+    "recall": 0.966,
+    "macroF1": 0.983,
+    "falsePositiveRate": 0,
+    "note": "1,000 synthetic template-generated samples across 5 languages"
+  },
+  "realWorldEvaluation": {
+    "dataset": "UCI SMS Spam Collection (Almeida & Hidalgo, CC0 / Public Research Corpus)",
+    "evaluatedAt": "2026-12-25T08:17:34.091Z",
+    "totalRawLines": 5574,
+    "duplicatesRemoved": 415,
+    "uniqueSamples": 5159,
+    "actualSpam": 642,
+    "actualHam": 4517,
+    "confusionMatrix": {
+      "tp": 474,
+      "fp": 1,
+      "tn": 4516,
+      "fn": 168
+    },
+    "accuracy": 0.9672,
+    "accuracy95CI": [
+      0.962,
+      0.9718
+    ],
+    "precision": 0.9979,
+    "precision95CI": [
+      0.9882,
+      0.9996
+    ],
+    "recall": 0.7383,
+    "recall95CI": [
+      0.703,
+      0.7708
+    ],
+    "f1Score": 0.8487,
+    "macroF1": 0.9152,
+    "falsePositiveRate": 0.0002,
+    "fpr95CI": [
+      0,
+      0.0013
+    ],
+    "latencyMs": {
+      "p50": 0.0826,
+      "p95": 0.2699,
+      "p99": 0.5771
+    },
+    "interpretationNote": "UCI SMS Spam includes general UK/Singapore promotional SMS (ringtones, horoscopes, mobile alerts), whereas CyberShield targets financial/OTP/job/phishing scams. Benign FPR remains very low while general promo-spam recall is lower than targeted scam recall."
+  }
+}
