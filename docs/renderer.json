@@ -1,0 +1,1 @@
+{"browser": "131.0.6778.0", "assets": ["popup.html", "ui.css", "popup.js", "selection.js", "detect.js", "model.js"], "unexpected": [], "cycles": 4, "scope": "renderer only, mocked Chrome APIs"}

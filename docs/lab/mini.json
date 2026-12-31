@@ -1,0 +1,368 @@
+{
+  "name": "mini",
+  "device": "cpu",
+  "epochs": [
+    {
+      "loss": 0.6894648432731628,
+      "validation": {
+        "matrix": [
+          [
+            55,
+            0
+          ],
+          [
+            60,
+            0
+          ]
+        ],
+        "n": 115,
+        "precision": null,
+        "recall": 0.0,
+        "fpr": 0.0,
+        "macro_f1": 0.3235294117647059,
+        "brier": 0.2636694500087283,
+        "language": {
+          "en": {
+            "matrix": [
+              [
+                9,
+                0
+              ],
+              [
+                20,
+                0
+              ]
+            ],
+            "n": 29,
+            "precision": null,
+            "recall": 0.0,
+            "fpr": 0.0,
+            "macro_f1": 0.23684210526315788,
+            "brier": 0.2965975964564218
+          },
+          "hi": {
+            "matrix": [
+              [
+                11,
+                0
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "n": 11,
+            "precision": null,
+            "recall": null,
+            "fpr": 0.0,
+            "macro_f1": 0.5,
+            "brier": 0.162549030736095
+          },
+          "hinglish": {
+            "matrix": [
+              [
+                29,
+                0
+              ],
+              [
+                31,
+                0
+              ]
+            ],
+            "n": 60,
+            "precision": null,
+            "recall": 0.0,
+            "fpr": 0.0,
+            "macro_f1": 0.3258426966292135,
+            "brier": 0.26248871418434466
+          },
+          "ta_en": {
+            "matrix": [
+              [
+                6,
+                0
+              ],
+              [
+                9,
+                0
+              ]
+            ],
+            "n": 15,
+            "precision": null,
+            "recall": 0.0,
+            "fpr": 0.0,
+            "macro_f1": 0.2857142857142857,
+            "brier": 0.27888628430731965
+          }
+        },
+        "topic": {
+          "job_offer": {
+            "matrix": [
+              [
+                55,
+                0
+              ],
+              [
+                60,
+                0
+              ]
+            ],
+            "n": 115,
+            "precision": null,
+            "recall": 0.0,
+            "fpr": 0.0,
+            "macro_f1": 0.3235294117647059,
+            "brier": 0.2636694500087283
+          }
+        }
+      }
+    },
+    {
+      "loss": 0.6757844895124435,
+      "validation": {
+        "matrix": [
+          [
+            55,
+            0
+          ],
+          [
+            60,
+            0
+          ]
+        ],
+        "n": 115,
+        "precision": null,
+        "recall": 0.0,
+        "fpr": 0.0,
+        "macro_f1": 0.3235294117647059,
+        "brier": 0.2646551583671746,
+        "language": {
+          "en": {
+            "matrix": [
+              [
+                9,
+                0
+              ],
+              [
+                20,
+                0
+              ]
+            ],
+            "n": 29,
+            "precision": null,
+            "recall": 0.0,
+            "fpr": 0.0,
+            "macro_f1": 0.23684210526315788,
+            "brier": 0.29911148034820206
+          },
+          "hi": {
+            "matrix": [
+              [
+                11,
+                0
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "n": 11,
+            "precision": null,
+            "recall": null,
+            "fpr": 0.0,
+            "macro_f1": 0.5,
+            "brier": 0.16236175508888595
+          },
+          "hinglish": {
+            "matrix": [
+              [
+                29,
+                0
+              ],
+              [
+                31,
+                0
+              ]
+            ],
+            "n": 60,
+            "precision": null,
+            "recall": 0.0,
+            "fpr": 0.0,
+            "macro_f1": 0.3258426966292135,
+            "brier": 0.26281007030840964
+          },
+          "ta_en": {
+            "matrix": [
+              [
+                6,
+                0
+              ],
+              [
+                9,
+                0
+              ]
+            ],
+            "n": 15,
+            "precision": null,
+            "recall": 0.0,
+            "fpr": 0.0,
+            "macro_f1": 0.2857142857142857,
+            "brier": 0.28043511717632597
+          }
+        },
+        "topic": {
+          "job_offer": {
+            "matrix": [
+              [
+                55,
+                0
+              ],
+              [
+                60,
+                0
+              ]
+            ],
+            "n": 115,
+            "precision": null,
+            "recall": 0.0,
+            "fpr": 0.0,
+            "macro_f1": 0.3235294117647059,
+            "brier": 0.2646551583671746
+          }
+        }
+      }
+    },
+    {
+      "loss": 0.653738009929657,
+      "validation": {
+        "matrix": [
+          [
+            55,
+            0
+          ],
+          [
+            60,
+            0
+          ]
+        ],
+        "n": 115,
+        "precision": null,
+        "recall": 0.0,
+        "fpr": 0.0,
+        "macro_f1": 0.3235294117647059,
+        "brier": 0.2685059572509023,
+        "language": {
+          "en": {
+            "matrix": [
+              [
+                9,
+                0
+              ],
+              [
+                20,
+                0
+              ]
+            ],
+            "n": 29,
+            "precision": null,
+            "recall": 0.0,
+            "fpr": 0.0,
+            "macro_f1": 0.23684210526315788,
+            "brier": 0.3101796173543885
+          },
+          "hi": {
+            "matrix": [
+              [
+                11,
+                0
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "n": 11,
+            "precision": null,
+            "recall": null,
+            "fpr": 0.0,
+            "macro_f1": 0.5,
+            "brier": 0.16279843832718918
+          },
+          "hinglish": {
+            "matrix": [
+              [
+                29,
+                0
+              ],
+              [
+                31,
+                0
+              ]
+            ],
+            "n": 60,
+            "precision": null,
+            "recall": 0.0,
+            "fpr": 0.0,
+            "macro_f1": 0.3258426966292135,
+            "brier": 0.26325849779364524
+          },
+          "ta_en": {
+            "matrix": [
+              [
+                6,
+                0
+              ],
+              [
+                9,
+                0
+              ]
+            ],
+            "n": 15,
+            "precision": null,
+            "recall": 0.0,
+            "fpr": 0.0,
+            "macro_f1": 0.2857142857142857,
+            "brier": 0.2864455660905805
+          }
+        },
+        "topic": {
+          "job_offer": {
+            "matrix": [
+              [
+                55,
+                0
+              ],
+              [
+                60,
+                0
+              ]
+            ],
+            "n": 115,
+            "precision": null,
+            "recall": 0.0,
+            "fpr": 0.0,
+            "macro_f1": 0.3235294117647059,
+            "brier": 0.2685059572509023
+          }
+        }
+      }
+    }
+  ],
+  "selected_epoch": 1,
+  "best_val": 0.3235294117647059,
+  "split": {
+    "train": 316,
+    "cal": 62,
+    "val": 115,
+    "test": 700
+  },
+  "trainable": 1775234,
+  "total": 22713986,
+  "model_bytes": 90868376,
+  "peak_process_kib": 717800,
+  "warm_ms": [
+    17.16475599999967,
+    25.0978257999904
+  ],
+  "elapsed_seconds": 34.191586477000016
+}

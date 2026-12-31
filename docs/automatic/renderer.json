@@ -1,0 +1,1 @@
+{"scope": "sandboxed renderer, stub permission transport", "counts": {"ready": true, "total": 6, "alerts": 3, "ignored": 0, "categories": {"payment": 1, "credentials": 1, "recruitment": 1}}, "errors": [], "browser": "131.0.6778.0"}

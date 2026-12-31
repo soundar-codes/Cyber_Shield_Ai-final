@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>CyberShield AI</title>
+<link rel="stylesheet" href="ui.css">
+<main>
+<header><svg width="34" height="38" viewBox="0 0 34 38" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M17 2 31 7v11q0 10-14 17Q3 28 3 18V7z"/><path d="m10 18 5 5 9-11"/></svg>CyberShield AI <small>LAB</small></header>
+<section class="switcher"><button id="toggle" disabled>Loading</button><strong id="mode" role="status">Checking…</strong><div id="site"></div></section>
+<p id="consent">Allow HTTP and HTTPS access once to check visible messages on all supported sites locally. No uploads. Exclude sites below or switch off anytime.</p>
+<p id="numbers"></p><p id="categories"></p><button id="exclude" class="quiet" disabled>Exclude site</button><button class="quiet" id="zero">Reset counts</button>
+<nav><a href="dashboard.html" target="_blank" rel="noopener">Settings</a><a href="feedback.html" target="_blank" rel="noopener">Feedback</a><button class="quiet" id="panel">Panel</button></nav>
+<details><summary>Manual check · selected text</summary>
+<label style="display:flex;align-items:center;gap:6px;font-size:12px;margin:6px 0"><input type="checkbox" id="allowEditor"> Include code editors (selected text only)</label>
+<button id="scan">Scan selection</button>
+<section role="status" aria-live="polite"><strong id="status">Ready</strong><p id="reason">Select one visible passage on HTTPS.</p></section>
+<button class="quiet" id="reset">Clear result</button>
+</details>
+<details open><summary>Scan File (PDF, DOCX, QR, Image)</summary>
+<div id="popup-drop" style="border:1px dashed #334155;border-radius:8px;padding:8px;margin:6px 0;text-align:center;font-size:12px">
+Drop a local file here or <input id="popup-file" type="file" accept=".pdf,.docx,.xlsx,.pptx,.txt,.csv,.html,.htm,.png,.jpg,.jpeg,.webp,.zip" style="max-width:100%;margin-top:4px">
+</div>
+<p id="popup-file-status" role="status" style="font-size:12px;margin:4px 0">Ready · Processed 100% locally</p>
+<div id="popup-file-result" style="font-size:12px"></div>
+</details><footer>v0.8.0-dnr · On device · Telemetry off</footer></main><script type="module" src="popup.js"></script></html>

@@ -1,0 +1,2 @@
+# Defensive review
+Page controls visible and hidden markup, links and instructions. Limit input to explicit actions, never interpret instructions, never echo text as HTML. A network observer or host can retain queries. Remove detection network access. A writer can poison labels. Deny client database access and isolate training. A privileged publisher could poison feeds. Require pinned signatures, review and monotonic versions, keep data updates disabled. Compromised devices, browser diagnostics, malicious store updates and previously stored copies remain risks.
