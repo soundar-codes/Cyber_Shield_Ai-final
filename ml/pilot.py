@@ -1,6 +1,6 @@
 """Development only. Original synthetic examples. No input files or network."""
 from pathlib import Path
-import json, hashlib, re
+import argparse, json, hashlib, re
 from sklearn.feature_extraction.text import CountVectorizer
 from sklearn.linear_model import LogisticRegression
 
@@ -49,8 +49,15 @@ vec=CountVectorizer(binary=True,token_pattern=r'[a-z]+',ngram_range=(1,2))
 x=vec.fit_transform(routine+risk)
 clf=LogisticRegression(random_state=42,solver='liblinear').fit(x,[0]*20+[1]*20)
 model=dict(version=1,bias=clf.intercept_[0],weights=dict(zip(vec.get_feature_names_out(),clf.coef_[0])))
-out=Path('apps/browser-extension/model.js')
-out.write_text('export default '+json.dumps(model,sort_keys=True,indent=2)+'\n')
+parser = argparse.ArgumentParser(description='Train synthetic pilot into an explicitly selected output directory.')
+parser.add_argument('--output-dir', type=Path, required=True,
+                    help='Directory for generated model.js and golden.json (not the tracked files).')
+args = parser.parse_args()
+args.output_dir.mkdir(parents=True, exist_ok=True)
+out = args.output_dir / 'model.js'
+with out.open('x') as handle:
+    handle.write('export default '+json.dumps(model,sort_keys=True,indent=2)+'\n')
 golden=['send me the pin','never share this code','123', 'TRANSFER money now','pay pay pay','do not share','send—cash']
-Path('tests/golden.json').write_text(json.dumps(list(zip(golden,clf.decision_function(vec.transform(golden)).tolist())),indent=2)+'\n')
+with (args.output_dir / 'golden.json').open('x') as handle:
+    handle.write(json.dumps(list(zip(golden,clf.decision_function(vec.transform(golden)).tolist())),indent=2)+'\n')
 print(out.stat().st_size,hashlib.sha256(out.read_bytes()).hexdigest())

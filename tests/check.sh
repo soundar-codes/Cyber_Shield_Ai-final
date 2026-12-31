@@ -19,7 +19,8 @@ node tests/identity.mjs
 "$PYTHON" tests/intake.py
 "$PYTHON" tests/approval.py
 "$PYTHON" tests/android.py
-"$PYTHON" ml/pilot.py
+"$PYTHON" tests/android_assets.py
+"$PYTHON" tests/model_repro.py
 git diff --exit-code -- apps/browser-extension/model.js tests/golden.json
 "$PYTHON" apps/admin-dashboard/report.py
 "$PYTHON" - <<'PY'
